@@ -6,7 +6,7 @@
 
   const DICT = {
     ar: {
-      title: 'السبورة الذكية القطيفة',
+      title: 'السبورة الذكية',
       subtitle: 'تصميم 3D وردي ولبني · أدوات تعليمية وتفاعلية حقيقية',
       langBtn: '🌐 English',
       fullscreen: '⛶ ملء الشاشة',
@@ -101,7 +101,7 @@
       sparklesBtn: '✨ لمعان',
       balloonsBtn: '🎈 بالونات',
       autoRewardChk: 'تفعيل المؤثرات التفاعلية',
-      mathCalcBtn: '🧮 آلة حاسبة قطيفة',
+      mathCalcBtn: '🧮 آلة حاسبة تفاعلية',
       mathRulerBtn: '📏 مسطرة قابلة للتحريك',
       mathProtractorBtn: '📐 منقلة قياس الزوايا',
       mathCompassBtn: '🧭 برجل رسم الدوائر',
@@ -120,8 +120,8 @@
       confirmClearAll: 'مسح كل الكتابات والعناصر في هذه الصفحة؟'
     },
     en: {
-      title: 'Plush 3D Smart Whiteboard',
-      subtitle: 'Soft Pink, White & Sky-Blue Plush Interactive Board',
+      title: '3D Smart Whiteboard',
+      subtitle: 'Vibrant Pink, White & Sky-Blue Interactive Board',
       langBtn: '🌐 العربية',
       fullscreen: '⛶ Fullscreen',
       exitFullscreen: '🗗 Exit Full',
@@ -200,7 +200,7 @@
       imgHint: 'Drag, resize, rotate, or pin images while drawing next to them.',
       pin: '📌 Pin',
       unpin: '🔓 Unpin',
-      noteHint: 'Pick a 3D plush shape to add a persistent sticky note:',
+      noteHint: 'Pick a 3D cute shape to add a persistent sticky note:',
       wheelAddPlaceholder: 'Enter student name...',
       wheelAddBtn: '➕ Add Student',
       wheelSpinBtn: '🎡 Spin Wheel',
@@ -215,7 +215,7 @@
       sparklesBtn: '✨ Sparkles',
       balloonsBtn: '🎈 Balloons',
       autoRewardChk: 'Enable celebration effects',
-      mathCalcBtn: '🧮 Plush Calculator',
+      mathCalcBtn: '🧮 Smart Calculator',
       mathRulerBtn: '📏 Movable Ruler',
       mathProtractorBtn: '📐 Angle Protractor',
       mathCompassBtn: '🧭 Drawing Compass',
