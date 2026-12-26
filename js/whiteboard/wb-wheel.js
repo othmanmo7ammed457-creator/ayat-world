@@ -4,7 +4,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_SLICE_COLORS = ['#FF9EC7', '#93DBFD', '#FDE68A', '#C4B5FD', '#86EFAC', '#FDBA74', '#F9A8D4', '#A5F3FC'];
+  const DEFAULT_SLICE_COLORS = ['#FF1F7A', '#0EA5E9', '#F59E0B', '#8B5CF6', '#10B981', '#F97316', '#E11D48', '#06B6D4'];
 
   let _angle = -Math.PI / 2;
   let _spinning = false;
@@ -52,19 +52,19 @@
 
     ctx.clearRect(0, 0, size, size);
 
-    // ظل 3D قطيفي خلف العجلة
+    // ظل 3D بارز خلف العجلة
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy + 8, r + 14, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(236, 72, 153, 0.16)';
+    ctx.fillStyle = 'rgba(225, 29, 116, 0.28)';
     ctx.fill();
     ctx.restore();
 
-    // الإطار الخارجي القطيفي
+    // الإطار الخارجي الزاهي بالوردي الغني والأبيض
     ctx.save();
     const rimGrad = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-    rimGrad.addColorStop(0, '#FFFFFF');
-    rimGrad.addColorStop(1, '#FFD4E8');
+    rimGrad.addColorStop(0, '#FF5AA5');
+    rimGrad.addColorStop(1, '#E11D74');
     ctx.beginPath();
     ctx.arc(cx, cy, r + 12, 0, Math.PI * 2);
     ctx.fillStyle = rimGrad;
@@ -81,7 +81,7 @@
     for (let i = 0; i < n; i++) {
       const a0 = _angle + i * sliceAng;
       const a1 = a0 + sliceAng;
-      const stu = students[i] || { name: 'أضف طالباً +', color: '#FFE4F0' };
+      const stu = students[i] || { name: 'أضف طالباً +', color: '#FF2E88' };
       const col = stu.color || DEFAULT_SLICE_COLORS[i % DEFAULT_SLICE_COLORS.length];
 
       ctx.save();
@@ -90,18 +90,18 @@
       ctx.arc(cx, cy, r, a0, a1);
       ctx.closePath();
 
-      // تدرج قطيفي مجسم لكل شريحة
-      const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, r);
-      g.addColorStop(0, '#FFFFFF');
-      g.addColorStop(0.24, col);
+      // تعبئة زاهية عالية التشبع مع إضاءة حافة واضحة دون بهتان
+      const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, r);
+      g.addColorStop(0, col);
+      g.addColorStop(0.75, col);
       g.addColorStop(1, col);
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.5;
       ctx.strokeStyle = '#FFFFFF';
       ctx.stroke();
 
-      // اسم الطالب بوضوح داخل الشريحة (تحييد الانعكاس وتوحيد التشكيل العربي)
+      // اسم الطالب بوضوح داخل الشريحة (نص أبيض بارز بظل ناعم لوضوح 100%)
       const midA = a0 + sliceAng / 2;
       const normMid = ((midA % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const isLeft = normMid > Math.PI * 0.5 && normMid < Math.PI * 1.5;
@@ -111,8 +111,10 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.direction = 'rtl';
-      ctx.fillStyle = '#4A1D42';
-      const fontSize = n > 12 ? 13 : n > 8 ? 15 : 18;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.36)';
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = '#FFFFFF';
+      const fontSize = n > 12 ? 13 : n > 8 ? 16 : 19;
       ctx.font = `bold ${fontSize}px Tahoma, Arial, sans-serif`;
       const label = stu.name.length > 14 ? stu.name.slice(0, 13) + '…' : stu.name;
       ctx.fillText(label, isLeft ? -(r * 0.62) : (r * 0.62), 0);

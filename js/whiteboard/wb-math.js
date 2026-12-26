@@ -226,7 +226,7 @@
       <div class="plush-card" style="padding:0;border-radius:16px;background:linear-gradient(180deg, rgba(255,245,250,0.92), rgba(224,242,254,0.88));overflow:visible;">
         <svg width="${r.width}" height="64" viewBox="0 0 ${r.width} 64" style="display:block;">
           ${ticksSvg}
-          <text x="${r.width / 2}" y="54" font-size="11" font-weight="800" text-anchor="middle" fill="#0369A1">📏 ${r.angleDeg}° — ${totalCm} cm</text>
+          <text x="${r.width / 2}" y="54" font-size="11" font-weight="900" text-anchor="middle" fill="#0284C7">📏 ${r.angleDeg}° — ${totalCm} cm</text>
         </svg>
         <div style="position:absolute;bottom:-32px;left:10px;display:flex;gap:6px;">
           <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:3px 9px;font-size:0.75rem;" id="wb-ruler-draw">✏️ خط مستقيم</button>
@@ -340,13 +340,13 @@
 
     wrap.innerHTML = `
       <svg width="${S}" height="${Math.round(S * 0.66)}" viewBox="0 0 ${S} ${Math.round(S * 0.66)}" style="overflow:visible;">
-        <path d="M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} Z" fill="rgba(224,242,254,0.68)" stroke="#FF85B8" stroke-width="3.5"/>
-        <circle cx="${cx}" cy="${cy}" r="6" fill="#EC4899" stroke="#fff" stroke-width="2"/>
+        <path d="M ${cx - R} ${cy} A ${R} ${R} 0 0 1 ${cx + R} ${cy} Z" fill="rgba(56,189,248,0.34)" stroke="#FF1F7A" stroke-width="4"/>
+        <circle cx="${cx}" cy="${cy}" r="6" fill="#E11D74" stroke="#fff" stroke-width="2"/>
         ${marks}
-        <line x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}" stroke="#EC4899" stroke-width="3" stroke-dasharray="5 3"/>
-        <circle cx="${rx}" cy="${ry}" r="10" fill="#FF6BA8" stroke="#fff" stroke-width="2.5" data-handle="angle" style="cursor:pointer;"/>
-        <rect x="${cx - 34}" y="${cy - 28}" width="68" height="22" rx="11" fill="#FFF" stroke="#F9A8D4" stroke-width="2"/>
-        <text x="${cx}" y="${cy - 14}" font-size="12" font-weight="900" text-anchor="middle" fill="#B62467">${p.measureDeg}°</text>
+        <line x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}" stroke="#FF1476" stroke-width="3.5" stroke-dasharray="5 3"/>
+        <circle cx="${rx}" cy="${ry}" r="10" fill="#FF1F7A" stroke="#fff" stroke-width="2.5" data-handle="angle" style="cursor:pointer;"/>
+        <rect x="${cx - 34}" y="${cy - 28}" width="68" height="22" rx="11" fill="#FF1F7A" stroke="#FFFFFF" stroke-width="2"/>
+        <text x="${cx}" y="${cy - 13}" font-size="12" font-weight="900" text-anchor="middle" fill="#FFFFFF">${p.measureDeg}°</text>
       </svg>
       <div style="display:flex;justify-content:center;gap:6px;margin-top:2px;">
         <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:3px 10px;font-size:0.75rem;" id="wb-prot-draw">📐 تثبيت الزاوية</button>
@@ -440,12 +440,12 @@
 
     wrap.innerHTML = `
       <svg width="${boxW}" height="${boxW}" viewBox="0 0 ${boxW} ${boxW}" style="overflow:visible;">
-        <circle cx="${mid}" cy="${mid}" r="${c.radius}" fill="none" stroke="rgba(236,72,153,0.28)" stroke-dasharray="5 5" stroke-width="2"/>
-        <line x1="${mid}" y1="${mid}" x2="${hingeX}" y2="${hingeY}" stroke="#93DBFD" stroke-width="8" stroke-linecap="round"/>
-        <line x1="${hingeX}" y1="${hingeY}" x2="${tipX}" y2="${tipY}" stroke="#FF8DC2" stroke-width="8" stroke-linecap="round"/>
-        <circle cx="${hingeX}" cy="${hingeY}" r="11" fill="#FFFFFF" stroke="#EC4899" stroke-width="3.5"/>
+        <circle cx="${mid}" cy="${mid}" r="${c.radius}" fill="none" stroke="rgba(255,20,118,0.45)" stroke-dasharray="5 5" stroke-width="2.5"/>
+        <line x1="${mid}" y1="${mid}" x2="${hingeX}" y2="${hingeY}" stroke="#0EA5E9" stroke-width="8" stroke-linecap="round"/>
+        <line x1="${hingeX}" y1="${hingeY}" x2="${tipX}" y2="${tipY}" stroke="#FF2E88" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="${hingeX}" cy="${hingeY}" r="11" fill="#FFFFFF" stroke="#E11D74" stroke-width="3.5"/>
         <circle cx="${mid}" cy="${mid}" r="8" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5"/>
-        <circle cx="${tipX}" cy="${tipY}" r="11" fill="#EC4899" stroke="#FFFFFF" stroke-width="2.5" data-handle="compass-sweep" style="cursor:crosshair;"/>
+        <circle cx="${tipX}" cy="${tipY}" r="11" fill="#FF1476" stroke="#FFFFFF" stroke-width="2.5" data-handle="compass-sweep" style="cursor:crosshair;"/>
       </svg>
       <div style="position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);display:flex;gap:5px;white-space:nowrap;">
         <span class="wb-pill-stat" style="padding:3px 9px;font-size:0.75rem;">r=${(c.radius / 36).toFixed(1)}cm</span>
