@@ -110,7 +110,7 @@
           </div>
           <div class="child-card-stats">
             <span class="stat-chip">⭐ ${c.stars} نجمة</span>
-            <span class="stat-chip">🎮 ${sum.completedGamesCount}/20</span>
+            ${(global.RNGameCatalog || []).length ? `<span class="stat-chip">🎮 ${sum.completedGamesCount}/${global.RNGameCatalog.length}</span>` : `<span class="stat-chip">📖 ${c.masteredSurahs.length} متقنة</span>`}
             <span class="stat-chip">📊 ${sum.overallScorePct}%</span>
           </div>
           <div class="trend-chip ${sum.trend.badgeClass}">${sum.trend.summaryText}</div>

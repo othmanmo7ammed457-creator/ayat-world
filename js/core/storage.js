@@ -96,16 +96,12 @@
             { id: 'ach-1', title: 'انطلاق المغامرة الأولى', dateISO: isoPrev },
             { id: 'ach-2', title: 'إتقان سورة الفاتحة بتقييم المعلم', dateISO: isoCurr }
           ],
-          gameScores: {
-            1: { bestPct: 92, stars: 3, plays: 2, lastScore: 92, lastDate: isoCurr },
-            3: { bestPct: 86, stars: 3, plays: 1, lastScore: 86, lastDate: isoCurr },
-            18: { bestPct: 95, stars: 3, plays: 2, lastScore: 95, lastDate: isoCurr }
-          },
+          gameScores: {},
           sessions: [
-            { id: 's-1', dateISO: isoPrev, monthKey: mPrev, gameId: 1, difficulty: 'easy', surahNumber: 1, ayahFrom: 1, ayahTo: 7, scorePct: 78, starsEarned: 2, verdict: 'correct', notes: 'قراءة طيبة' },
-            { id: 's-2', dateISO: isoPrev, monthKey: mPrev, gameId: 3, difficulty: 'easy', surahNumber: 114, ayahFrom: 1, ayahTo: 6, scorePct: 80, starsEarned: 2, verdict: 'correct', notes: '' },
-            { id: 's-3', dateISO: isoCurr, monthKey: mCurr, gameId: 1, difficulty: 'easy', surahNumber: 1, ayahFrom: 1, ayahTo: 7, scorePct: 92, starsEarned: 3, verdict: 'correct', notes: 'تحسن واضح' },
-            { id: 's-4', dateISO: isoCurr, monthKey: mCurr, gameId: 18, difficulty: 'medium', surahNumber: 114, ayahFrom: 1, ayahTo: 6, scorePct: 95, starsEarned: 3, verdict: 'correct', notes: 'إتقان التسميع' }
+            { id: 's-1', dateISO: isoPrev, monthKey: mPrev, gameId: 0, difficulty: 'easy', surahNumber: 1, ayahFrom: 1, ayahTo: 7, scorePct: 78, starsEarned: 2, verdict: 'correct', notes: 'قراءة طيبة' },
+            { id: 's-2', dateISO: isoPrev, monthKey: mPrev, gameId: 0, difficulty: 'easy', surahNumber: 114, ayahFrom: 1, ayahTo: 6, scorePct: 80, starsEarned: 2, verdict: 'correct', notes: '' },
+            { id: 's-3', dateISO: isoCurr, monthKey: mCurr, gameId: 0, difficulty: 'easy', surahNumber: 1, ayahFrom: 1, ayahTo: 7, scorePct: 92, starsEarned: 3, verdict: 'correct', notes: 'تحسن واضح' },
+            { id: 's-4', dateISO: isoCurr, monthKey: mCurr, gameId: 0, difficulty: 'medium', surahNumber: 114, ayahFrom: 1, ayahTo: 6, scorePct: 95, starsEarned: 3, verdict: 'correct', notes: 'إتقان التسميع' }
           ],
           lastActivityISO: isoCurr
         },
@@ -122,13 +118,10 @@
           achievements: [
             { id: 'ach-3', title: 'إنجاز سورة الكوثر', dateISO: isoCurr }
           ],
-          gameScores: {
-            1: { bestPct: 84, stars: 2, plays: 1, lastScore: 84, lastDate: isoCurr },
-            5: { bestPct: 80, stars: 2, plays: 1, lastScore: 80, lastDate: isoCurr }
-          },
+          gameScores: {},
           sessions: [
-            { id: 's-5', dateISO: isoPrev, monthKey: mPrev, gameId: 5, difficulty: 'easy', surahNumber: 108, ayahFrom: 1, ayahTo: 3, scorePct: 75, starsEarned: 2, verdict: 'review', notes: '' },
-            { id: 's-6', dateISO: isoCurr, monthKey: mCurr, gameId: 1, difficulty: 'easy', surahNumber: 108, ayahFrom: 1, ayahTo: 3, scorePct: 84, starsEarned: 2, verdict: 'correct', notes: 'تقدم ممتاز' }
+            { id: 's-5', dateISO: isoPrev, monthKey: mPrev, gameId: 0, difficulty: 'easy', surahNumber: 108, ayahFrom: 1, ayahTo: 3, scorePct: 75, starsEarned: 2, verdict: 'review', notes: '' },
+            { id: 's-6', dateISO: isoCurr, monthKey: mCurr, gameId: 0, difficulty: 'easy', surahNumber: 108, ayahFrom: 1, ayahTo: 3, scorePct: 84, starsEarned: 2, verdict: 'correct', notes: 'تقدم ممتاز' }
           ],
           lastActivityISO: isoCurr
         }
@@ -138,7 +131,7 @@
         ayahFrom: 1,
         ayahTo: 7,
         reviewMode: 'range',
-        selectedGameId: 1,
+        selectedGameId: 0,
         difficulty: 'easy',
         reciterUrl: '',
         lastExportISO: null
@@ -207,19 +200,25 @@
       version: 1,
       activeChildId: typeof raw.activeChildId === 'string' ? raw.activeChildId : base.activeChildId,
       settings: Object.assign({}, base.settings, raw.settings || {}),
-      children: Array.isArray(raw.children) && raw.children.length ? raw.children.map((c) => ({
-        id: String(c.id || ('child-' + Date.now())),
-        nickname: String(c.nickname || 'بطل صغير').slice(0, 40),
-        heroId: DEFAULT_AVATARS[c.heroId] ? c.heroId : 'noor',
-        stars: Math.max(0, Number(c.stars) || 0),
-        workingSurahs: Array.isArray(c.workingSurahs) ? c.workingSurahs : [],
-        masteredSurahs: Array.isArray(c.masteredSurahs) ? c.masteredSurahs : [],
-        reviewQueue: Array.isArray(c.reviewQueue) ? c.reviewQueue : [],
-        achievements: Array.isArray(c.achievements) ? c.achievements : [],
-        gameScores: c.gameScores && typeof c.gameScores === 'object' ? c.gameScores : {},
-        sessions: Array.isArray(c.sessions) ? c.sessions : [],
-        lastActivityISO: c.lastActivityISO || new Date().toISOString()
-      })) : base.children,
+      children: Array.isArray(raw.children) && raw.children.length ? raw.children.map((c) => {
+        const validIds = new Set((global.RNGameCatalog || []).map((g) => String(g.id)));
+        const rawScores = c.gameScores && typeof c.gameScores === 'object' ? c.gameScores : {};
+        const cleanedScores = {};
+        Object.keys(rawScores).forEach((k) => { if (validIds.has(k)) cleanedScores[k] = rawScores[k]; });
+        return {
+          id: String(c.id || ('child-' + Date.now())),
+          nickname: String(c.nickname || 'بطل صغير').slice(0, 40),
+          heroId: DEFAULT_AVATARS[c.heroId] ? c.heroId : 'noor',
+          stars: Math.max(0, Number(c.stars) || 0),
+          workingSurahs: Array.isArray(c.workingSurahs) ? c.workingSurahs : [],
+          masteredSurahs: Array.isArray(c.masteredSurahs) ? c.masteredSurahs : [],
+          reviewQueue: Array.isArray(c.reviewQueue) ? c.reviewQueue : [],
+          achievements: Array.isArray(c.achievements) ? c.achievements : [],
+          gameScores: cleanedScores,
+          sessions: Array.isArray(c.sessions) ? c.sessions : [],
+          lastActivityISO: c.lastActivityISO || new Date().toISOString()
+        };
+      }) : base.children,
       teacherConfig: Object.assign({}, base.teacherConfig, raw.teacherConfig || {})
     };
     if (!merged.children.some((c) => c.id === merged.activeChildId)) {

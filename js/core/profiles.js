@@ -158,14 +158,21 @@
   }
 
   function getChildSummary(child) {
+    const catLen = (global.RNGameCatalog || []).length;
     const scores = Object.values(child.gameScores || {});
-    const completedGamesCount = scores.filter((s) => (s.stars || 0) >= 1).length;
+    const completedGamesCount = catLen ? scores.filter((s) => (s.stars || 0) >= 1).length : 0;
+    const sessions = child.sessions || [];
+    const avgSessionPct = sessions.length
+      ? Math.round(sessions.reduce((acc, s) => acc + (Number(s.scorePct) || 0), 0) / sessions.length)
+      : 0;
     const avgGamePct = scores.length
       ? Math.round(scores.reduce((acc, s) => acc + (s.bestPct || 0), 0) / scores.length)
-      : 0;
+      : avgSessionPct;
     const masteryBonus = Math.min(20, (child.masteredSurahs || []).length * 3);
-    const completionPct = Math.round((completedGamesCount / 20) * 100);
-    const overallScorePct = Math.min(100, Math.round(avgGamePct * 0.65 + completionPct * 0.25 + masteryBonus * 0.5));
+    const completionPct = catLen ? Math.round((completedGamesCount / catLen) * 100) : 0;
+    const overallScorePct = catLen
+      ? Math.min(100, Math.round(avgGamePct * 0.65 + completionPct * 0.25 + masteryBonus * 0.5))
+      : Math.min(100, Math.round(avgSessionPct * 0.8 + masteryBonus));
 
     let rank = RANKS[0];
     for (const r of RANKS) {
@@ -206,15 +213,18 @@
     child.stars = (child.stars || 0) + earnedStars;
     child.lastActivityISO = nowISO;
 
-    const gid = String(params.gameId);
-    const prev = child.gameScores[gid] || { bestPct: 0, stars: 0, plays: 0, lastScore: 0, lastDate: nowISO };
-    child.gameScores[gid] = {
-      bestPct: Math.max(prev.bestPct, scorePct),
-      stars: Math.max(prev.stars, earnedStars),
-      plays: prev.plays + 1,
-      lastScore: scorePct,
-      lastDate: nowISO
-    };
+    const gid = String(params.gameId || 0);
+    let prev = { bestPct: 0, stars: 0, plays: 0, lastScore: 0, lastDate: nowISO };
+    if (Number(params.gameId) > 0) {
+      prev = child.gameScores[gid] || prev;
+      child.gameScores[gid] = {
+        bestPct: Math.max(prev.bestPct, scorePct),
+        stars: Math.max(prev.stars, earnedStars),
+        plays: prev.plays + 1,
+        lastScore: scorePct,
+        lastDate: nowISO
+      };
+    }
 
     const surahNum = Number(params.surahNumber) || 1;
     if (!child.workingSurahs.includes(surahNum)) {
@@ -260,14 +270,16 @@
       notes: params.notes || ''
     });
 
-    // تشجيع تلقائي عند إكمال محطة جديدة أول مرة
-    if (prev.plays === 0) {
+    // تشجيع تلقائي عند إكمال لعبة جديدة أول مرة
+    if (Number(params.gameId) > 0 && prev.plays === 0) {
       const cat = global.RNGameCatalog ? global.RNGameCatalog.find((g) => g.id === Number(params.gameId)) : null;
-      child.achievements.unshift({
-        id: 'ach-g-' + Date.now(),
-        title: `فتح عالم: ${cat ? cat.title : 'مغامرة رقم ' + gid}`,
-        dateISO: nowISO
-      });
+      if (cat) {
+        child.achievements.unshift({
+          id: 'ach-g-' + Date.now(),
+          title: `فتح عالم: ${cat.title}`,
+          dateISO: nowISO
+        });
+      }
     }
 
     global.RNStorage.saveState();

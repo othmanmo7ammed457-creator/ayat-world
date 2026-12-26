@@ -36,11 +36,12 @@
     document.getElementById('hub-comp-full').src = sum.hero.companionImg;
     document.getElementById('hub-child-title').textContent = `عالم مغامرات ${child.nickname}`;
     document.getElementById('hub-rank-badge').src = sum.rank.badgeImg;
+    const catLen = (global.RNGameCatalog || []).length;
     document.getElementById('hub-kpis').innerHTML = `
       <span class="stat-chip">🏅 ${sum.rank.title}</span>
       <span class="stat-chip">⭐ ${child.stars} نجمة</span>
       <span class="stat-chip">📊 المستوى الكلي: ${sum.overallScorePct}%</span>
-      <span class="stat-chip">🏝️ المحطات المنجزة: ${sum.completedGamesCount} / 20</span>
+      ${catLen ? `<span class="stat-chip">🏝️ المحطات المنجزة: ${sum.completedGamesCount} / ${catLen}</span>` : ''}
       <span class="stat-chip">📖 سور متقنة: ${child.masteredSurahs.length}</span>
       <span class="trend-chip ${sum.trend.badgeClass}">${sum.trend.summaryText}</span>
     `;
@@ -118,12 +119,17 @@
     citadel.scale.setScalar(crownScale);
     _hubHost.scene.add(citadel);
 
-    // توزيع المحطات الـ 20 على المسار الحلزوني للجزيرة الخاصة بهذا الطفل
+    // توزيع المحطات المتاحة (أو جزيرة هادئة مهيأة لاستقبال الألعاب الجديدة)
     _stationPos = [];
     const beacons = [];
-    const count = 20;
+    const hudWrap = document.querySelector('.hub-world-hud');
+    const dpadWrap = document.querySelector('.hub-dpad');
+    const count = catalog.length;
+    if (hudWrap) hudWrap.classList.toggle('hidden', count === 0);
+    if (dpadWrap) dpadWrap.classList.toggle('hidden', count === 0);
+
     for (let i = 0; i < count; i++) {
-      const t = i / (count - 1);
+      const t = count > 1 ? i / (count - 1) : 0;
       const angle = t * Math.PI * 3.1 - Math.PI * 0.5;
       const radius = 11.4 - t * 6.8;
       const y = i < 11 ? 0.35 : 1.55;
@@ -132,7 +138,7 @@
       const pos = new T.Vector3(x, y, z);
       _stationPos.push(pos);
 
-      const gScore = child.gameScores ? child.gameScores[String(i + 1)] : null;
+      const gScore = child.gameScores ? child.gameScores[String(catalog[i].id)] : null;
       const stars = gScore ? (gScore.stars || 0) : 0;
 
       const stationGrp = new T.Group();
@@ -146,7 +152,6 @@
       pad.receiveShadow = true;
       stationGrp.add(pad);
 
-      // كل محطة ينجزها هذا الطفل تنمو عندها أشجار ونجوم دوّارة داخل عالمه الخاص!
       if (stars >= 1) {
         const starOrb = new T.Mesh(
           new T.OctahedronGeometry(0.32, 0),
@@ -162,15 +167,23 @@
       }
 
       _hubHost.scene.add(stationGrp);
-      const gameNum = i + 1;
-      const gameTitle = catalog[i] ? catalog[i].title : `مغامرة ${gameNum}`;
+      const gameNum = catalog[i].id;
+      const gameTitle = catalog[i].title;
       _hubHost.registerClickable(stationGrp, () => {
         moveExplorerTo(i, true, gameNum, gameTitle);
       });
     }
 
-    // وضع شخصية الطفل ومرافقها على مسار الجزيرة بحيث تمشي فعلياً عند الاختيار
-    _currentIdx = Math.min(count - 1, Math.max(0, child.sessions ? (child.sessions.length % count) : 0));
+    if (!_stationPos.length) {
+      _stationPos.push(new T.Vector3(-4.2, 0.35, 6.2));
+      const decoTree1 = global.RNModels3D.buildTree3D(0.85);
+      decoTree1.position.set(5.5, 0.25, 4.5);
+      const decoTree2 = global.RNModels3D.buildTree3D(0.7);
+      decoTree2.position.set(-6.2, 0.25, -3.5);
+      _hubHost.scene.add(decoTree1, decoTree2);
+    }
+
+    _currentIdx = count ? Math.min(count - 1, Math.max(0, child.sessions ? (child.sessions.length % count) : 0)) : 0;
     _targetIdx = _currentIdx;
 
     _explorer = global.RNModels3D.buildHeroStandee3D(sum.hero.fullImg, 2.75);
@@ -248,6 +261,16 @@
 
     const child = global.RNProfiles.getActiveChild();
     const catalog = global.RNGameCatalog || [];
+    if (!catalog.length) {
+      if (filterBar) filterBar.innerHTML = '';
+      grid.innerHTML = `
+        <div class="quran-verse-card" style="grid-column:1 / -1;padding:28px;">
+          <h3 style="margin:0 0 8px;color:#0F2942;">عالم المغامرات فارغ حالياً</h3>
+          <p style="margin:0;color:#47637D;">تم حذف الألعاب السابقة بالكامل، وهذه المساحة مهيأة وجاهزة لإضافة ألعابكِ الجديدة حسب تصميمكِ.</p>
+        </div>
+      `;
+      return;
+    }
     const cats = ['الكل', 'ترتيب', 'توجيه', 'استكشاف', 'إتقان', 'ذاكرة', 'تركيب', 'تسميع', 'استماع', 'نمو'];
 
     if (filterBar) {

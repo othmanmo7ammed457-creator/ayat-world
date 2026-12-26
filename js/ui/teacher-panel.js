@@ -52,7 +52,9 @@
 
     const gameSel = document.getElementById('tp-game-select');
     if (gameSel) {
-      gameSel.innerHTML = catalog.map((g) => `<option value="${g.id}" ${g.id === Number(cfg.selectedGameId) ? 'selected' : ''}>${g.id}. ${g.title} (${g.world})</option>`).join('');
+      gameSel.innerHTML = catalog.length
+        ? catalog.map((g) => `<option value="${g.id}" ${g.id === Number(cfg.selectedGameId) ? 'selected' : ''}>${g.id}. ${g.title} (${g.world})</option>`).join('')
+        : '<option value="0">لا توجد ألعاب حالياً — وضع التسميع والمراجعة المباشر</option>';
     }
 
     // معاينة النص العثماني الموثوق للمقطع المختار
@@ -161,14 +163,16 @@
         const g = cat.find((x) => x.id === Number(s.gameId));
         const m = global.RNQuran.getSurahMeta(s.surahNumber);
         const vLabel = s.verdict === 'correct' ? '✅ أتقن التسميع' : s.verdict === 'review' ? '🔁 يحتاج مراجعة' : '🎮 نشاط تدريبي';
+        const gTitle = g ? g.title : 'جلسة تسميع ومراجعة';
+        const canReplay = Boolean(g);
         return `
           <tr>
             <td>${String(s.dateISO).slice(0, 10)}</td>
-            <td>${g ? g.title : 'لعبة ' + s.gameId}</td>
+            <td>${gTitle}</td>
             <td>${m ? m.shortName : 'سورة ' + s.surahNumber} (${s.ayahFrom}–${s.ayahTo})</td>
             <td><strong>${s.scorePct}%</strong> (⭐${s.starsEarned})</td>
             <td>${vLabel}</td>
-            <td><button type="button" class="btn-3d btn-sm btn-3d--soft" data-replay-game="${s.gameId}" data-replay-surah="${s.surahNumber}" data-replay-from="${s.ayahFrom}" data-replay-to="${s.ayahTo}">إعادة</button></td>
+            <td>${canReplay ? `<button type="button" class="btn-3d btn-sm btn-3d--soft" data-replay-game="${s.gameId}" data-replay-surah="${s.surahNumber}" data-replay-from="${s.ayahFrom}" data-replay-to="${s.ayahTo}">إعادة</button>` : '<span style="color:#64748B;font-size:0.8rem;">تقييم معلم</span>'}</td>
           </tr>
         `;
       }).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748B;">لا توجد جلسات مسجلة بعد.</td></tr>';
@@ -265,7 +269,13 @@
 
     document.getElementById('tp-start-session-btn')?.addEventListener('click', () => {
       syncConfigFromForm();
-      const gid = Number(document.getElementById('tp-game-select').value) || 1;
+      const catalog = global.RNGameCatalog || [];
+      const gid = Number(document.getElementById('tp-game-select').value) || 0;
+      if (!catalog.length || gid === 0) {
+        global.RNApp.showToast('تم تفريغ الألعاب الحالية؛ استخدم مشغل التلاوة والتقييم اليدوي هنا أو أضف ألعاباً جديدة لاحقاً.', 'info');
+        document.getElementById('tp-verse-preview')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       global.RNGameShell.launchGame(gid);
     });
 
@@ -276,7 +286,7 @@
       const note = document.getElementById('tp-eval-note').value;
       const isOk = verdict === 'correct';
       global.RNProfiles.recordGameSession({
-        gameId: st.teacherConfig.selectedGameId || 18,
+        gameId: st.teacherConfig.selectedGameId || 0,
         difficulty: st.teacherConfig.difficulty,
         surahNumber: st.teacherConfig.selectedSurah,
         ayahFrom: st.teacherConfig.ayahFrom,
