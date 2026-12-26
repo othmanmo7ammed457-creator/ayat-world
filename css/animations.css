@@ -1,0 +1,55 @@
+/* ==========================================================================
+   حركات الواجهة والمكافآت البصرية دون المساس بوقار النص القرآني
+   ========================================================================== */
+
+@keyframes rnFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes rnPulseSoft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes rnCelebratePop {
+  0% { transform: scale(0.75); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes rnStarBurst {
+  0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+  65% { transform: scale(1.18) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.anim-float {
+  animation: rnFloat 3.4s ease-in-out infinite;
+}
+
+.anim-pulse-soft {
+  animation: rnPulseSoft 2.6s ease-in-out infinite;
+}
+
+.anim-modal-in {
+  animation: rnCelebratePop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-star-pop {
+  display: inline-block;
+  animation: rnStarBurst 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* احترام تفضيل تقليل الحركة أو وضع الأجهزة الضعيفة */
+body.low-spec-mode .anim-float,
+body.low-spec-mode .anim-pulse-soft {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float, .anim-pulse-soft, .anim-modal-in, .anim-star-pop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

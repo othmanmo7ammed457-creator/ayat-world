@@ -1,0 +1,151 @@
+/* ==========================================================================
+   نقطة تشغيل المنصة وتنسيق الشاشات وإعدادات الصوت والأداء
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  let _toastTimer = 0;
+
+  function showView(viewName) {
+    ['start', 'hub', 'game', 'teacher'].forEach((name) => {
+      const el = document.getElementById(`screen-${name}`);
+      if (el) el.classList.toggle('hidden', name !== viewName);
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function refreshTopBar() {
+    const child = global.RNProfiles.getActiveChild();
+    const sum = global.RNProfiles.getChildSummary(child);
+    const avEl = document.getElementById('nav-active-avatar');
+    const nameEl = document.getElementById('nav-active-name');
+    const starEl = document.getElementById('nav-active-stars');
+    if (avEl) avEl.src = sum.hero.avatarImg;
+    if (nameEl) nameEl.textContent = child.nickname;
+    if (starEl) starEl.textContent = `${child.stars}`;
+
+    const st = global.RNStorage.getState();
+    document.body.classList.toggle('low-spec-mode', Boolean(st.settings.lowSpecMode));
+    const soundBtn = document.getElementById('nav-sound-toggle');
+    if (soundBtn) soundBtn.textContent = st.settings.soundEnabled ? '🔊 الصوت: مفعل' : '🔇 الصوت: مكتوم';
+  }
+
+  function showToast(msg, kind) {
+    const el = document.getElementById('rn-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.background = kind === 'warn' ? '#B45309' : kind === 'success' ? '#0B7C7B' : '#0F2942';
+    el.classList.remove('hidden');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+  }
+
+  function bindGlobalUi() {
+    document.getElementById('nav-home-btn')?.addEventListener('click', () => {
+      global.RNGameShell.destroyActiveGame();
+      global.RNChildHub.disposeHubScene();
+      showView('start');
+      global.RNStartScreen.render();
+    });
+
+    document.getElementById('nav-child-hub-btn')?.addEventListener('click', () => global.RNChildHub.openHub());
+    document.getElementById('btn-enter-adventure')?.addEventListener('click', () => global.RNChildHub.openHub());
+    document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
+    document.getElementById('btn-open-teacher')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
+    document.getElementById('btn-view-progress')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
+
+    document.getElementById('nav-sound-toggle')?.addEventListener('click', () => {
+      const st = global.RNStorage.getState();
+      st.settings.soundEnabled = !st.settings.soundEnabled;
+      global.RNStorage.saveState();
+      refreshTopBar();
+      if (st.settings.soundEnabled) global.RNAudio.playChime('good');
+    });
+
+    // نافذة إعدادات الصوت والأداء
+    document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+      const st = global.RNStorage.getState();
+      document.getElementById('set-sound-chk').checked = Boolean(st.settings.soundEnabled);
+      document.getElementById('set-speech-chk').checked = Boolean(st.settings.encouragementSpeech);
+      document.getElementById('set-lowspec-chk').checked = Boolean(st.settings.lowSpecMode);
+      document.getElementById('set-vol-range').value = String(st.settings.volume ?? 0.8);
+      document.getElementById('set-diff-select').value = st.settings.defaultDifficulty || 'easy';
+      document.getElementById('settings-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('settings-save-btn')?.addEventListener('click', () => {
+      const st = global.RNStorage.getState();
+      st.settings.soundEnabled = document.getElementById('set-sound-chk').checked;
+      st.settings.encouragementSpeech = document.getElementById('set-speech-chk').checked;
+      st.settings.lowSpecMode = document.getElementById('set-lowspec-chk').checked;
+      st.settings.volume = Number(document.getElementById('set-vol-range').value);
+      st.settings.defaultDifficulty = document.getElementById('set-diff-select').value;
+      st.teacherConfig.difficulty = st.settings.defaultDifficulty;
+      global.RNStorage.saveState();
+      refreshTopBar();
+      document.getElementById('settings-modal').classList.add('hidden');
+      showToast('تم حفظ إعدادات الصوت والأداء.', 'success');
+    });
+    document.getElementById('settings-close-btn')?.addEventListener('click', () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+    });
+
+    // نافذة إضافة طفل سريع من شاشة البداية
+    document.getElementById('btn-quick-add-child')?.addEventListener('click', () => {
+      document.getElementById('add-child-modal').classList.remove('hidden');
+    });
+    document.getElementById('add-child-cancel')?.addEventListener('click', () => {
+      document.getElementById('add-child-modal').classList.add('hidden');
+    });
+    document.querySelectorAll('.avatar-choice').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.avatar-choice').forEach((x) => x.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+      });
+    });
+    document.getElementById('add-child-confirm')?.addEventListener('click', () => {
+      const nick = document.getElementById('quick-child-nickname').value;
+      const sel = document.querySelector('.avatar-choice.is-selected');
+      const heroId = sel ? sel.getAttribute('data-hero') : 'noor';
+      global.RNProfiles.addChild(nick, heroId);
+      document.getElementById('quick-child-nickname').value = '';
+      document.getElementById('add-child-modal').classList.add('hidden');
+      refreshTopBar();
+      global.RNStartScreen.render();
+      showToast('تم إنشاء عالم الطفل المستقل بنجاح!', 'success');
+    });
+  }
+
+  async function loadLocalSpritesIfNeeded() {
+    if (window.location.protocol !== 'file:' || global.RN_SPRITES_DATA_URI) return;
+    await new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'data/sprites-bundle.js';
+      s.onload = resolve;
+      s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function boot() {
+    await global.RNStorage.initStorage();
+    await global.RNQuran.initQuranLibrary();
+    await loadLocalSpritesIfNeeded();
+    bindGlobalUi();
+    global.RNChildHub.bindHubControls();
+    global.RNTeacherPanel.bindEvents();
+    global.RNGameShell.bindShellControls();
+    refreshTopBar();
+    showView('start');
+    global.RNStartScreen.render();
+  }
+
+  global.RNApp = {
+    boot,
+    showView,
+    refreshTopBar,
+    showToast
+  };
+
+  window.addEventListener('DOMContentLoaded', boot);
+})(window);

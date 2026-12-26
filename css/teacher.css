@@ -1,0 +1,193 @@
+/* ==========================================================================
+   لوحة تحكم المعلم وولي الأمر — واجهة إدارية عربية منفصلة بصرياً
+   ========================================================================== */
+
+.teacher-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+  background: #F4F7FA;
+  min-height: calc(100vh - 68px);
+}
+
+.teacher-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #0F2942 0%, #155E75 100%);
+  color: #FFFFFF;
+  margin-bottom: 18px;
+  box-shadow: 0 14px 32px rgba(15, 41, 66, 0.16);
+}
+
+.teacher-header-bar h2 {
+  margin: 0 0 4px;
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+
+.teacher-header-bar p {
+  margin: 0;
+  opacity: 0.88;
+  font-size: 0.92rem;
+}
+
+.teacher-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 16px;
+}
+
+.teacher-card {
+  grid-column: span 6;
+  background: #FFFFFF;
+  border: 1px solid #DCE6F0;
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(15, 41, 66, 0.05);
+}
+
+.teacher-card--wide {
+  grid-column: span 12;
+}
+
+.teacher-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #E5EEF6;
+}
+
+.teacher-card-title h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #0F2942;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: right;
+}
+
+.form-field label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #334E68;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #CBDDF0;
+  background: #FBFDFF;
+  font-size: 0.95rem;
+  color: #0F2942;
+}
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus {
+  outline: none;
+  border-color: #0EA5A4;
+  background: #FFFFFF;
+}
+
+.teacher-notice {
+  background: #FFFBEB;
+  border: 1.5px solid #FDE68A;
+  color: #78350F;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.monthly-bars-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 165px;
+  padding: 14px 12px 6px;
+  background: #F8FBFF;
+  border: 1px solid #DCE6F0;
+  border-radius: 16px;
+  overflow-x: auto;
+}
+
+.month-col {
+  flex: 1 0 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.month-bar {
+  width: 34px;
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, #0EA5A4 0%, #0284C7 100%);
+  min-height: 10px;
+  transition: height 0.4s ease;
+}
+
+.month-score-lbl {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #0F2942;
+}
+
+.month-name-lbl {
+  font-size: 0.74rem;
+  color: #526C84;
+  white-space: nowrap;
+}
+
+.session-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.session-log-table th,
+.session-log-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #E5EEF6;
+  text-align: right;
+}
+
+.session-log-table th {
+  background: #F1F6FA;
+  color: #0F2942;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  .teacher-card {
+    grid-column: span 12;
+  }
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

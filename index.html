@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ayat-world – مغامرات مع القرآن الكريم</title>
+  <link rel="icon" type="image/png" href="assets/images/badge-master.png" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/teacher.css" />
+</head>
+<body>
+
+  <!-- الشريط العلوي الموحد للمنصة -->
+  <header class="top-nav">
+    <div class="brand-pill">
+      <img class="brand-logo" src="assets/images/badge-master.png" alt="شعار ayat-world" />
+      <div class="brand-titles">
+        <h1>ayat-world – مغامرات مع القرآن الكريم</h1>
+        <p>عالم تفاعلي ثلاثي الأبعاد للحفظ والمراجعة والتشجيع</p>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <div class="active-child-pill" title="الطفل النشط حالياً">
+        <img id="nav-active-avatar" src="assets/images/avatar-noor.jpg" alt="صورة الطفل" />
+        <span id="nav-active-name">نور الصغيرة</span>
+        <span class="star-counter">⭐ <span id="nav-active-stars">0</span></span>
+      </div>
+      <button type="button" id="nav-home-btn" class="btn-3d btn-sm btn-3d--soft">🏠 البداية</button>
+      <button type="button" id="nav-child-hub-btn" class="btn-3d btn-sm btn-3d--sky">🏝️ عالم الطفل</button>
+      <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
+      <button type="button" id="nav-sound-toggle" class="btn-3d btn-sm btn-3d--soft">🔊 الصوت: مفعل</button>
+    </div>
+  </header>
+
+  <!-- الشاشة 1: شاشة البداية وعرض شخصيات الأطفال 3D -->
+  <section id="screen-start" class="screen start-hero">
+    <canvas id="start-3d-canvas"></canvas>
+
+    <div class="start-layout">
+      <div class="hero-card-main">
+        <span class="hero-badge-top">✨ منصة قرآنية تفاعلية ثلاثية الأبعاد للأطفال</span>
+        <h2 class="hero-title">ayat-world – مغامرات مع القرآن الكريم</h2>
+        <p class="hero-subtitle">
+          عالم مغامرات حيّ ثلاثي الأبعاد يجمع بين <strong>20 لعبة متباينة تماماً</strong> وحفظ السور ومراجعتها مع المعلم أو ولي الأمر في بيئة آمنة وخالية من الإعلانات.
+        </p>
+
+        <div class="start-cta-row">
+          <button type="button" id="btn-enter-adventure" class="btn-3d btn-lg btn-3d--green anim-pulse-soft">
+            🚀 دخول إلى عالم المغامرات
+          </button>
+          <button type="button" id="btn-open-teacher" class="btn-3d btn-3d--gold">
+            👩‍🏫 قسم المعلم أو ولي الأمر
+          </button>
+          <button type="button" id="btn-view-progress" class="btn-3d btn-3d--sky">
+            📊 عرض تقدم الأطفال
+          </button>
+        </div>
+
+        <div id="start-progress-overview" style="margin-bottom:14px;"></div>
+
+        <div class="quick-settings-row">
+          <button type="button" id="btn-open-settings" class="btn-3d btn-sm btn-3d--soft">⚙️ إعدادات الصوت والأداء</button>
+          <button type="button" id="btn-quick-add-child" class="btn-3d btn-sm btn-3d--soft">➕ إضافة طفل جديد</button>
+        </div>
+      </div>
+
+      <aside class="profiles-stage-card">
+        <div class="section-heading">
+          <h2>👧👦 قسم الأطفال (اختر عالم المغامر)</h2>
+          <span style="font-size:0.8rem;color:#0B7C7B;font-weight:800;">مسار مستقل لكل طفل</span>
+        </div>
+        <div id="start-child-cards" class="child-cards-list"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- الشاشة 2: عالم الطفل الشخصي (جزيرة 3D + 20 لعبة حقيقية) -->
+  <section id="screen-hub" class="screen child-hub-screen hidden">
+    <div class="hub-personal-banner">
+      <div class="hub-hero-visual">
+        <img id="hub-hero-full" class="hub-hero-sprite anim-float" src="assets/images/char-noor-full.png" alt="شخصية الطفل" />
+        <img id="hub-comp-full" class="hub-comp-sprite" src="assets/images/comp-turtle.png" alt="المرافق" />
+      </div>
+
+      <div class="hub-progress-summary">
+        <h2 id="hub-child-title">عالم مغامرات الطفل</h2>
+        <div id="hub-kpis" class="hub-kpis"></div>
+        <div class="progress-track"><div id="hub-progress-fill" class="progress-fill" style="width:10%;"></div></div>
+        <div id="hub-review-banner" class="teacher-notice hidden" style="margin:8px 0 0;"></div>
+      </div>
+
+      <div>
+        <img id="hub-rank-badge" src="assets/images/badge-explorer.png" alt="وسام المستوى" style="width:82px;height:82px;object-fit:contain;" />
+      </div>
+    </div>
+
+    <!-- الجزيرة التفاعلية ثلاثية الأبعاد الخاصة بهذا الطفل -->
+    <div class="hub-3d-world-wrap">
+      <canvas id="hub-3d-canvas"></canvas>
+      <div class="hub-world-hud">
+        <div class="hud-glass" id="hub-station-label">المحطة 1: قطار الحفظ السحري</div>
+        <button type="button" id="hub-enter-station-btn" class="btn-3d btn-sm btn-3d--gold" data-game-id="1">
+          🎮 ادخل هذه المحطة الآن
+        </button>
+      </div>
+      <div class="hub-dpad">
+        <button type="button" id="hub-step-prev-btn" class="btn-3d btn-sm btn-3d--soft">◀ محطة سابقة</button>
+        <button type="button" id="hub-step-next-btn" class="btn-3d btn-sm btn-3d--soft">محطة تالية ▶</button>
+      </div>
+    </div>
+
+    <div class="games-filter-bar">
+      <h2 style="margin:0;font-size:1.2rem;font-weight:900;">🎯 اختر من بين الـ 20 مغامرة التفاعلية</h2>
+      <div id="hub-filter-pills" class="filter-pills"></div>
+    </div>
+
+    <div id="hub-games-grid" class="games-grid"></div>
+  </section>
+
+  <!-- الشاشة 3: ساحة اللعب التفاعلية الموحدة للألعاب العشرين -->
+  <section id="screen-game" class="screen game-play-shell hidden">
+    <div class="game-topbar">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="game-back-btn" class="btn-3d btn-sm btn-3d--soft">⬅️ العودة لعالمي</button>
+        <h2 id="game-title-heading" style="margin:0;font-size:1.15rem;font-weight:900;">اللعبة</h2>
+        <span id="game-world-badge" class="stat-chip"></span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <label style="font-size:0.86rem;font-weight:800;">الصعوبة:
+          <select id="game-diff-select" style="padding:6px 10px;border-radius:12px;border:2px solid #D5E8F6;font-weight:800;">
+            <option value="easy">سهل</option>
+            <option value="medium">متوسط</option>
+            <option value="hard">متقدم</option>
+          </select>
+        </label>
+        <button type="button" id="game-retry-btn" class="btn-3d btn-sm btn-3d--sky">🔄 إعادة المحاولة</button>
+      </div>
+    </div>
+
+    <div class="game-stage-layout">
+      <!-- مسرح الأبعاد الثلاثية -->
+      <div class="stage-3d-viewport">
+        <canvas id="game-3d-canvas"></canvas>
+        <div class="stage-overlay-top">
+          <div id="game-hud-progress" class="hud-glass">المرحلة 1</div>
+          <div id="game-hud-score" class="hud-glass">النتيجة: 0%</div>
+        </div>
+        <div class="stage-companion-dock">
+          <img id="game-companion-img" src="assets/images/comp-bunny.png" alt="مرافق الطفل" />
+          <div id="game-companion-speech" class="speech-bubble">أهلاً يا بطل!</div>
+        </div>
+      </div>
+
+      <!-- لوحة التفاعل القرآنية والتلاوة والتقييم -->
+      <div class="game-controls-panel">
+        <div class="quran-verse-card">
+          <span id="game-surah-label" class="quran-surah-label">سورة الفاتحة</span>
+          <p id="game-verse-preview" class="quran-text">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
+        </div>
+
+        <div id="game-interaction-box" class="game-interaction-box"></div>
+
+        <!-- شريط التلاوة المعتمدة المعزول تماماً عن المؤثرات -->
+        <div class="recitation-dock">
+          <div style="font-size:0.8rem;font-weight:800;color:#0B7C7B;" id="recitation-status">التلاوة متوقفة — المؤثرات متاحة</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="recite-play-btn" class="btn-3d btn-sm btn-3d--green">▶️ تشغيل</button>
+            <button type="button" id="recite-pause-btn" class="btn-3d btn-sm btn-3d--soft">⏸️ إيقاف</button>
+            <button type="button" id="recite-replay-btn" class="btn-3d btn-sm btn-3d--soft">🔁 إعادة</button>
+            <button type="button" id="recite-next-btn" class="btn-3d btn-sm btn-3d--soft">⏭️ التالي</button>
+            <label class="btn-3d btn-sm btn-3d--soft" style="cursor:pointer;">
+              📁 ملف محلي
+              <input type="file" id="recite-local-file" accept="audio/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- أزرار تقييم المعلم المباشرة بعد استماع الطفل -->
+        <div class="teacher-verdict-bar">
+          <button type="button" id="verdict-correct-btn" class="btn-3d btn-sm btn-3d--green" style="flex:1;">
+            ✅ أحسنت، التسميع صحيح.
+          </button>
+          <button type="button" id="verdict-review-btn" class="btn-3d btn-sm btn-3d--gold" style="flex:1;">
+            🔁 نحتاج إلى مراجعة هذا المقطع.
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- الشاشة 4: لوحة تحكم المعلم وولي الأمر المنفصلة بصرياً -->
+  <section id="screen-teacher" class="screen teacher-shell hidden">
+    <div class="teacher-header-bar">
+      <div>
+        <h2>👩‍🏫 لوحة تحكم المعلم وولي الأمر</h2>
+        <p>إدارة جلسات الحفظ والمراجعة، تقييم التسميع اليدوي الموثوق، ومراقبة التطور الشهري لكل طفل</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="tp-start-session-btn" class="btn-3d btn-3d--green">🚀 بدء جلسة التسميع والمغامرة</button>
+      </div>
+    </div>
+
+    <div class="teacher-notice">
+      <strong>تنبيه الأمان والخصوصية:</strong> هذه المنصة تحفظ بيانات الأطفال محلياً فقط بدون جمع أسماء كاملة أو هواتف أو إرسال بيانات للخارج. قد يؤدي مسح بيانات المتصفح لفقدان السجلات ما لم تحتفظ بنسخة احتياطية JSON. كما أن المعلم وحده يقيّم صحة التلاوة ومخارج الحروف والتجويد.
+    </div>
+
+    <div class="teacher-grid">
+      <!-- بطاقة 1: إدارة ملفات الأطفال -->
+      <div class="teacher-card">
+        <div class="teacher-card-title">
+          <h3>👧👦 ملفات الأطفال (رحلة مستقلة لكل طفل)</h3>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="tp-child-select">اختيار الطفل النشط للجلسة:</label>
+            <select id="tp-child-select"></select>
+          </div>
+          <div class="form-field">
+            <label for="tp-edit-nickname">تعديل اللقب المستعار:</label>
+            <input type="text" id="tp-edit-nickname" maxlength="40" />
+          </div>
+          <div class="form-field">
+            <label for="tp-edit-hero">الشخصية والمرافق:</label>
+            <select id="tp-edit-hero">
+              <option value="noor">نور (والسلحفاة الذكية)</option>
+              <option value="kareem">كريم (والأرنب المغامر)</option>
+              <option value="salem">سالم (والنحلة النشيطة)</option>
+              <option value="layan">ليان (والضفدع القافز)</option>
+            </select>
+          </div>
+          <div class="form-field" style="justify-content:flex-end;display:flex;flex-direction:row;gap:8px;align-items:flex-end;">
+            <button type="button" id="tp-save-child-btn" class="btn-3d btn-sm btn-3d--sky">💾 حفظ التعديل</button>
+            <button type="button" id="tp-delete-child-btn" class="btn-3d btn-sm btn-3d--coral">🗑️ حذف</button>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px dashed #CBDDF0;margin:14px 0;" />
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="tp-new-nickname">إضافة طفل جديد (الاسم المستعار):</label>
+            <input type="text" id="tp-new-nickname" placeholder="مثال: بطل التلاوة" maxlength="40" />
+          </div>
+          <div class="form-field">
+            <label for="tp-new-hero">اختيار الشخصية:</label>
+            <select id="tp-new-hero">
+              <option value="kareem">كريم + الأرنب</option>
+              <option value="noor">نور + السلحفاة</option>
+              <option value="salem">سالم + النحلة</option>
+              <option value="layan">ليان + الضفدع</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" id="tp-add-child-btn" class="btn-3d btn-sm btn-3d--green" style="margin-top:10px;">➕ إضافة الطفل للمنصة</button>
+      </div>
+
+      <!-- بطاقة 2: إعداد المقطع القرآني واللعبة والتلاوة -->
+      <div class="teacher-card">
+        <div class="teacher-card-title">
+          <h3>📖 إعداد السورة والآيات واللعبة</h3>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-field" style="grid-column:span 2;">
+            <label for="tp-surah-select">اختيار السورة (من 114 سورة):</label>
+            <select id="tp-surah-select"></select>
+          </div>
+          <div class="form-field">
+            <label for="tp-ayah-from">من الآية رقم:</label>
+            <input type="number" id="tp-ayah-from" min="1" value="1" />
+          </div>
+          <div class="form-field">
+            <label for="tp-ayah-to">إلى الآية رقم:</label>
+            <input type="number" id="tp-ayah-to" min="1" value="7" />
+          </div>
+          <div class="form-field">
+            <label for="tp-review-mode">نمط الجلسة:</label>
+            <select id="tp-review-mode">
+              <option value="range">مقطع آيات محدد</option>
+              <option value="full">مراجعة سورة كاملة</option>
+              <option value="random">مراجعة عشوائية من السور</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="tp-diff-select">مستوى الصعوبة:</label>
+            <select id="tp-diff-select">
+              <option value="easy">سهل</option>
+              <option value="medium">متوسط</option>
+              <option value="hard">متقدم</option>
+            </select>
+          </div>
+          <div class="form-field" style="grid-column:span 2;">
+            <label for="tp-game-select">اختيار إحدى الألعاب العشرين:</label>
+            <select id="tp-game-select"></select>
+          </div>
+        </div>
+
+        <div id="tp-quran-source-lbl" style="font-size:0.8rem;color:#0B7C7B;font-weight:800;margin-top:8px;"></div>
+        <div id="tp-verse-preview" class="quran-verse-card quran-text" style="margin-top:8px;max-height:110px;overflow-y:auto;font-size:1.1rem;padding:10px;"></div>
+      </div>
+
+      <!-- بطاقة 3: التلاوة المعتمدة وتقييم المعلم اليدوي -->
+      <div class="teacher-card">
+        <div class="teacher-card-title">
+          <h3>🎧 التلاوة المعتمدة وتقييم التسميع</h3>
+        </div>
+        <div class="form-field" style="margin-bottom:10px;">
+          <label for="tp-reciter-url">رابط تلاوة معتمد (اختياري) أو استخدام ملف صوتي محلي:</label>
+          <input type="url" id="tp-reciter-url" placeholder="اختياري: اتركه فارغاً للتشغيل من المصدر الموثق أو اختر ملفاً محلياً" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+          <button type="button" id="tp-recite-play" class="btn-3d btn-sm btn-3d--green">▶️ تشغيل التلاوة</button>
+          <button type="button" id="tp-recite-pause" class="btn-3d btn-sm btn-3d--soft">⏸️ إيقاف مؤقت</button>
+          <label class="btn-3d btn-sm btn-3d--sky" style="cursor:pointer;">
+            📁 ملف صوتي من جهازك
+            <input type="file" id="tp-recite-local" accept="audio/*" class="hidden" />
+          </label>
+          <span id="tp-recite-status" style="font-size:0.82rem;color:#47637D;">جاهز</span>
+        </div>
+
+        <div class="form-field" style="margin-bottom:10px;">
+          <label for="tp-eval-note">ملاحظة المعلم على التسميع (اختياري):</label>
+          <input type="text" id="tp-eval-note" placeholder="مثال: قراءة متقنة أو الانتباه للمد عند الآية 4" />
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" id="tp-eval-correct-btn" class="btn-3d btn-3d--green" style="flex:1;">✅ أحسنت، التسميع صحيح.</button>
+          <button type="button" id="tp-eval-review-btn" class="btn-3d btn-3d--gold" style="flex:1;">🔁 نحتاج إلى مراجعة هذا المقطع.</button>
+        </div>
+      </div>
+
+      <!-- بطاقة 4: التتبع الشهري والمستوى الكلي والتقارير -->
+      <div class="teacher-card">
+        <div class="teacher-card-title">
+          <h3>📈 التتبع الشهري والمقارنة والتقارير</h3>
+        </div>
+        <div id="tp-child-kpis"></div>
+        <div id="tp-monthly-bars" class="monthly-bars-wrap"></div>
+        <div id="tp-surahs-progress" style="margin-top:12px;font-size:0.88rem;"></div>
+      </div>
+
+      <!-- بطاقة 5: سجل الأنشطة وإعادة الجلسات + النسخ الاحتياطي والاستيراد -->
+      <div class="teacher-card teacher-card--wide">
+        <div class="teacher-card-title">
+          <h3>🗂️ سجل الجلسات وإعادة الأنشطة والنسخ الاحتياطي</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="tp-export-report-btn" class="btn-3d btn-sm btn-3d--sky">📄 استخراج تقرير مبسط</button>
+            <button type="button" id="tp-backup-export-btn" class="btn-3d btn-sm btn-3d--green">💾 تصدير نسخة احتياطية JSON</button>
+            <label class="btn-3d btn-sm btn-3d--soft" style="cursor:pointer;">
+              📂 استيراد نسخة احتياطية
+              <input type="file" id="tp-backup-import-file" accept=".json,application/json" class="hidden" />
+            </label>
+            <label class="btn-3d btn-sm btn-3d--soft" style="cursor:pointer;">
+              📖 استيراد نص قرآني مراجع (JSON)
+              <input type="file" id="tp-quran-import-file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <textarea id="tp-report-output" class="hidden" rows="7" readonly style="width:100%;padding:12px;border-radius:14px;border:1.5px solid #CBDDF0;margin-bottom:12px;font-size:0.9rem;"></textarea>
+
+        <div style="overflow-x:auto;">
+          <table class="session-log-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>المغامرة</th>
+                <th>السورة والآيات</th>
+                <th>النتيجة والنجوم</th>
+                <th>التقييم</th>
+                <th>إعادة النشاط</th>
+              </tr>
+            </thead>
+            <tbody id="tp-sessions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة إضافة طفل سريع -->
+  <div id="add-child-modal" class="modal-backdrop hidden">
+    <div class="modal-card anim-modal-in">
+      <h3 style="margin:0 0 8px;">➕ ملف مستكشف جديد</h3>
+      <p style="margin:0 0 12px;font-size:0.9rem;color:#47637D;">أدخل لقباً مستعاراً للطفل واختر شخصيته ليحصل على عالمه الثلاثي الأبعاد الخاص به.</p>
+      <div class="form-field" style="margin-bottom:12px;">
+        <label for="quick-child-nickname">الاسم المستعار أو اللقب:</label>
+        <input type="text" id="quick-child-nickname" placeholder="مثال: ليان البطلة" maxlength="40" />
+      </div>
+      <div class="avatar-picker-grid">
+        <button type="button" class="avatar-choice is-selected" data-hero="noor"><img src="assets/images/avatar-noor.jpg" alt="نور" />نور</button>
+        <button type="button" class="avatar-choice" data-hero="kareem"><img src="assets/images/avatar-kareem.jpg" alt="كريم" />كريم</button>
+        <button type="button" class="avatar-choice" data-hero="salem"><img src="assets/images/avatar-salem.jpg" alt="سالم" />سالم</button>
+        <button type="button" class="avatar-choice" data-hero="layan"><img src="assets/images/avatar-layan.jpg" alt="ليان" />ليان</button>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;">
+        <button type="button" id="add-child-confirm" class="btn-3d btn-3d--green">إنشاء العالم الخاص</button>
+        <button type="button" id="add-child-cancel" class="btn-3d btn-3d--soft">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة إعدادات الصوت والرسوم -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card anim-modal-in">
+      <h3 style="margin:0 0 14px;">⚙️ إعدادات الصوت والأداء</h3>
+      <div style="display:grid;gap:12px;text-align:right;margin-bottom:16px;">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:800;"><input type="checkbox" id="set-sound-chk" /> تفعيل المؤثرات الصوتية التشجيعية</label>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:800;"><input type="checkbox" id="set-speech-chk" /> نطق عبارات التشجيع بالعربية (عند توفر الصوت)</label>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:800;"><input type="checkbox" id="set-lowspec-chk" /> وضع الرسوم المحسّن للأجهزة الضعيفة</label>
+        <div class="form-field">
+          <label for="set-vol-range">مستوى الصوت:</label>
+          <input type="range" id="set-vol-range" min="0" max="1" step="0.1" value="0.8" />
+        </div>
+        <div class="form-field">
+          <label for="set-diff-select">مستوى الصعوبة الافتراضي:</label>
+          <select id="set-diff-select">
+            <option value="easy">سهل</option>
+            <option value="medium">متوسط</option>
+            <option value="hard">متقدم</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button type="button" id="settings-save-btn" class="btn-3d btn-3d--green">حفظ الإعدادات</button>
+        <button type="button" id="settings-close-btn" class="btn-3d btn-3d--soft">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الاحتفال والمكافأة -->
+  <div id="celebration-modal" class="modal-backdrop hidden">
+    <div class="modal-card anim-modal-in">
+      <img id="cel-badge-img" src="assets/images/badge-master.png" alt="وسام الإنجاز" style="width:96px;height:96px;object-fit:contain;" class="anim-star-pop" />
+      <h2 id="cel-title" style="margin:6px 0;">أحسنت!</h2>
+      <div id="cel-stars" style="font-size:2rem;margin:4px 0;">⭐⭐⭐</div>
+      <p id="cel-score-line" style="font-weight:900;color:#0B7C7B;margin:6px 0;"></p>
+      <p id="cel-rank-line" style="font-weight:800;color:#B45309;margin:4px 0;"></p>
+      <p id="cel-detail" style="color:#47637D;margin:8px 0 16px;"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" id="cel-next-btn" class="btn-3d btn-3d--green">🎮 المغامرة التالية</button>
+        <button type="button" id="cel-retry-btn" class="btn-3d btn-3d--sky">🔄 إعادة هذه اللعبة</button>
+        <button type="button" id="cel-hub-btn" class="btn-3d btn-3d--gold">🏝️ العودة لعالمي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار عائم -->
+  <div id="rn-toast" class="hidden" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:200;color:#fff;padding:10px 20px;border-radius:16px;font-weight:800;box-shadow:0 12px 28px rgba(0,0,0,0.28);"></div>
+
+  <!-- المكتبات والبيانات الثابتة بروابط نسبية صالحة لـ GitHub Pages -->
+  <script src="vendor/three/three.min.js"></script>
+  <script src="data/surahs-meta.js"></script>
+  <script src="data/game-catalog.js"></script>
+
+  <!-- النواة -->
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/profiles.js"></script>
+  <script src="js/core/quran-library.js"></script>
+  <script src="js/core/audio-manager.js"></script>
+  <script src="js/core/scene3d-engine.js"></script>
+  <script src="js/core/models3d.js"></script>
+  <script src="js/core/game-shell.js"></script>
+
+  <!-- الواجهات -->
+  <script src="js/ui/start-screen.js"></script>
+  <script src="js/ui/child-hub.js"></script>
+  <script src="js/ui/teacher-panel.js"></script>
+
+  <!-- الألعاب العشرون الحقيقية 3D -->
+  <script src="js/games/challenge-utils.js"></script>
+  <script src="js/games/game-01.js"></script>
+  <script src="js/games/game-02.js"></script>
+  <script src="js/games/game-03.js"></script>
+  <script src="js/games/game-04.js"></script>
+  <script src="js/games/game-05.js"></script>
+  <script src="js/games/game-06.js"></script>
+  <script src="js/games/game-07.js"></script>
+  <script src="js/games/game-08.js"></script>
+  <script src="js/games/game-09.js"></script>
+  <script src="js/games/game-10.js"></script>
+  <script src="js/games/game-11.js"></script>
+  <script src="js/games/game-12.js"></script>
+  <script src="js/games/game-13.js"></script>
+  <script src="js/games/game-14.js"></script>
+  <script src="js/games/game-15.js"></script>
+  <script src="js/games/game-16.js"></script>
+  <script src="js/games/game-17.js"></script>
+  <script src="js/games/game-18.js"></script>
+  <script src="js/games/game-19.js"></script>
+  <script src="js/games/game-20.js"></script>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
