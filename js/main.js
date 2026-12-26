@@ -7,10 +7,13 @@
   let _toastTimer = 0;
 
   function showView(viewName) {
-    ['start', 'hub', 'game', 'teacher'].forEach((name) => {
+    ['start', 'hub', 'game', 'teacher', 'whiteboard'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== viewName);
     });
+    if (viewName !== 'whiteboard' && global.WBRewards) {
+      global.WBRewards.stopButterflies();
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -51,6 +54,8 @@
     document.getElementById('nav-child-hub-btn')?.addEventListener('click', () => global.RNChildHub.openHub());
     document.getElementById('btn-enter-adventure')?.addEventListener('click', () => global.RNChildHub.openHub());
     document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
+    document.getElementById('nav-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
+    document.getElementById('tp-open-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
     document.getElementById('btn-open-teacher')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('btn-view-progress')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
 

@@ -1,0 +1,914 @@
+/* ==========================================================================
+   ayat-world — السبورة التعليمية التفاعلية القطيفة ثلاثية الأبعاد
+   هوية بصرية: وردي ناعم · أبيض قطيفي · لبني سماوي مع فيونكات 3D بارزة
+   ========================================================================== */
+
+:root {
+  --wb-pink-50: #FFF5F9;
+  --wb-pink-100: #FFE4F0;
+  --wb-pink-200: #FFC4DF;
+  --wb-pink-300: #FF9EC7;
+  --wb-pink-400: #FF6BA8;
+  --wb-pink-500: #EC4899;
+  --wb-sky-50: #F0F9FF;
+  --wb-sky-100: #E0F2FE;
+  --wb-sky-200: #BAE6FD;
+  --wb-sky-300: #7DD3FC;
+  --wb-sky-400: #38BDF8;
+  --wb-cream: #FFFDF9;
+  --wb-ink: #4A2545;
+  --wb-muted: #7C5C78;
+  --wb-plush-shadow:
+    inset 0 4px 10px rgba(255, 255, 255, 0.96),
+    inset 0 -7px 14px rgba(244, 114, 182, 0.20),
+    0 10px 22px rgba(236, 72, 153, 0.14),
+    0 4px 0 #F9C6DC;
+  --wb-plush-shadow-sky:
+    inset 0 4px 10px rgba(255, 255, 255, 0.96),
+    inset 0 -7px 14px rgba(56, 189, 248, 0.22),
+    0 10px 22px rgba(56, 189, 248, 0.14),
+    0 4px 0 #BAE6FD;
+}
+
+.wb-shell {
+  position: relative;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 10px 14px 18px;
+  color: var(--wb-ink);
+  font-family: var(--rn-font-ui, 'Cairo', 'Tajawal', sans-serif);
+}
+
+.wb-shell[data-wb-lang="en"] {
+  direction: ltr;
+  text-align: left;
+}
+
+.wb-shell[data-wb-lang="ar"] {
+  direction: rtl;
+  text-align: right;
+}
+
+/* ملمس قطيفي ناعم ثلاثي الأبعاد للبطاقات والأزرار */
+.plush-card {
+  position: relative;
+  border-radius: 28px;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.85), transparent 55%),
+    linear-gradient(155deg, #FFFFFF 0%, #FFF4FA 55%, #EFF9FF 100%);
+  box-shadow: var(--wb-plush-shadow);
+}
+
+/* فيونكة وردية ثلاثية الأبعاد بملامح قطيفة ناعمة ومشعة */
+.plush-bow-badge {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 24px;
+  pointer-events: none;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 42'><defs><radialGradient id='bL' cx='35%25' cy='30%25' r='70%25'><stop offset='0%25' stop-color='%23FFD6EB'/><stop offset='55%25' stop-color='%23FF7AB5'/><stop offset='100%25' stop-color='%23DC377F'/></radialGradient><radialGradient id='bK' cx='38%25' cy='32%25' r='70%25'><stop offset='0%25' stop-color='%23FFE4F2'/><stop offset='60%25' stop-color='%23FF69AB'/><stop offset='100%25' stop-color='%23C92A70'/></radialGradient></defs><path d='M30 20 C21 4, 4 3, 4 19 C4 35, 20 33, 30 23 Z' fill='url(%23bL)' stroke='%23FFF0F7' stroke-width='1.5'/><path d='M34 20 C43 4, 60 3, 60 19 C60 35, 44 33, 34 23 Z' fill='url(%23bL)' stroke='%23FFF0F7' stroke-width='1.5'/><path d='M25 26 L16 39 L26 35 L30 25 Z' fill='%23E84A90'/><path d='M39 26 L48 39 L38 35 L34 25 Z' fill='%23E84A90'/><ellipse cx='32' cy='21' rx='8' ry='7.5' fill='url(%23bK)' stroke='%23FFF0F7' stroke-width='1.5'/></svg>");
+  filter: drop-shadow(0 3px 5px rgba(219, 39, 119, 0.28));
+}
+.plush-bow-knot { display: none; }
+
+.wb-btn-plush {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2.5px solid #FFFFFF;
+  border-radius: 18px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--wb-ink);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFEAF3 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.9),
+    0 5px 0 #F9BED9,
+    0 8px 16px rgba(236, 72, 153, 0.14);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  cursor: pointer;
+}
+.wb-btn-plush:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.03);
+}
+.wb-btn-plush:active,
+.wb-btn-plush.is-active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.85),
+    0 2px 0 #F48FB9,
+    0 4px 10px rgba(236, 72, 153, 0.16);
+}
+.wb-btn-plush--pink {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #FF94C2 0%, #F45B9D 100%);
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.55),
+    0 5px 0 #C93577,
+    0 8px 18px rgba(236, 72, 153, 0.28);
+}
+.wb-btn-plush--sky {
+  color: #0B3A5E;
+  background: linear-gradient(180deg, #E6F7FF 0%, #99DDFD 100%);
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.85),
+    0 5px 0 #5FBCEB,
+    0 8px 16px rgba(56, 189, 248, 0.22);
+}
+
+/* الشريط العلوي للسبورة */
+.wb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.wb-brand-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wb-brand-title h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #B62467;
+}
+.wb-brand-sub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--wb-muted);
+}
+
+.wb-quick-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.wb-pill-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  background: linear-gradient(180deg, #FFF9FC, #FFEAF4);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--wb-ink);
+  box-shadow: inset 0 2px 4px #fff, 0 4px 10px rgba(236, 72, 153, 0.12);
+}
+
+/* تخطيط منطقة العمل: شريط أيقونات قطيفي منظم (12 مجموعة) + السبورة الكبيرة */
+.wb-workspace-grid {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  position: relative;
+}
+
+.wb-shell[data-wb-lang="en"] .wb-workspace-grid {
+  grid-template-columns: 106px minmax(0, 1fr);
+}
+
+/* رصيف الـ 12 أداة القطيفية المنظم */
+.wb-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px;
+  border-radius: 30px;
+  border: 3px solid #FFFFFF;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.95), rgba(255, 228, 242, 0.92)),
+    #FFF4F9;
+  box-shadow: var(--wb-plush-shadow);
+  max-height: calc(100vh - 155px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #F9A8D4 transparent;
+}
+
+.wb-dock-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 4px 6px;
+  border-radius: 22px;
+  border: 2.5px solid rgba(255, 255, 255, 0.96);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF0F7 100%);
+  box-shadow:
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -4px 8px rgba(249, 168, 212, 0.22),
+    0 5px 0 #F9C6DC,
+    0 7px 14px rgba(236, 72, 153, 0.13);
+  transition: transform 0.16s cubic-bezier(.22,.68,0,1.45), box-shadow 0.16s ease, background 0.16s ease;
+  cursor: pointer;
+}
+
+.wb-dock-item:hover {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.wb-dock-item.is-active {
+  background: linear-gradient(180deg, #FFE4F2 0%, #FFC2E0 100%);
+  border-color: #FFFFFF;
+  box-shadow:
+    inset 0 3px 8px rgba(255, 255, 255, 0.85),
+    0 3px 0 #EC4899,
+    0 8px 18px rgba(236, 72, 153, 0.28);
+}
+
+.wb-dock-item img.wb-dock-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 14px;
+  filter: drop-shadow(0 4px 6px rgba(190, 24, 93, 0.18));
+  pointer-events: none;
+}
+
+.wb-dock-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--wb-ink);
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* مساحة السبورة الرئيسية */
+.wb-stage-wrap {
+  position: relative;
+  height: calc(100vh - 155px);
+  min-height: 540px;
+  border-radius: 32px;
+  border: 4px solid #FFFFFF;
+  background: #FFFFFF;
+  box-shadow:
+    inset 0 0 0 2px #FFE4F0,
+    0 18px 42px rgba(236, 72, 153, 0.14),
+    0 8px 0 #F9C6DC;
+  overflow: hidden;
+}
+
+/* نسيج الخلفية والأنماط */
+.wb-board-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.wb-board-bg[data-bg="white"] {
+  background: #FFFFFF;
+}
+.wb-board-bg[data-bg="pink"] {
+  background: linear-gradient(180deg, #FFFBFD 0%, #FFF4F9 100%);
+}
+.wb-board-bg[data-bg="sky"] {
+  background: linear-gradient(180deg, #F8FCFF 0%, #EDF8FF 100%);
+}
+.wb-board-bg[data-bg="grid"] {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(244, 114, 182, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 114, 182, 0.13) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.wb-board-bg[data-bg="lined"] {
+  background-color: #FFFDFB;
+  background-image: linear-gradient(to bottom, rgba(125, 211, 252, 0.34) 1px, transparent 1px);
+  background-size: 100% 38px;
+}
+.wb-board-bg[data-bg="dots"] {
+  background-color: #FFFFFF;
+  background-image: radial-gradient(rgba(236, 72, 153, 0.24) 1.6px, transparent 1.6px);
+  background-size: 26px 26px;
+}
+
+/* منصة التحويل للـ Pan & Zoom */
+.wb-viewport-transform {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  z-index: 2;
+}
+
+#wb-ink-canvas,
+#wb-preview-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2400px;
+  height: 1600px;
+  touch-action: none;
+}
+#wb-ink-canvas { z-index: 3; }
+#wb-preview-canvas { z-index: 4; pointer-events: none; }
+
+.wb-objects-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2400px;
+  height: 1600px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* شريط أدوات عائم مدمج في أسفل السبورة للتنقل السريع والصفحات */
+.wb-bottom-bar {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2.5px solid #FFFFFF;
+  background: rgba(255, 245, 250, 0.96);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--wb-plush-shadow);
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+}
+.wb-bottom-bar .wb-btn-plush,
+.wb-bottom-bar .wb-pill-stat {
+  font-size: 0.78rem;
+  padding: 4px 9px;
+}
+
+/* شريط تأكيد التصحيح الذكي للرسم */
+.wb-smart-confirm {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 3px solid #FFFFFF;
+  background: linear-gradient(135deg, #FFF5FA, #EFF9FF);
+  box-shadow: var(--wb-plush-shadow);
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+/* النوافذ المنبثقة القطيفية الموحدة للمجموعات */
+.wb-popover {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 40;
+  width: 345px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 88px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 30px;
+  border: 3.5px solid #FFFFFF;
+  background:
+    radial-gradient(circle at 85% 0%, rgba(255, 212, 234, 0.45), transparent 50%),
+    linear-gradient(165deg, #FFFFFF 0%, #FFF5FA 65%, #F0F9FF 100%);
+  box-shadow:
+    inset 0 4px 10px rgba(255, 255, 255, 0.96),
+    inset 0 -8px 16px rgba(244, 114, 182, 0.16),
+    0 22px 48px rgba(190, 24, 93, 0.20),
+    0 6px 0 #F9C6DC;
+  animation: wbPopIn 0.2s cubic-bezier(.22,.68,0,1.25);
+}
+.wb-shell[data-wb-lang="en"] .wb-popover {
+  right: auto;
+  left: 12px;
+}
+
+@keyframes wbPopIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.wb-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 2px dashed #FBCFE8;
+}
+.wb-popover-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #B62467;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wb-close-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background: linear-gradient(180deg, #FFE4F0, #FFB6D9);
+  color: #831843;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #F48FB9;
+  cursor: pointer;
+}
+
+/* شبكات القوائم */
+.wb-pen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.wb-pen-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  border: 2px solid #FFFFFF;
+  background: linear-gradient(180deg, #FFFFFF, #FFF3F8);
+  box-shadow: inset 0 2px 4px #FFFFFF, 0 4px 0 #FBCFE8;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--wb-ink);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.wb-pen-chip:hover { transform: translateY(-1px); }
+.wb-pen-chip.is-selected {
+  background: linear-gradient(180deg, #FFE4F2, #FF9EC7);
+  color: #6B113C;
+  box-shadow: 0 3px 0 #EC4899;
+}
+
+.wb-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0 12px;
+}
+.wb-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.14), inset 0 -3px 5px rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.wb-swatch.is-active {
+  transform: scale(1.18);
+  outline: 3px solid #EC4899;
+}
+
+.wb-slider-row {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 2px solid #FFE4F0;
+}
+.wb-slider-row label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.wb-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: #EC4899;
+}
+
+/* العناصر التفاعلية فوق السبورة (الصور، الملاحظات، الإيموجي، الأشكال) */
+.wb-obj {
+  position: absolute;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  transform-origin: center center;
+}
+.wb-obj.is-selected {
+  outline: 2.5px dashed #EC4899;
+  outline-offset: 4px;
+}
+
+.wb-obj-controls {
+  position: absolute;
+  top: -38px;
+  right: 0;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(255, 245, 250, 0.96);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 6px 14px rgba(236, 72, 153, 0.22);
+  z-index: 20;
+}
+.wb-obj.is-selected .wb-obj-controls,
+.wb-obj:focus-within .wb-obj-controls {
+  display: flex;
+}
+.wb-obj-ctrl-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: #FFE4F0;
+  color: #831843;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.wb-obj-resize-handle {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid #FFFFFF;
+  background: #FF6BA8;
+  box-shadow: 0 3px 8px rgba(190, 24, 93, 0.35);
+  cursor: nwse-resize;
+  display: none;
+}
+.wb-obj.is-selected .wb-obj-resize-handle {
+  display: block;
+}
+.wb-obj-rotate-handle {
+  position: absolute;
+  left: -10px;
+  bottom: -10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid #FFFFFF;
+  background: #38BDF8;
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(2, 132, 199, 0.35);
+  cursor: grab;
+  display: none;
+}
+.wb-obj.is-selected .wb-obj-rotate-handle {
+  display: block;
+}
+
+/* بطاقة الملاحظة اللاصقة القطيفية 3D */
+.wb-note-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 28px;
+  border: 3px solid #FFFFFF;
+  box-shadow:
+    inset 0 5px 10px rgba(255, 255, 255, 0.92),
+    inset 0 -8px 14px rgba(236, 72, 153, 0.16),
+    0 14px 28px rgba(190, 24, 93, 0.18),
+    0 6px 0 #F9C6DC;
+  background: linear-gradient(160deg, #FFFDFD 0%, #FFEAF4 100%);
+}
+.wb-note-card.is-collapsed {
+  height: auto !important;
+  padding: 8px 12px;
+}
+.wb-note-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  cursor: grab;
+}
+.wb-note-badge-img {
+  width: 62px;
+  height: 62px;
+  margin-top: -18px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(190, 24, 93, 0.24));
+  flex-shrink: 0;
+}
+.wb-note-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 78px;
+  resize: none;
+  border: 2px dashed rgba(244, 114, 182, 0.35);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 8px 10px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--wb-ink);
+  outline: none;
+}
+.wb-note-card.is-collapsed .wb-note-textarea,
+.wb-note-card.is-collapsed .wb-note-colors {
+  display: none;
+}
+.wb-note-colors {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+  align-items: center;
+}
+.wb-note-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  cursor: pointer;
+}
+
+/* قائمة أشكال Sticky Notes */
+.wb-sticky-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.wb-sticky-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 4px;
+  border-radius: 18px;
+  border: 2px solid #FFFFFF;
+  background: linear-gradient(180deg, #FFFFFF, #FFF3F8);
+  box-shadow: 0 4px 0 #FBCFE8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wb-sticky-choice img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+/* أدوات الهندسة الحية فوق السبورة: مسطرة / منقلة / برجل / آلة حاسبة */
+.wb-tool-widget {
+  position: absolute;
+  z-index: 22;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+}
+
+/* الآلة الحاسبة القطيفية المشابهة للصورة المرجعية */
+.wb-calc {
+  width: 248px;
+  padding: 18px 16px 16px;
+  border-radius: 38px;
+  border: 4px solid #FFFFFF;
+  background:
+    radial-gradient(circle at 25% 15%, #FFFFFF, #FFF2F8 85%);
+  box-shadow:
+    inset 0 6px 14px rgba(255, 255, 255, 0.96),
+    inset 0 -10px 18px rgba(244, 114, 182, 0.18),
+    0 20px 42px rgba(236, 72, 153, 0.24),
+    0 7px 0 #F9C6DC;
+}
+.wb-calc-bow {
+  position: absolute;
+  top: -16px;
+  right: 8px;
+  transform: scale(1.45) rotate(12deg);
+}
+.wb-calc-screen {
+  border-radius: 20px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  min-height: 60px;
+  background: linear-gradient(180deg, #FFB3D4 0%, #FF93C3 100%);
+  border: 2.5px solid #FFE4F0;
+  box-shadow: inset 0 4px 10px rgba(157, 23, 77, 0.22);
+  color: #5E0D34;
+  text-align: left;
+  direction: ltr;
+}
+.wb-calc-expr {
+  font-size: 0.74rem;
+  font-weight: 800;
+  min-height: 16px;
+  opacity: 0.8;
+}
+.wb-calc-val {
+  font-size: 1.45rem;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-calc-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  direction: ltr;
+}
+.wb-calc-key {
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background: radial-gradient(circle at 35% 30%, #FFEAF4, #FFB6D9);
+  color: #6B113C;
+  font-weight: 900;
+  font-size: 0.96rem;
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.85), 0 4px 0 #F48FB9;
+  cursor: pointer;
+}
+.wb-calc-key:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #F48FB9;
+}
+.wb-calc-key--op {
+  background: radial-gradient(circle at 35% 30%, #E6F7FF, #93DBFD);
+  color: #0B3A5E;
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.88), 0 4px 0 #60BCEA;
+}
+.wb-calc-key--eq {
+  background: radial-gradient(circle at 35% 30%, #FF9ECA, #F43F8E);
+  color: #FFFFFF;
+  box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.6), 0 4px 0 #BE185D;
+}
+
+/* كاميرا المعلم العائمة */
+.wb-cam-pip {
+  width: 240px;
+  border-radius: 30px;
+  border: 4px solid #FFFFFF;
+  padding: 8px;
+  background: linear-gradient(155deg, #FFC7E1 0%, #FFE7F2 65%, #DFF3FF 100%);
+  box-shadow: var(--wb-plush-shadow);
+}
+.wb-cam-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4/3;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 3px solid #FFFFFF;
+  background: #FFF5FA;
+}
+.wb-cam-bg-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.wb-cam-video {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wb-cam-video.is-masked {
+  border-radius: 50%;
+  width: 84%;
+  height: 84%;
+  margin: 8% auto;
+  border: 4px solid #FFFFFF;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+/* مسرح المكافآت الحية (تصفيق وفراشات ونجوم وقلوب وبالونات) */
+.wb-effects-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 45;
+}
+
+.wb-clap-overlay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: wbPopIn 0.25s ease;
+}
+.wb-clap-hands-img {
+  width: 190px;
+  height: 190px;
+  object-fit: contain;
+  animation: wbClapBounce 0.34s ease-in-out infinite alternate;
+  filter: drop-shadow(0 16px 26px rgba(236, 72, 153, 0.35));
+}
+@keyframes wbClapBounce {
+  0% { transform: scale(0.95) rotate(-5deg); }
+  100% { transform: scale(1.12) rotate(5deg); }
+}
+
+.wb-flying-butterfly {
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  pointer-events: none;
+  will-change: transform;
+}
+.wb-butterfly-inner {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: wbWingFlap 0.26s ease-in-out infinite alternate;
+  filter: drop-shadow(0 10px 16px rgba(236, 72, 153, 0.28));
+}
+@keyframes wbWingFlap {
+  from { transform: perspective(360px) scaleX(1) rotateY(8deg) translateY(0); }
+  to { transform: perspective(360px) scaleX(0.56) rotateY(32deg) translateY(-6px); }
+}
+
+.wb-particle {
+  position: absolute;
+  font-size: 1.9rem;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.14));
+}
+
+.wb-wheel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* استجابة التابلت والموبايل */
+@media (max-width: 960px) {
+  .wb-wheel-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-workspace-grid,
+  .wb-shell[data-wb-lang="en"] .wb-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .wb-dock {
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 10px;
+  }
+  .wb-dock-item {
+    min-width: 78px;
+    width: auto;
+    flex-shrink: 0;
+  }
+  .wb-stage-wrap {
+    height: 68vh;
+    min-height: 430px;
+  }
+}
+
+@media (max-width: 560px) {
+  .wb-shell { padding: 6px 8px 14px; }
+  .wb-dock-item { min-width: 68px; padding: 6px 4px; }
+  .wb-dock-item img.wb-dock-icon { width: 38px; height: 38px; }
+  .wb-popover { width: calc(100% - 16px); left: 8px; right: 8px; }
+}

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/animations.css" />
   <link rel="stylesheet" href="css/teacher.css" />
+  <link rel="stylesheet" href="css/whiteboard.css" />
 </head>
 <body>
 
@@ -30,6 +31,7 @@
       <button type="button" id="nav-home-btn" class="btn-3d btn-sm btn-3d--soft">🏠 البداية</button>
       <button type="button" id="nav-child-hub-btn" class="btn-3d btn-sm btn-3d--sky">🏝️ عالم الطفل</button>
       <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
+      <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF9EC7,#EC4899);box-shadow:0 6px 0 #BE185D;color:#fff;">🎀 السبورة الذكية</button>
       <button type="button" id="nav-sound-toggle" class="btn-3d btn-sm btn-3d--soft">🔊 الصوت: مفعل</button>
     </div>
   </header>
@@ -196,6 +198,7 @@
         <p>إدارة جلسات الحفظ والمراجعة، تقييم التسميع اليدوي الموثوق، ومراقبة التطور الشهري لكل طفل</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="tp-open-whiteboard-btn" class="btn-3d" style="background:linear-gradient(180deg,#FF9EC7,#EC4899);box-shadow:0 6px 0 #BE185D;color:#fff;">🎀 فتح السبورة القطيفة 3D</button>
         <button type="button" id="tp-start-session-btn" class="btn-3d btn-3d--green">🚀 بدء جلسة التسميع والمغامرة</button>
       </div>
     </div>
@@ -442,6 +445,101 @@
     </div>
   </div>
 
+  <!-- الشاشة 5: السبورة التعليمية التفاعلية القطيفة 3D -->
+  <section id="screen-whiteboard" class="screen wb-shell hidden" data-wb-lang="ar">
+    <div class="wb-topbar plush-card">
+      <div class="wb-brand-title">
+        <span class="plush-bow-badge" style="transform:scale(1.15);"><span class="plush-bow-knot"></span></span>
+        <div>
+          <h2 id="wb-title-heading">السبورة الذكية القطيفة</h2>
+          <div class="wb-brand-sub" id="wb-subtitle-text">تصميم 3D وردي ولبني · أدوات تعليمية وتفاعلية حقيقية</div>
+        </div>
+      </div>
+
+      <div class="wb-quick-controls">
+        <span class="wb-pill-stat" id="wb-save-indicator">💾 محفوظ تلقائياً</span>
+        <button type="button" class="wb-btn-plush" id="wb-undo-btn">↩️ تراجع</button>
+        <button type="button" class="wb-btn-plush" id="wb-redo-btn">↪️ إعادة</button>
+        <button type="button" class="wb-btn-plush wb-btn-plush--sky" id="wb-lang-btn">🌐 English</button>
+        <button type="button" class="wb-btn-plush wb-btn-plush--pink" id="wb-fullscreen-btn">⛶ ملء الشاشة</button>
+      </div>
+    </div>
+
+    <div class="wb-workspace-grid">
+      <aside class="wb-dock" id="wb-dock" aria-label="أدوات السبورة"></aside>
+
+      <div class="wb-stage-wrap" id="wb-stage-wrap">
+        <div class="wb-board-bg" id="wb-board-bg" data-bg="white"></div>
+
+        <div class="wb-viewport-transform" id="wb-viewport-transform">
+          <canvas id="wb-ink-canvas" width="2400" height="1600"></canvas>
+          <canvas id="wb-preview-canvas" width="2400" height="1600"></canvas>
+          <div class="wb-objects-layer" id="wb-objects-layer"></div>
+        </div>
+
+        <div id="wb-math-widgets-layer" style="position:absolute;inset:0;pointer-events:none;z-index:22;"></div>
+        <div id="wb-effects-stage" class="wb-effects-stage"></div>
+
+        <div id="wb-smart-confirm" class="wb-smart-confirm hidden">
+          <span>✨ <span id="wb-smart-shape-name"></span></span>
+          <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:4px 10px;font-size:0.78rem;" id="wb-smart-accept-btn">✓ تثبيت الشكل</button>
+          <button type="button" class="wb-btn-plush" style="padding:4px 10px;font-size:0.78rem;" id="wb-smart-revert-btn">↩️ إبقاء رسمي الأصلي</button>
+        </div>
+
+        <div id="wb-popover" class="wb-popover hidden"></div>
+
+        <div class="wb-bottom-bar">
+          <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-prev-page-btn">◀</button>
+          <span class="wb-pill-stat" id="wb-page-counter">صفحة 1 / 1</span>
+          <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-next-page-btn">▶</button>
+          <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:4px 10px;" id="wb-new-page-btn">➕ صفحة</button>
+          <button type="button" class="wb-btn-plush" style="padding:4px 10px;" id="wb-del-page-btn">🗑️ حذف صفحة</button>
+          <span style="width:1px;height:20px;background:#FBCFE8;"></span>
+          <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-zoom-out-btn">➖</button>
+          <span class="wb-pill-stat" id="wb-zoom-val">100%</span>
+          <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-zoom-in-btn">➕</button>
+          <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="padding:4px 10px;" id="wb-zoom-reset-btn">🎯 100%</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة عجلة الحظ التفاعلية 3D للطلاب -->
+  <div id="wb-wheel-modal" class="modal-backdrop hidden">
+    <div class="modal-card plush-card anim-modal-in" style="max-width:860px;padding:22px;">
+      <div class="wb-popover-head">
+        <h3>
+          <span class="plush-bow-badge"><span class="plush-bow-knot"></span></span>
+          <span>🎡 عجلة الحظ التفاعلية 3D للطلاب</span>
+        </h3>
+        <button type="button" class="wb-close-x" id="wb-wheel-close">✕</button>
+      </div>
+
+      <div class="wb-wheel-grid">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+          <canvas id="wb-wheel-canvas" width="380" height="380" style="max-width:100%;height:auto;"></canvas>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+            <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:10px 26px;font-size:1.05rem;" id="wb-wheel-spin-btn">🎡 تدوير العجلة</button>
+          </div>
+          <div id="wb-wheel-winner" class="plush-card hidden" style="padding:12px 18px;width:100%;text-align:center;">
+            <div style="font-size:1.18rem;font-weight:900;color:#BE185D;">🎉 الفائز البطل: <span id="wb-wheel-winner-name"></span> 🎉</div>
+            <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="margin-top:8px;" id="wb-wheel-spin-again-btn">🔄 تدوير مجدداً</button>
+          </div>
+        </div>
+
+        <div class="plush-card" style="padding:14px;text-align:right;">
+          <div style="font-weight:900;font-size:0.94rem;margin-bottom:8px;color:#831843;">👩‍🎓 أسماء الطلاب داخل العجلة</div>
+          <div style="display:flex;gap:6px;margin-bottom:10px;">
+            <input type="text" id="wb-wheel-name-input" placeholder="اكتب اسم الطالب هنا..." maxlength="30" style="flex:1;min-width:0;padding:8px 10px;border-radius:14px;border:2px solid #FBCFE8;font-weight:800;" />
+            <button type="button" class="wb-btn-plush wb-btn-plush--pink" id="wb-wheel-add-btn">➕</button>
+          </div>
+          <div id="wb-wheel-list" style="display:grid;gap:6px;max-height:245px;overflow-y:auto;margin-bottom:10px;"></div>
+          <button type="button" class="wb-btn-plush" style="width:100%;" id="wb-wheel-clear-btn">مسح القائمة</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- إشعار عائم -->
   <div id="rn-toast" class="hidden" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:200;color:#fff;padding:10px 20px;border-radius:16px;font-weight:800;box-shadow:0 12px 28px rgba(0,0,0,0.28);"></div>
 
@@ -466,6 +564,20 @@
 
   <!-- أدوات التحديات (جاهزة لإضافة الألعاب الجديدة) -->
   <script src="js/games/challenge-utils.js"></script>
+
+  <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
+  <script src="js/whiteboard/wb-i18n.js"></script>
+  <script src="js/whiteboard/wb-storage.js"></script>
+  <script src="js/whiteboard/wb-smart-draw.js"></script>
+  <script src="js/whiteboard/wb-pens.js"></script>
+  <script src="js/whiteboard/wb-export.js"></script>
+  <script src="js/whiteboard/wb-objects.js"></script>
+  <script src="js/whiteboard/wb-wheel.js"></script>
+  <script src="js/whiteboard/wb-rewards.js"></script>
+  <script src="js/whiteboard/wb-math.js"></script>
+  <script src="js/whiteboard/wb-camera.js"></script>
+  <script src="js/whiteboard/wb-canvas.js"></script>
+  <script src="js/whiteboard/wb-app.js"></script>
 
   <script src="js/main.js"></script>
 </body>
