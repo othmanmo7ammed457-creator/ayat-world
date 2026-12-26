@@ -38,6 +38,17 @@
   function renderDock() {
     const dock = document.getElementById('wb-dock');
     if (!dock) return;
+    if (dock.children.length === DOCK_GROUPS.length) {
+      Array.from(dock.children).forEach((btn, idx) => {
+        const g = DOCK_GROUPS[idx];
+        btn.classList.toggle('is-active', _openGroup === g.id);
+        const lbl = btn.querySelector('.wb-dock-label');
+        if (lbl) lbl.textContent = t(g.labelKey);
+        const img = btn.querySelector('img.wb-dock-icon');
+        if (img) img.alt = t(g.labelKey);
+      });
+      return;
+    }
     dock.innerHTML = '';
     DOCK_GROUPS.forEach((g) => {
       const btn = document.createElement('button');
@@ -712,9 +723,12 @@
     if (global.RNGameShell) global.RNGameShell.destroyActiveGame();
     if (global.RNChildHub) global.RNChildHub.disposeHubScene();
     if (global.RNApp) global.RNApp.showView('whiteboard');
+    const wasInit = _initialized;
     await ensureInit();
-    refreshTopLabels();
-    global.WBCanvas.renderAll();
+    if (wasInit) {
+      refreshTopLabels();
+      global.WBCanvas.renderAll();
+    }
   }
 
   global.RNWhiteboard = {
