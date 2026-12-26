@@ -472,10 +472,10 @@
         <div class="wb-board-bg" id="wb-board-bg" data-bg="white"></div>
 
         <div class="wb-viewport-transform" id="wb-viewport-transform">
-          <canvas id="wb-ink-canvas" width="2400" height="1600"></canvas>
-          <canvas id="wb-preview-canvas" width="2400" height="1600"></canvas>
           <div class="wb-objects-layer" id="wb-objects-layer"></div>
         </div>
+        <canvas id="wb-ink-canvas"></canvas>
+        <canvas id="wb-preview-canvas"></canvas>
 
         <div id="wb-math-widgets-layer" style="position:absolute;inset:0;pointer-events:none;z-index:22;"></div>
         <div id="wb-effects-stage" class="wb-effects-stage"></div>
@@ -489,16 +489,20 @@
         <div id="wb-popover" class="wb-popover hidden"></div>
 
         <div class="wb-bottom-bar">
+          <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:4px 10px;" id="wb-quick-draw-btn">✏️ رسم</button>
+          <button type="button" class="wb-btn-plush" style="padding:4px 10px;" id="wb-quick-hand-btn">✋ تحريك</button>
+          <span style="width:1.5px;height:20px;background:#FF6FB5;"></span>
           <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-prev-page-btn">◀</button>
           <span class="wb-pill-stat" id="wb-page-counter">صفحة 1 / 1</span>
           <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-next-page-btn">▶</button>
           <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:4px 10px;" id="wb-new-page-btn">➕ صفحة</button>
           <button type="button" class="wb-btn-plush" style="padding:4px 10px;" id="wb-del-page-btn">🗑️ حذف صفحة</button>
-          <span style="width:1px;height:20px;background:#FBCFE8;"></span>
+          <span style="width:1.5px;height:20px;background:#FF6FB5;"></span>
           <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-zoom-out-btn">➖</button>
           <span class="wb-pill-stat" id="wb-zoom-val">100%</span>
           <button type="button" class="wb-btn-plush" style="padding:4px 9px;" id="wb-zoom-in-btn">➕</button>
-          <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="padding:4px 10px;" id="wb-zoom-reset-btn">🎯 100%</button>
+          <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="padding:4px 10px;" id="wb-zoom-reset-btn">⟲ 100%</button>
+          <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:4px 10px;" id="wb-fit-btn">⛶ عرض الكل</button>
         </div>
       </div>
     </div>

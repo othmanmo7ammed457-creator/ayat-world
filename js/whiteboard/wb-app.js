@@ -6,8 +6,8 @@
   'use strict';
 
   const QUICK_PALETTE = [
-    '#EC4899', '#FF6BA8', '#38BDF8', '#0284C7', '#4A2545', '#0F172A',
-    '#22C55E', '#F59E0B', '#EF4444', '#8B5CF6', '#FB923C', '#FFFFFF'
+    '#FF1476', '#E11D48', '#0284C7', '#06B6D4', '#16A34A', '#F59E0B',
+    '#F97316', '#7C3AED', '#4F46E5', '#0F172A', '#EC4899', '#FFFFFF'
   ];
 
   const DOCK_GROUPS = [
@@ -73,6 +73,14 @@
     });
   }
 
+  function syncQuickModeButtons() {
+    const mode = global.WBCanvas ? global.WBCanvas.TOOL.mode : 'draw';
+    const dBtn = document.getElementById('wb-quick-draw-btn');
+    const hBtn = document.getElementById('wb-quick-hand-btn');
+    if (dBtn) dBtn.className = 'wb-btn-plush ' + (mode === 'draw' ? 'wb-btn-plush--pink' : '');
+    if (hBtn) hBtn.className = 'wb-btn-plush ' + (mode === 'hand' ? 'wb-btn-plush--sky' : '');
+  }
+
   function updateBottomPageStatus() {
     const st = global.WBStorage.getState();
     const el = document.getElementById('wb-page-counter');
@@ -93,9 +101,13 @@
     setText('wb-new-page-btn', t('newPage'));
     setText('wb-del-page-btn', t('delPage'));
     setText('wb-zoom-reset-btn', t('zoomReset'));
+    setText('wb-fit-btn', t('fitContent'));
+    setText('wb-quick-draw-btn', t('quickDraw'));
+    setText('wb-quick-hand-btn', t('quickHand'));
     setText('wb-save-indicator', t('savedAuto'));
     setText('wb-smart-accept-btn', t('smartAccept'));
     setText('wb-smart-revert-btn', t('smartRevert'));
+    syncQuickModeButtons();
     updateBottomPageStatus();
     renderDock();
   }
@@ -371,6 +383,7 @@
       document.querySelectorAll('[data-wmode]').forEach((b) => b.addEventListener('click', () => {
         tool.mode = b.getAttribute('data-wmode');
         if (tool.mode === 'draw' && tool.penType === 'eraser') tool.penType = 'normal';
+        syncQuickModeButtons();
         global.WBCanvas.renderAll();
         openPopover('writing');
       }));
@@ -387,6 +400,8 @@
       document.querySelectorAll('[data-pen]').forEach((b) => b.addEventListener('click', () => {
         tool.mode = 'draw';
         tool.penType = b.getAttribute('data-pen');
+        syncQuickModeButtons();
+        global.WBCanvas.renderAll();
         openPopover('pens');
       }));
       document.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', () => {
@@ -618,9 +633,22 @@
     document.getElementById('wb-undo-btn')?.addEventListener('click', () => global.WBCanvas.undo());
     document.getElementById('wb-redo-btn')?.addEventListener('click', () => global.WBCanvas.redo());
 
-    document.getElementById('wb-zoom-in-btn')?.addEventListener('click', () => global.WBCanvas.setZoom(global.WBCanvas.getZoom() + 0.2));
-    document.getElementById('wb-zoom-out-btn')?.addEventListener('click', () => global.WBCanvas.setZoom(global.WBCanvas.getZoom() - 0.2));
+    document.getElementById('wb-quick-draw-btn')?.addEventListener('click', () => {
+      global.WBCanvas.TOOL.mode = 'draw';
+      if (global.WBCanvas.TOOL.penType === 'eraser') global.WBCanvas.TOOL.penType = 'normal';
+      syncQuickModeButtons();
+      global.WBCanvas.renderAll();
+    });
+    document.getElementById('wb-quick-hand-btn')?.addEventListener('click', () => {
+      global.WBCanvas.TOOL.mode = 'hand';
+      syncQuickModeButtons();
+      global.WBCanvas.renderAll();
+    });
+
+    document.getElementById('wb-zoom-in-btn')?.addEventListener('click', () => global.WBCanvas.setZoom(global.WBCanvas.getZoom() * 1.25));
+    document.getElementById('wb-zoom-out-btn')?.addEventListener('click', () => global.WBCanvas.setZoom(global.WBCanvas.getZoom() * 0.8));
     document.getElementById('wb-zoom-reset-btn')?.addEventListener('click', () => global.WBCanvas.resetView());
+    document.getElementById('wb-fit-btn')?.addEventListener('click', () => global.WBCanvas.fitToContent());
 
     document.getElementById('wb-prev-page-btn')?.addEventListener('click', () => {
       if (st.activePageIdx > 0) {
@@ -725,10 +753,11 @@
     if (global.RNApp) global.RNApp.showView('whiteboard');
     const wasInit = _initialized;
     await ensureInit();
+    global.WBCanvas.resizeCanvasesIfNeeded();
     if (wasInit) {
       refreshTopLabels();
-      global.WBCanvas.renderAll();
     }
+    global.WBCanvas.renderAll();
   }
 
   global.RNWhiteboard = {

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   تصدير صفحات السبورة كصورة PNG عالية الدقة أو ملف PDF متعدد الصفحات
-   تنفيذ محلي 100% يعمل دون خادم أو مكتبات خارجية
+   تصدير محتوى السبورة اللانهائية كصورة PNG عالية الدقة أو ملف PDF متعدد الصفحات
+   يحسب حدود المحتوى الفعلية تلقائياً لتصدير كافة العناصر في أي موضع دون قص
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -52,27 +52,64 @@
     });
   }
 
+  function computeWorldContentBox(page) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    (page.strokes || []).forEach((s) => {
+      if (s.penType === 'eraser') return;
+      const lists = Array.isArray(s.segments) && s.segments.length ? s.segments : [s.points || []];
+      const pad = Math.max(12, (Number(s.width) || 6) * 2);
+      lists.forEach((pts) => pts.forEach((pt) => {
+        if (pt.x - pad < minX) minX = pt.x - pad;
+        if (pt.y - pad < minY) minY = pt.y - pad;
+        if (pt.x + pad > maxX) maxX = pt.x + pad;
+        if (pt.y + pad > maxY) maxY = pt.y + pad;
+      }));
+    });
+    (page.objects || []).forEach((o) => {
+      const x = Number(o.x) || 0, y = Number(o.y) || 0;
+      const w = Number(o.w) || 180, h = Number(o.h) || 180;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    });
+    if (!Number.isFinite(minX)) {
+      return { minX: 0, minY: 0, w: 1200, h: 800 };
+    }
+    const pad = 70;
+    return {
+      minX: minX - pad,
+      minY: minY - pad,
+      w: Math.max(600, maxX - minX + pad * 2),
+      h: Math.max(400, maxY - minY + pad * 2)
+    };
+  }
+
   async function renderPageToCanvas(page, outW, outH) {
     const c = document.createElement('canvas');
     c.width = outW;
     c.height = outH;
     const ctx = c.getContext('2d');
-    const sx = outW / 2400;
-    const sy = outH / 1600;
-    ctx.save();
-    ctx.scale(sx, sy);
 
-    drawPageBackground(ctx, page.bg || 'white', 2400, 1600);
+    drawPageBackground(ctx, page.bg || 'white', outW, outH);
 
-    // 1. رسم خطوط الحبر
+    const box = computeWorldContentBox(page);
+    const fitScale = Math.min(outW / box.w, outH / box.h);
+    const dx = (outW - box.w * fitScale) / 2 - box.minX * fitScale;
+    const dy = (outH - box.h * fitScale) / 2 - box.minY * fitScale;
+
+    // 1. رسم طبقة الحبر اللانهائية على طبقة مؤقتة للحفاظ على عزل الممحاة عن الخلفية
     const inkCanvas = document.createElement('canvas');
-    inkCanvas.width = 2400;
-    inkCanvas.height = 1600;
+    inkCanvas.width = outW;
+    inkCanvas.height = outH;
     const inkCtx = inkCanvas.getContext('2d');
+    inkCtx.setTransform(fitScale, 0, 0, fitScale, dx, dy);
     (page.strokes || []).forEach((st) => global.WBPens.renderStroke(inkCtx, st));
     ctx.drawImage(inkCanvas, 0, 0);
 
-    // 2. رسم العناصر التفاعلية (صور، ملاحظات، إيموجي، أشكال)
+    // 2. رسم العناصر التفاعلية بنفس التحويل العالمي
+    ctx.save();
+    ctx.setTransform(fitScale, 0, 0, fitScale, dx, dy);
     for (const obj of (page.objects || [])) {
       ctx.save();
       const ox = obj.x || 0;
@@ -92,14 +129,14 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(obj.emoji || '⭐', ow / 2, oh / 2);
       } else if (obj.kind === 'note') {
-        ctx.fillStyle = obj.color || '#FFEAF4';
+        ctx.fillStyle = obj.color || '#FF7FB4';
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.roundRect(0, 0, ow, oh, 24);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#4A2545';
+        ctx.fillStyle = '#3B0726';
         ctx.font = 'bold 20px Cairo, sans-serif';
         ctx.textAlign = 'right';
         const lines = String(obj.text || '').split('\n');
@@ -116,8 +153,8 @@
       }
       ctx.restore();
     }
-
     ctx.restore();
+
     return c;
   }
 
@@ -142,7 +179,6 @@
     }, 'image/png');
   }
 
-  // منشئ PDF ثنائي صافٍ (PDF 1.4 JPEG-in-XObject) بدون أي خادم أو مكتبة خارجية
   function dataUrlToBytes(dataUrl) {
     const b64 = dataUrl.split(',')[1] || '';
     const bin = atob(b64);
@@ -170,7 +206,7 @@
     const st = global.WBStorage.getState();
     const pages = st.pages || [global.WBStorage.getActivePage()];
     const W = 1200, H = 800;
-    const Wpt = 842, Hpt = 561; // نسبة 3:2 مطابقة للسبورة
+    const Wpt = 842, Hpt = 561;
 
     const pageImages = [];
     for (const pg of pages) {
@@ -179,7 +215,7 @@
     }
 
     const parts = [];
-    const offsets = [0]; // obj 0 free
+    const offsets = [0];
     let byteCursor = 0;
 
     function pushBytes(arr) {
@@ -192,9 +228,6 @@
 
     pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
 
-    // تخصيص أرقام الكائنات:
-    // 1: Catalog, 2: Pages
-    // لكل صفحة i: imageObj = 3 + i*3, contentObj = 4 + i*3, pageObj = 5 + i*3
     const kidsRefs = pageImages.map((_im, i) => `${5 + i * 3} 0 R`).join(' ');
 
     offsets[1] = byteCursor;

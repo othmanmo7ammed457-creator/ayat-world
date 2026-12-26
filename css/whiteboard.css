@@ -260,7 +260,7 @@
   text-align: center;
 }
 
-/* مساحة السبورة الرئيسية بإطار وردي زاهي بارز */
+/* مساحة السبورة اللانهائية بإطار وردي زاهي بارز */
 .wb-stage-wrap {
   position: relative;
   height: calc(100vh - 155px);
@@ -273,7 +273,13 @@
     0 18px 42px rgba(225, 29, 116, 0.20),
     0 8px 0 #EC4899;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
 }
+.wb-stage-wrap[data-mode="draw"] { cursor: crosshair; }
+.wb-stage-wrap[data-mode="hand"] { cursor: grab; }
+.wb-stage-wrap[data-mode="hand"]:active { cursor: grabbing; }
+.wb-stage-wrap[data-mode="select"] { cursor: default; }
 
 /* نسيج الخلفية والأنماط */
 .wb-board-bg {
@@ -309,32 +315,38 @@
   background-size: 26px 26px;
 }
 
-/* منصة التحويل للـ Pan & Zoom */
+/* منصة التحويل للـ Pan & Zoom دون حدود مكانية */
 .wb-viewport-transform {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
   transform-origin: 0 0;
-  z-index: 2;
+  z-index: 6;
+  pointer-events: none;
 }
 
 #wb-ink-canvas,
 #wb-preview-canvas {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 2400px;
-  height: 1600px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   touch-action: none;
+  pointer-events: none;
 }
 #wb-ink-canvas { z-index: 3; }
-#wb-preview-canvas { z-index: 4; pointer-events: none; }
+#wb-preview-canvas { z-index: 4; }
 
 .wb-objects-layer {
   position: absolute;
   left: 0;
   top: 0;
-  width: 2400px;
-  height: 1600px;
+  width: 0;
+  height: 0;
+  overflow: visible;
   z-index: 6;
   pointer-events: none;
 }

@@ -6,23 +6,23 @@
   'use strict';
 
   const STICKY_SHAPES = [
-    { id: 'strawberry', ar: 'فراولة', en: 'Strawberry', img: 'assets/images/plush/note-strawberry.png', emoji: '🍓', bg: '#FFE4EE' },
-    { id: 'apple', ar: 'تفاحة', en: 'Apple', img: 'assets/images/plush/note-apple.png', emoji: '🍎', bg: '#FFE4E6' },
-    { id: 'banana', ar: 'موزة', en: 'Banana', img: 'assets/images/plush/note-banana.png', emoji: '🍌', bg: '#FEF9C3' },
-    { id: 'orange', ar: 'برتقالة', en: 'Orange', img: 'assets/images/plush/note-orange.png', emoji: '🍊', bg: '#FFEDD5' },
-    { id: 'watermelon', ar: 'بطيخة', en: 'Watermelon', img: 'assets/images/plush/note-watermelon.png', emoji: '🍉', bg: '#DCFCE7' },
-    { id: 'heart', ar: 'قلب', en: 'Heart', img: 'assets/images/plush/note-heart.png', emoji: '💖', bg: '#FCE7F3' },
-    { id: 'star', ar: 'نجمة', en: 'Star', img: 'assets/images/plush/note-star.png', emoji: '⭐', bg: '#FEF3C7' },
-    { id: 'flower', ar: 'زهرة', en: 'Flower', img: 'assets/images/plush/note-flower.png', emoji: '🌸', bg: '#FDF2F8' },
-    { id: 'cat', ar: 'قطة', en: 'Kitty Cat', img: 'assets/images/plush/note-cat.png', emoji: '🐱', bg: '#FFF1F7' },
-    { id: 'rabbit', ar: 'أرنب', en: 'Rabbit', img: 'assets/images/plush/note-rabbit.png', emoji: '🐰', bg: '#F0F9FF' },
-    { id: 'butterfly', ar: 'فراشة', en: 'Butterfly', img: 'assets/images/plush/note-butterfly.png', emoji: '🦋', bg: '#F5F3FF' },
-    { id: 'bear', ar: 'دب', en: 'Teddy Bear', img: 'assets/images/plush/note-bear.png', emoji: '🧸', bg: '#FEF3C7' },
-    { id: 'baby_bunny', ar: 'أرنب صغير', en: 'Baby Bunny', img: 'assets/images/plush/note-baby-bunny.png', emoji: '🐇', bg: '#E0F2FE' },
-    { id: 'cloud_rainbow', ar: 'غيمة لطيفة', en: 'Cloud Note', img: 'assets/images/plush/note-cloud.png', emoji: '🌈', bg: '#ECFEFF' }
+    { id: 'strawberry', ar: 'فراولة', en: 'Strawberry', img: 'assets/images/plush/note-strawberry.png', emoji: '🍓', bg: '#FF7FB4' },
+    { id: 'apple', ar: 'تفاحة', en: 'Apple', img: 'assets/images/plush/note-apple.png', emoji: '🍎', bg: '#FF6B7F' },
+    { id: 'banana', ar: 'موزة', en: 'Banana', img: 'assets/images/plush/note-banana.png', emoji: '🍌', bg: '#FACC15' },
+    { id: 'orange', ar: 'برتقالة', en: 'Orange', img: 'assets/images/plush/note-orange.png', emoji: '🍊', bg: '#FB923C' },
+    { id: 'watermelon', ar: 'بطيخة', en: 'Watermelon', img: 'assets/images/plush/note-watermelon.png', emoji: '🍉', bg: '#34D399' },
+    { id: 'heart', ar: 'قلب', en: 'Heart', img: 'assets/images/plush/note-heart.png', emoji: '💖', bg: '#F472B6' },
+    { id: 'star', ar: 'نجمة', en: 'Star', img: 'assets/images/plush/note-star.png', emoji: '⭐', bg: '#FBBF24' },
+    { id: 'flower', ar: 'زهرة', en: 'Flower', img: 'assets/images/plush/note-flower.png', emoji: '🌸', bg: '#EC4899' },
+    { id: 'cat', ar: 'قطة', en: 'Kitty Cat', img: 'assets/images/plush/note-cat.png', emoji: '🐱', bg: '#FF85BD' },
+    { id: 'rabbit', ar: 'أرنب', en: 'Rabbit', img: 'assets/images/plush/note-rabbit.png', emoji: '🐰', bg: '#38BDF8' },
+    { id: 'butterfly', ar: 'فراشة', en: 'Butterfly', img: 'assets/images/plush/note-butterfly.png', emoji: '🦋', bg: '#A78BFA' },
+    { id: 'bear', ar: 'دب', en: 'Teddy Bear', img: 'assets/images/plush/note-bear.png', emoji: '🧸', bg: '#F59E0B' },
+    { id: 'baby_bunny', ar: 'أرنب صغير', en: 'Baby Bunny', img: 'assets/images/plush/note-baby-bunny.png', emoji: '🐇', bg: '#22D3EE' },
+    { id: 'cloud_rainbow', ar: 'غيمة لطيفة', en: 'Cloud Note', img: 'assets/images/plush/note-cloud.png', emoji: '🌈', bg: '#0EA5E9' }
   ];
 
-  const STICKY_COLORS = ['#FFEAF4', '#E0F2FE', '#FEF9C3', '#DCFCE7', '#F3E8FF', '#FFEDD5'];
+  const STICKY_COLORS = ['#FF7FB4', '#38BDF8', '#FACC15', '#34D399', '#A78BFA', '#FB923C'];
 
   const GEOM_SHAPES = [
     { id: 'circle', ar: 'دائرة', en: 'Circle' },
@@ -153,8 +153,8 @@
       wrap.style.width = `${obj.w}px`;
       wrap.style.height = obj.kind === 'note' && obj.collapsed ? 'auto' : `${obj.h}px`;
       wrap.style.transform = `rotate(${obj.rot || 0}deg)`;
-      // إذا كان مثبتاً وفي وضع الكتابة، يمرر ضربات القلم فوقه بسلاسة!
-      wrap.style.pointerEvents = (obj.pinned && mode === 'draw') ? 'none' : 'auto';
+      // إذا كان وضع اليد (التحريك) مفعلاً أو العنصر مثبتاً مع وضع الرسم، تمر الأحداث بسلاسة
+      wrap.style.pointerEvents = (mode === 'hand' || (obj.pinned && mode === 'draw')) ? 'none' : 'auto';
 
       // شريط التحكم بالعنصر
       const ctrls = document.createElement('div');
@@ -225,7 +225,7 @@
         const shape = STICKY_SHAPES.find((s) => s.id === obj.shapeId) || STICKY_SHAPES[0];
         const card = document.createElement('div');
         card.className = 'wb-note-card' + (obj.collapsed ? ' is-collapsed' : '');
-        card.style.background = `linear-gradient(160deg, #FFFFFF 0%, ${obj.color || shape.bg} 100%)`;
+        card.style.background = `linear-gradient(155deg, ${obj.color || shape.bg} 0%, #FFFFFF 140%)`;
 
         const head = document.createElement('div');
         head.className = 'wb-note-header';
@@ -294,7 +294,7 @@
           dot.addEventListener('click', (e) => {
             e.stopPropagation();
             obj.color = colHex;
-            card.style.background = `linear-gradient(160deg, #FFFFFF 0%, ${colHex} 100%)`;
+            card.style.background = `linear-gradient(155deg, ${colHex} 0%, #FFFFFF 140%)`;
             global.WBStorage.scheduleSave();
           });
           cols.appendChild(dot);
@@ -347,8 +347,8 @@
           const dx = (ev.clientX - startX) / zoom;
           const dy = (ev.clientY - startY) / zoom;
           if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-          obj.x = Math.max(0, origX + dx);
-          obj.y = Math.max(0, origY + dy);
+          obj.x = origX + dx;
+          obj.y = origY + dy;
           wrap.style.left = `${obj.x}px`;
           wrap.style.top = `${obj.y}px`;
         };
@@ -419,7 +419,7 @@
 
   function centerCoords(w, h) {
     const pos = _callbacks.getViewportCenter ? _callbacks.getViewportCenter() : { x: 420, y: 260 };
-    return { x: Math.max(24, pos.x - w / 2), y: Math.max(24, pos.y - h / 2) };
+    return { x: pos.x - w / 2, y: pos.y - h / 2 };
   }
 
   function addStickyNote(shapeId) {

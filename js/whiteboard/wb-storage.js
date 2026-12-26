@@ -22,6 +22,7 @@
       title: `صفحة ${index || 1}`,
       bg: 'white',
       inkDataUrl: '',
+      view: { panX: 0, panY: 0, zoom: 1 },
       strokes: [],
       objects: []
     };
@@ -32,12 +33,12 @@
       lang: 'ar',
       activePageIdx: 0,
       pages: [createEmptyPage(1)],
-      favoriteColors: ['#EC4899', '#38BDF8', '#0F2942', '#22C55E', '#F59E0B', '#8B5CF6', '#EF4444'],
+      favoriteColors: ['#FF1476', '#0EA5E9', '#0F172A', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444'],
       wheelStudents: [
-        { id: 'w1', name: 'نور', color: '#FF9EC7' },
-        { id: 'w2', name: 'كريم', color: '#7DD3FC' },
-        { id: 'w3', name: 'سالم', color: '#FDE68A' },
-        { id: 'w4', name: 'ليان', color: '#C4B5FD' }
+        { id: 'w1', name: 'نور', color: '#FF1F7A' },
+        { id: 'w2', name: 'كريم', color: '#0EA5E9' },
+        { id: 'w3', name: 'سالم', color: '#F59E0B' },
+        { id: 'w4', name: 'ليان', color: '#8B5CF6' }
       ],
       smartDrawEnabled: true,
       smoothHandwriting: true,
@@ -96,14 +97,22 @@
     const def = getDefaultState();
     if (!raw || typeof raw !== 'object') return def;
     const pages = Array.isArray(raw.pages) && raw.pages.length
-      ? raw.pages.map((p, idx) => ({
-          id: p && p.id ? String(p.id) : makePageId(),
-          title: p && p.title ? String(p.title) : `صفحة ${idx + 1}`,
-          bg: (p && p.bg) || 'white',
-          inkDataUrl: (p && p.inkDataUrl) || '',
-          strokes: Array.isArray(p && p.strokes) ? p.strokes : [],
-          objects: Array.isArray(p && p.objects) ? p.objects : []
-        }))
+      ? raw.pages.map((p, idx) => {
+          const rv = (p && p.view) || {};
+          return {
+            id: p && p.id ? String(p.id) : makePageId(),
+            title: p && p.title ? String(p.title) : `صفحة ${idx + 1}`,
+            bg: (p && p.bg) || 'white',
+            inkDataUrl: (p && p.inkDataUrl) || '',
+            view: {
+              panX: Number.isFinite(Number(rv.panX)) ? Number(rv.panX) : 0,
+              panY: Number.isFinite(Number(rv.panY)) ? Number(rv.panY) : 0,
+              zoom: Number.isFinite(Number(rv.zoom)) && Number(rv.zoom) >= 0.15 && Number(rv.zoom) <= 6 ? Number(rv.zoom) : 1
+            },
+            strokes: Array.isArray(p && p.strokes) ? p.strokes : [],
+            objects: Array.isArray(p && p.objects) ? p.objects : []
+          };
+        })
       : def.pages;
     return {
       lang: raw.lang === 'en' ? 'en' : 'ar',
