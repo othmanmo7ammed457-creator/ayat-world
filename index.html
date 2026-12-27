@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/animations.css" />
   <link rel="stylesheet" href="css/teacher.css" />
   <link rel="stylesheet" href="css/whiteboard.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ec4899'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='34' fill='white'%3E%D8%A2%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
 
@@ -32,7 +33,11 @@
       <button type="button" id="nav-child-hub-btn" class="btn-3d btn-sm btn-3d--sky">🏝️ عالم الطفل</button>
       <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
       <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 السبورة الذكية</button>
+      <a id="nav-academy-btn" href="academy.html" class="btn-3d btn-sm btn-3d--gold" style="text-decoration:none;">🕌 المصحف ونور البيان والألعاب</a>
+      <a id="nav-owner-portal-link" href="owner.html" class="btn-3d btn-sm btn-3d--soft wb-owner-only" style="text-decoration:none;">👑 بوابة المالكة</a>
       <button type="button" id="nav-sound-toggle" class="btn-3d btn-sm btn-3d--soft">🔊 الصوت: مفعل</button>
+      <span id="nav-user-pill" class="wb-pill-stat hidden" style="font-size:0.75rem;"></span>
+      <button type="button" id="nav-logout-btn" class="btn-3d btn-sm btn-3d--soft hidden">🚪 خروج</button>
     </div>
   </header>
 
@@ -447,6 +452,15 @@
 
   <!-- الشاشة 5: السبورة التعليمية التفاعلية القطيفة 3D -->
   <section id="screen-whiteboard" class="screen wb-shell hidden" data-wb-lang="ar">
+    <div id="wb-owner-bar" class="wb-owner-only hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-radius:18px;border:2px solid #F59E0B;background:#FEF3C7;color:#78350F;font-size:0.8rem;font-weight:800;margin-bottom:8px;">
+      <span>👑 وضع تعديل المالكة — تعديلاتكِ في السبورة تُحفظ كأصل محمي للمنصة ولا يستطيع الزوار تعديلها أو حذفها.</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:5px 12px;font-size:0.78rem;" id="wb-owner-save-master-btn">💾 حفظ كأصل المنصة</button>
+        <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="padding:5px 12px;font-size:0.78rem;" id="wb-owner-export-master-btn">⬇️ تصدير master-board.json</button>
+        <a href="owner.html" class="wb-btn-plush" style="padding:5px 12px;font-size:0.78rem;text-decoration:none;">🛡️ إدارة الإيميلات والاشتراك</a>
+      </div>
+    </div>
+
     <div class="wb-topbar plush-card">
       <div class="wb-brand-title">
         <span class="plush-bow-badge" style="transform:scale(1.15);"><span class="plush-bow-knot"></span></span>
@@ -474,6 +488,7 @@
         <div class="wb-viewport-transform" id="wb-viewport-transform">
           <div class="wb-objects-layer" id="wb-objects-layer"></div>
         </div>
+        <canvas id="wb-master-ink-canvas"></canvas>
         <canvas id="wb-ink-canvas"></canvas>
         <canvas id="wb-preview-canvas"></canvas>
 
@@ -551,6 +566,7 @@
   <script src="vendor/three/three.min.js"></script>
   <script src="data/surahs-meta.js"></script>
   <script src="data/game-catalog.js"></script>
+  <script src="js/auth-gate.js"></script>
 
   <!-- النواة -->
   <script src="js/core/storage.js"></script>

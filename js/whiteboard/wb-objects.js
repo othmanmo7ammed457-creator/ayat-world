@@ -142,10 +142,12 @@
     if (!layer || !page) return;
     layer.innerHTML = '';
     const mode = (opts && opts.interactionMode) || 'draw';
+    const isOwner = Boolean(global.AyatAuthGate && global.AyatAuthGate.isOwner());
 
     (page.objects || []).forEach((obj) => {
+      const visitorLocked = Boolean(obj.ownerLocked && !isOwner);
       const wrap = document.createElement('div');
-      wrap.className = 'wb-obj' + (_selectedId === obj.id ? ' is-selected' : '');
+      wrap.className = 'wb-obj' + (_selectedId === obj.id ? ' is-selected' : '') + (visitorLocked ? ' is-owner-locked' : '');
       wrap.dataset.objId = obj.id;
       wrap.tabIndex = 0;
       wrap.style.left = `${obj.x}px`;
@@ -153,55 +155,57 @@
       wrap.style.width = `${obj.w}px`;
       wrap.style.height = obj.kind === 'note' && obj.collapsed ? 'auto' : `${obj.h}px`;
       wrap.style.transform = `rotate(${obj.rot || 0}deg)`;
-      // إذا كان وضع اليد (التحريك) مفعلاً أو العنصر مثبتاً مع وضع الرسم، تمر الأحداث بسلاسة
-      wrap.style.pointerEvents = (mode === 'hand' || (obj.pinned && mode === 'draw')) ? 'none' : 'auto';
+      // إذا كان وضع اليد (التحريك) مفعلاً أو العنصر مثبتاً مع وضع الرسم أو محمياً للزائر، تمر الأحداث بسلاسة
+      wrap.style.pointerEvents = (mode === 'hand' || (visitorLocked && obj.kind !== 'note') || (obj.pinned && mode === 'draw')) ? 'none' : 'auto';
 
-      // شريط التحكم بالعنصر
-      const ctrls = document.createElement('div');
-      ctrls.className = 'wb-obj-controls';
+      // شريط التحكم بالعنصر (مخفي للعناصر الأصلية المحمية للزوار)
+      if (!visitorLocked) {
+        const ctrls = document.createElement('div');
+        ctrls.className = 'wb-obj-controls';
 
-      const pinBtn = document.createElement('button');
-      pinBtn.type = 'button';
-      pinBtn.className = 'wb-obj-ctrl-btn';
-      pinBtn.title = obj.pinned ? global.WBI18n.t('unpin') : global.WBI18n.t('pin');
-      pinBtn.textContent = obj.pinned ? '🔒' : '📌';
-      pinBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        obj.pinned = !obj.pinned;
-        snapshotMutation();
-        renderAll(page, opts);
-      });
-
-      const frontBtn = document.createElement('button');
-      frontBtn.type = 'button';
-      frontBtn.className = 'wb-obj-ctrl-btn';
-      frontBtn.title = '↑';
-      frontBtn.textContent = '⬆️';
-      frontBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const idx = page.objects.findIndex((o) => o.id === obj.id);
-        if (idx >= 0 && idx < page.objects.length - 1) {
-          const [item] = page.objects.splice(idx, 1);
-          page.objects.push(item);
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'wb-obj-ctrl-btn';
+        pinBtn.title = obj.pinned ? global.WBI18n.t('unpin') : global.WBI18n.t('pin');
+        pinBtn.textContent = obj.pinned ? '🔒' : '📌';
+        pinBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          obj.pinned = !obj.pinned;
           snapshotMutation();
           renderAll(page, opts);
-        }
-      });
+        });
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'wb-obj-ctrl-btn';
-      delBtn.textContent = '✕';
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        page.objects = page.objects.filter((o) => o.id !== obj.id);
-        if (_selectedId === obj.id) _selectedId = null;
-        snapshotMutation();
-        renderAll(page, opts);
-      });
+        const frontBtn = document.createElement('button');
+        frontBtn.type = 'button';
+        frontBtn.className = 'wb-obj-ctrl-btn';
+        frontBtn.title = '↑';
+        frontBtn.textContent = '⬆️';
+        frontBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = page.objects.findIndex((o) => o.id === obj.id);
+          if (idx >= 0 && idx < page.objects.length - 1) {
+            const [item] = page.objects.splice(idx, 1);
+            page.objects.push(item);
+            snapshotMutation();
+            renderAll(page, opts);
+          }
+        });
 
-      ctrls.append(pinBtn, frontBtn, delBtn);
-      wrap.appendChild(ctrls);
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'wb-obj-ctrl-btn';
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          page.objects = page.objects.filter((o) => o.id !== obj.id);
+          if (_selectedId === obj.id) _selectedId = null;
+          snapshotMutation();
+          renderAll(page, opts);
+        });
+
+        ctrls.append(pinBtn, frontBtn, delBtn);
+        wrap.appendChild(ctrls);
+      }
 
       // المحتوى حسب النوع
       if (obj.kind === 'image') {
@@ -267,19 +271,23 @@
         closeNoteBtn.textContent = '✕';
         closeNoteBtn.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (visitorLocked) return;
           page.objects = page.objects.filter((o) => o.id !== obj.id);
           snapshotMutation();
           renderAll(page, opts);
         });
-        rightBtns.append(togBtn, closeNoteBtn);
+        if (!visitorLocked) rightBtns.append(togBtn, closeNoteBtn);
+        else rightBtns.append(togBtn);
         head.append(left, rightBtns);
 
         const ta = document.createElement('textarea');
         ta.className = 'wb-note-textarea';
         ta.value = obj.text || '';
+        ta.readOnly = visitorLocked;
         ta.placeholder = global.WBI18n.getLang() === 'en' ? 'Write your note here...' : 'اكتبي ملاحظتك هنا...';
         ta.addEventListener('pointerdown', (e) => e.stopPropagation());
         ta.addEventListener('input', () => {
+          if (visitorLocked) { ta.value = obj.text || ''; return; }
           obj.text = ta.value;
           global.WBStorage.scheduleSave();
         });
@@ -293,6 +301,7 @@
           dot.style.background = colHex;
           dot.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (visitorLocked) return;
             obj.color = colHex;
             card.style.background = `linear-gradient(155deg, ${colHex} 0%, #FFFFFF 140%)`;
             global.WBStorage.scheduleSave();
@@ -300,12 +309,13 @@
           cols.appendChild(dot);
         });
 
-        card.append(head, ta, cols);
+        if (!visitorLocked) card.append(head, ta, cols);
+        else card.append(head, ta);
         wrap.appendChild(card);
       }
 
       // مقابض التكبير والتدوير
-      if (!obj.pinned) {
+      if (!obj.pinned && !visitorLocked) {
         const resH = document.createElement('div');
         resH.className = 'wb-obj-resize-handle';
         attachResize(resH, wrap, obj, page);
@@ -321,6 +331,7 @@
         if (e.target.closest('button') || e.target.closest('textarea') || e.target.closest('.wb-obj-resize-handle') || e.target.closest('.wb-obj-rotate-handle')) {
           return;
         }
+        if (visitorLocked) return;
         e.stopPropagation();
 
         // وضع الممحاة للعناصر

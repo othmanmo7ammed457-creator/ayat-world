@@ -35,6 +35,10 @@
     return global.WBI18n.t(k);
   }
 
+  function isOwner() {
+    return Boolean(global.AyatAuthGate && global.AyatAuthGate.isOwner());
+  }
+
   function renderDock() {
     const dock = document.getElementById('wb-dock');
     if (!dock) return;
@@ -104,7 +108,7 @@
     setText('wb-fit-btn', t('fitContent'));
     setText('wb-quick-draw-btn', t('quickDraw'));
     setText('wb-quick-hand-btn', t('quickHand'));
-    setText('wb-save-indicator', t('savedAuto'));
+    setText('wb-save-indicator', isOwner() ? t('savedAuto') : (st.lang === 'en' ? '🔒 Protected Use Only' : '🔒 وضع الاستخدام المحمي'));
     setText('wb-smart-accept-btn', t('smartAccept'));
     setText('wb-smart-revert-btn', t('smartRevert'));
     syncQuickModeButtons();
@@ -250,10 +254,10 @@
           ${imgs.map((im, idx) => `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:14px;background:#FFF5FA;border:2px solid #fff;">
               <span style="font-weight:800;font-size:0.8rem;">🖼️ ${im.name || 'صورة ' + (idx + 1)}</span>
-              <div style="display:flex;gap:4px;">
+              ${(im.ownerLocked && !isOwner()) ? '<span style="font-size:0.75rem;color:#64748b;">🔒</span>' : `<div style="display:flex;gap:4px;">
                 <button type="button" class="wb-obj-ctrl-btn" data-togglepin="${im.id}">${im.pinned ? '🔒' : '📌'}</button>
                 <button type="button" class="wb-obj-ctrl-btn" data-delobj="${im.id}">✕</button>
-              </div>
+              </div>`}
             </div>
           `).join('')}
         </div>
@@ -388,6 +392,7 @@
         openPopover('writing');
       }));
       document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => {
+        if (!isOwner()) return;
         global.WBCanvas.pushUndoSnapshot();
         page.bg = b.getAttribute('data-bg');
         global.WBCanvas.renderAll();
@@ -501,7 +506,7 @@
       });
       document.querySelectorAll('[data-togglepin]').forEach((b) => b.addEventListener('click', () => {
         const obj = (page.objects || []).find((o) => o.id === b.getAttribute('data-togglepin'));
-        if (obj) {
+        if (obj && (isOwner() || !obj.ownerLocked)) {
           global.WBCanvas.pushUndoSnapshot();
           obj.pinned = !obj.pinned;
           global.WBCanvas.renderAll();
@@ -510,8 +515,11 @@
         }
       }));
       document.querySelectorAll('[data-delobj]').forEach((b) => b.addEventListener('click', () => {
+        const targetId = b.getAttribute('data-delobj');
+        const obj = (page.objects || []).find((o) => o.id === targetId);
+        if (obj && obj.ownerLocked && !isOwner()) return;
         global.WBCanvas.pushUndoSnapshot();
-        page.objects = (page.objects || []).filter((o) => o.id !== b.getAttribute('data-delobj'));
+        page.objects = (page.objects || []).filter((o) => o.id !== targetId);
         global.WBCanvas.renderAll();
         global.WBStorage.scheduleSave();
         openPopover('images');
@@ -602,11 +610,13 @@
         openPopover('pages');
       }));
       document.getElementById('wb-pop-save-now')?.addEventListener('click', () => {
-        global.WBStorage.saveNow();
-        if (global.RNApp) global.RNApp.showToast('تم حفظ محتوى السبورة بنجاح ✓', 'success');
+        if (!isOwner()) return;
+        global.WBStorage.saveMasterNow().then((res) => {
+          if (global.RNApp) global.RNApp.showToast(res && res.cloud ? 'تم حفظ السبورة على السحابة والمنصة ✓' : 'تم حفظ محتوى السبورة للمالكة ✓', 'success');
+        });
       });
-      document.getElementById('wb-export-png')?.addEventListener('click', () => global.WBExport.exportCurrentPagePng());
-      document.getElementById('wb-export-pdf')?.addEventListener('click', () => global.WBExport.exportBoardPdf());
+      document.getElementById('wb-export-png')?.addEventListener('click', () => { if (isOwner()) global.WBExport.exportCurrentPagePng(); });
+      document.getElementById('wb-export-pdf')?.addEventListener('click', () => { if (isOwner()) global.WBExport.exportBoardPdf(); });
     }
   }
 
@@ -667,6 +677,7 @@
       }
     });
     document.getElementById('wb-new-page-btn')?.addEventListener('click', () => {
+      if (!isOwner()) return;
       st.pages.push(global.WBStorage.createEmptyPage(st.pages.length + 1));
       st.activePageIdx = st.pages.length - 1;
       global.WBCanvas.renderAll();
@@ -674,6 +685,7 @@
       global.WBStorage.scheduleSave();
     });
     document.getElementById('wb-del-page-btn')?.addEventListener('click', () => {
+      if (!isOwner()) return;
       if (st.pages.length <= 1) return;
       if (!confirm(t('confirmDelPage'))) return;
       st.pages.splice(st.activePageIdx, 1);
@@ -681,6 +693,18 @@
       global.WBCanvas.renderAll();
       updateBottomPageStatus();
       global.WBStorage.scheduleSave();
+    });
+
+    document.getElementById('wb-owner-save-master-btn')?.addEventListener('click', () => {
+      if (!isOwner()) return;
+      global.WBStorage.saveMasterNow().then((res) => {
+        if (global.RNApp) global.RNApp.showToast(res && res.cloud ? '☁️ تم حفظ أصل السبورة على السحابة بنجاح!' : '💾 تم حفظ أصل السبورة محلياً (للمشاركة بين الأجهزة: صدّري master-board.json أو اربطي Firebase)', 'success');
+      });
+    });
+    document.getElementById('wb-owner-export-master-btn')?.addEventListener('click', () => {
+      if (!isOwner()) return;
+      global.WBStorage.exportMasterBoardJson();
+      if (global.RNApp) global.RNApp.showToast('تم تنزيل master-board.json بنجاح ✓', 'success');
     });
 
     document.getElementById('wb-smart-accept-btn')?.addEventListener('click', () => global.WBCanvas.hideSmartConfirm());
@@ -760,8 +784,15 @@
     global.WBCanvas.renderAll();
   }
 
+  function syncPermissions() {
+    if (!_initialized) return;
+    refreshTopLabels();
+    if (global.WBCanvas) global.WBCanvas.renderAll();
+  }
+
   global.RNWhiteboard = {
     openWhiteboard,
-    ensureInit
+    ensureInit,
+    syncPermissions
   };
 })(window);

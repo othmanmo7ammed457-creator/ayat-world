@@ -12,6 +12,10 @@
   let _db = null;
   let _saveTimer = 0;
 
+  function isOwnerMode() {
+    return Boolean(global.AyatAuthGate && global.AyatAuthGate.isOwner());
+  }
+
   function makePageId() {
     return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
@@ -128,25 +132,120 @@
 
   async function init() {
     _db = await openIdb();
-    let loaded = await idbGet('main');
-    if (!loaded) {
-      try {
-        const ls = global.localStorage.getItem(LS_KEY);
-        if (ls) loaded = JSON.parse(ls);
-      } catch (_e) {}
+    const owner = isOwnerMode();
+    let cloudMaster = null;
+    if (global.AyatAuthGate && typeof global.AyatAuthGate.loadMasterBoardJson === 'function') {
+      cloudMaster = await global.AyatAuthGate.loadMasterBoardJson().catch(() => null);
     }
-    _state = sanitizeLoadedState(loaded);
+
+    if (owner) {
+      let loaded = await idbGet('main');
+      if (!loaded) {
+        try {
+          const ls = global.localStorage.getItem(LS_KEY);
+          if (ls) loaded = JSON.parse(ls);
+        } catch (_e) {}
+      }
+      if (cloudMaster && Array.isArray(cloudMaster.pages) && cloudMaster.pages.length) {
+        const localUpdated = Number(loaded && loaded.updatedAt) || 0;
+        const cloudUpdated = Number(cloudMaster.updatedAt) || 0;
+        const localEmpty = !loaded || !Array.isArray(loaded.pages) || loaded.pages.every((p) => (!p.strokes || !p.strokes.length) && (!p.objects || !p.objects.length));
+        if (localEmpty || cloudUpdated > localUpdated) {
+          loaded = cloudMaster;
+        }
+      }
+      _state = sanitizeLoadedState(loaded);
+      return _state;
+    }
+
+    // للزوار: عرض محتوى أصل المالكة فقط مع طبقة كتابة مستقلة ومؤقتة للزائر لا تمس الأصل
+    let source = (cloudMaster && Array.isArray(cloudMaster.pages) && cloudMaster.pages.length) ? cloudMaster : null;
+    if (!source) {
+      let localOwnerCopy = await idbGet('main');
+      if (!localOwnerCopy) {
+        try {
+          const ls = global.localStorage.getItem(LS_KEY);
+          if (ls) localOwnerCopy = JSON.parse(ls);
+        } catch (_e) {}
+      }
+      if (localOwnerCopy && Array.isArray(localOwnerCopy.pages) && localOwnerCopy.pages.length) {
+        source = localOwnerCopy;
+      }
+    }
+    const base = sanitizeLoadedState(source);
+    base.pages = base.pages.map((p) => ({
+      ...p,
+      _masterStrokes: Array.isArray(p.strokes) ? JSON.parse(JSON.stringify(p.strokes)) : [],
+      strokes: [],
+      objects: (Array.isArray(p.objects) ? p.objects : []).map((o) => ({ ...o, ownerLocked: true }))
+    }));
+    _state = base;
     return _state;
+  }
+
+  function buildCleanMasterPayload() {
+    return {
+      version: 1,
+      updatedAt: Date.now(),
+      lang: _state.lang,
+      activePageIdx: _state.activePageIdx,
+      favoriteColors: _state.favoriteColors,
+      wheelStudents: _state.wheelStudents,
+      smartDrawEnabled: _state.smartDrawEnabled,
+      smoothHandwriting: _state.smoothHandwriting,
+      rewardsEnabled: _state.rewardsEnabled,
+      pages: _state.pages.map((p) => ({
+        id: p.id,
+        title: p.title,
+        bg: p.bg || 'white',
+        view: p.view || { panX: 0, panY: 0, zoom: 1 },
+        strokes: Array.isArray(p.strokes) ? p.strokes : [],
+        objects: (Array.isArray(p.objects) ? p.objects : []).map((o) => {
+          const copy = { ...o };
+          delete copy.ownerLocked;
+          return copy;
+        })
+      }))
+    };
+  }
+
+  async function saveMasterNow() {
+    if (!isOwnerMode()) return { ok: false, cloud: false };
+    saveNow();
+    const payload = buildCleanMasterPayload();
+    let cloud = false;
+    if (global.AyatAuthGate && typeof global.AyatAuthGate.saveMasterBoardCloud === 'function') {
+      cloud = await global.AyatAuthGate.saveMasterBoardCloud(payload).catch(() => false);
+    }
+    return { ok: true, cloud };
+  }
+
+  function exportMasterBoardJson() {
+    if (!isOwnerMode()) return false;
+    const payload = buildCleanMasterPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'master-board.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    return true;
   }
 
   function saveNow() {
     clearTimeout(_saveTimer);
+    if (!isOwnerMode()) return;
+    _state.updatedAt = Date.now();
     try {
       global.localStorage.setItem(LS_KEY, JSON.stringify(_state));
     } catch (_quotaErr) {
       // في حال كبر حجم الصور في LocalStorage نحفظ النسخة المخففة فيه والكاملة في IndexedDB
       try {
         const lite = {
+          updatedAt: _state.updatedAt,
           lang: _state.lang,
           activePageIdx: _state.activePageIdx,
           favoriteColors: _state.favoriteColors,
@@ -174,6 +273,7 @@
 
   function scheduleSave() {
     clearTimeout(_saveTimer);
+    if (!isOwnerMode()) return;
     _saveTimer = setTimeout(saveNow, 360);
   }
 
@@ -196,6 +296,8 @@
     getActivePage,
     createEmptyPage,
     saveNow,
-    scheduleSave
+    scheduleSave,
+    saveMasterNow,
+    exportMasterBoardJson
   };
 })(window);

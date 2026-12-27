@@ -44,6 +44,7 @@
       wrap: document.getElementById('wb-stage-wrap'),
       tx: document.getElementById('wb-viewport-transform'),
       bg: document.getElementById('wb-board-bg'),
+      masterInk: document.getElementById('wb-master-ink-canvas'),
       ink: document.getElementById('wb-ink-canvas'),
       prev: document.getElementById('wb-preview-canvas'),
       smartBar: document.getElementById('wb-smart-confirm')
@@ -95,9 +96,12 @@
   function restoreSnapshot(snapJson) {
     const page = global.WBStorage.getActivePage();
     const snap = JSON.parse(snapJson);
-    page.bg = snap.bg || 'white';
+    const isOwner = Boolean(global.AyatAuthGate && global.AyatAuthGate.isOwner());
+    if (isOwner) page.bg = snap.bg || 'white';
     page.strokes = snap.strokes || [];
-    page.objects = snap.objects || [];
+    const locked = isOwner ? [] : (page.objects || []).filter((o) => o.ownerLocked);
+    const incoming = snap.objects || [];
+    page.objects = isOwner ? incoming : locked.concat(incoming.filter((o) => !o.ownerLocked));
     hideSmartConfirm();
     renderAll();
     global.WBStorage.scheduleSave();
@@ -125,19 +129,25 @@
   }
 
   function resizeCanvasesIfNeeded() {
-    const { wrap, ink, prev } = els();
+    const { wrap, masterInk, ink, prev } = els();
     if (!wrap || !ink || !prev) return false;
     _dpr = Math.max(1, Math.min(2, global.devicePixelRatio || 1));
     const targetW = Math.max(320, Math.round(wrap.clientWidth * _dpr));
     const targetH = Math.max(240, Math.round(wrap.clientHeight * _dpr));
+    let changed = false;
+    if (masterInk && (masterInk.width !== targetW || masterInk.height !== targetH)) {
+      masterInk.width = targetW;
+      masterInk.height = targetH;
+      changed = true;
+    }
     if (ink.width !== targetW || ink.height !== targetH || prev.width !== targetW || prev.height !== targetH) {
       ink.width = targetW;
       ink.height = targetH;
       prev.width = targetW;
       prev.height = targetH;
-      return true;
+      changed = true;
     }
-    return false;
+    return changed;
   }
 
   function syncBackgroundPattern(page) {
@@ -250,7 +260,7 @@
     const page = global.WBStorage.getActivePage();
     if (!wrap || !page) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    (page.strokes || []).forEach((s) => {
+    (page._masterStrokes || []).concat(page.strokes || []).forEach((s) => {
       if (s.penType === 'eraser') return;
       const b = getStrokeWorldBox(s);
       if (!Number.isFinite(b.minX)) return;
@@ -287,20 +297,32 @@
   }
 
   function redrawInk() {
-    const { wrap, ink } = els();
+    const { wrap, masterInk, ink } = els();
     if (!wrap || !ink) return;
     resizeCanvasesIfNeeded();
     const page = global.WBStorage.getActivePage();
+    const tl = screenToWorld(0, 0);
+    const br = screenToWorld(wrap.clientWidth, wrap.clientHeight);
+    const vMinX = tl.x - 40, vMinY = tl.y - 40, vMaxX = br.x + 40, vMaxY = br.y + 40;
+
+    if (masterInk) {
+      const mctx = masterInk.getContext('2d');
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, masterInk.width, masterInk.height);
+      mctx.setTransform(_dpr * _zoom, 0, 0, _dpr * _zoom, _dpr * _panX, _dpr * _panY);
+      (page._masterStrokes || []).forEach((s) => {
+        const b = getStrokeWorldBox(s);
+        if (b.maxX < vMinX || b.minX > vMaxX || b.maxY < vMinY || b.minY > vMaxY) return;
+        global.WBPens.renderStroke(mctx, s);
+      });
+    }
+
     const ctx = ink.getContext('2d');
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ink.width, ink.height);
 
     ctx.setTransform(_dpr * _zoom, 0, 0, _dpr * _zoom, _dpr * _panX, _dpr * _panY);
-
-    const tl = screenToWorld(0, 0);
-    const br = screenToWorld(wrap.clientWidth, wrap.clientHeight);
-    const vMinX = tl.x - 40, vMinY = tl.y - 40, vMaxX = br.x + 40, vMaxY = br.y + 40;
 
     (page.strokes || []).forEach((s) => {
       const b = getStrokeWorldBox(s);
@@ -653,10 +675,12 @@
 
   function clearWholePage() {
     const page = global.WBStorage.getActivePage();
-    if (!page.strokes.length && !page.objects.length) return;
+    const isOwner = Boolean(global.AyatAuthGate && global.AyatAuthGate.isOwner());
+    const keptLocked = isOwner ? [] : (page.objects || []).filter((o) => o.ownerLocked);
+    if (!page.strokes.length && (isOwner ? !page.objects.length : page.objects.length === keptLocked.length)) return;
     pushUndoSnapshot();
     page.strokes = [];
-    page.objects = [];
+    page.objects = keptLocked;
     hideSmartConfirm();
     renderAll();
     global.WBStorage.scheduleSave();

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%237c3aed'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='32' fill='white'%3E%D8%A2%3C/text%3E%3C/svg%3E" />
+  <script src="js/auth-gate.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+      background: linear-gradient(155deg, #fff5fa 0%, #f5f3ff 60%, #e0f2fe 100%);
+      color: #0f172a; min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+    .hdr { background: #fff; border-bottom: 2px solid #fbcfe8; padding: 12px 18px; }
+    .hdr-in { max-width: 980px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .wrap { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 18px; }
+    .card { background: #fff; border: 2px solid #f9a8d4; border-radius: 22px; padding: 20px; box-shadow: 0 12px 30px rgba(219, 39, 119, 0.08); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border-radius: 14px; border: 1.5px solid #cbd5e1; background: #fff; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; color: #0f172a; }
+    .btn-pink { background: linear-gradient(180deg, #ec4899, #db2777); border-color: #be185d; color: #fff; }
+    .btn-violet { background: #7c3aed; border-color: #6d28d9; color: #fff; }
+    .btn-teal { background: #0f766e; border-color: #115e59; color: #fff; }
+    .btn-red { background: #dc2626; border-color: #b91c1c; color: #fff; }
+    .inp { width: 100%; padding: 9px 12px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 13px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; font-weight: 800; }
+    .alert { padding: 10px 14px; border-radius: 14px; font-weight: 800; font-size: 13px; border: 1.5px solid; }
+  </style>
+</head>
+<body>
+
+  <header class="hdr">
+    <div class="hdr-in">
+      <div>
+        <h1 style="margin:0;font-size:18px;font-weight:900;">👑 رابط المالكة الخاص — ayat-world</h1>
+        <p style="margin:2px 0 0;font-size:12px;color:#64748b;">عدّلي السبورة عادي + تحكمي في الإيميلات (من يدخل ومن يطلع) + أول 3 أيام مجاني ثم باشتراك</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="index.html" class="btn">🔗 صفحة الناس</a>
+        <button id="ow-logout-btn" onclick="doOwnerLogout()" class="btn hidden" style="color:#dc2626;">تسجيل الخروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="ow-alert" class="alert hidden"></div>
+
+    <!-- Owner Auth Form -->
+    <section id="ow-login-card" class="card" style="max-width:480px;margin:0 auto;width:100%;">
+      <h2 style="margin:0 0 6px;font-size:19px;">تسجيل دخول المالكة</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:#64748b;">أدخلي مفتاح المالكة مع بريدك وكلمة المرور (أو حساب Google بعد ربط السحابة).</p>
+      <div style="display:grid;gap:10px;">
+        <div>
+          <label style="font-weight:800;font-size:12.5px;">مفتاح المالكة السري:</label>
+          <input id="ow-secret-key" type="password" class="inp" placeholder="أدخلي مفتاح المالكة..." dir="ltr" />
+        </div>
+        <button type="button" onclick="ownerGoogle()" class="btn" style="width:100%;">🔴 الدخول بحساب Google كمالكة</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f8fafc;padding:4px;border-radius:12px;">
+          <button id="ow-t-in" type="button" onclick="switchOwTab('in')" class="btn btn-violet" style="padding:6px;">دخول</button>
+          <button id="ow-t-reg" type="button" onclick="switchOwTab('reg')" class="btn" style="padding:6px;">إنشاء حساب المالكة</button>
+        </div>
+        <form id="ow-f-in" onsubmit="submitOwnerIn(event)" style="display:grid;gap:9px;">
+          <input id="ow-in-email" type="email" required class="inp" placeholder="البريد الإلكتروني" dir="ltr" />
+          <input id="ow-in-pwd" type="password" required minlength="6" class="inp" placeholder="كلمة المرور" dir="ltr" />
+          <button type="submit" class="btn btn-teal" style="width:100%;">دخول المالكة ←</button>
+        </form>
+        <form id="ow-f-reg" onsubmit="submitOwnerReg(event)" class="hidden" style="display:grid;gap:9px;">
+          <input id="ow-reg-name" type="text" required minlength="2" class="inp" placeholder="اسم المالكة" />
+          <input id="ow-reg-email" type="email" required class="inp" placeholder="البريد الإلكتروني" dir="ltr" />
+          <input id="ow-reg-pwd" type="password" required minlength="6" class="inp" placeholder="كلمة المرور (6 أحرف فأكثر)" dir="ltr" />
+          <button type="submit" class="btn btn-pink" style="width:100%;">إنشاء وتفعيل حساب المالكة ✨</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Owner Ready Workspace -->
+    <section id="ow-dash" class="hidden" style="display:grid;gap:16px;">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <div>
+            <span style="padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:900;font-size:12px;">👑 وضع تعديل المالكة مفعّل</span>
+            <h2 id="ow-welcome" style="margin:8px 0 2px;font-size:20px;">أهلاً بكِ</h2>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="index.html?mode=owner" class="btn btn-pink">🎀 فتح السبورة الذكية 3D (تعديل حر)</a>
+            <a href="academy.html?mode=owner" class="btn btn-violet">🕌 فتح المصحف والكتب والألعاب (تعديل حر)</a>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div style="background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:16px;padding:14px;display:grid;gap:8px;">
+            <div style="font-weight:900;color:#065f46;">🔗 رابط الناس المحمي (استخدام الأدوات والألعاب والمصحف فقط)</div>
+            <div style="display:flex;gap:6px;">
+              <input id="ow-pub-link" class="inp" readonly dir="ltr" />
+              <button type="button" onclick="copyInp('ow-pub-link','تم نسخ رابط الناس المحمي!')" class="btn btn-teal">📋 نسخ</button>
+            </div>
+          </div>
+          <div style="background:#fdf2f8;border:1.5px solid #f9a8d4;border-radius:16px;padding:14px;display:grid;gap:8px;">
+            <div style="font-weight:900;color:#9d174d;">👑 رابطكِ الخاص لتعديل السبورة وإدارتها</div>
+            <div style="display:flex;gap:6px;">
+              <input id="ow-priv-link" class="inp" readonly dir="ltr" />
+              <button type="button" onclick="copyInp('ow-priv-link','تم نسخ رابطكِ الخاص!')" class="btn btn-pink">📋 نسخ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Email Allow / Kick Control -->
+      <div class="card">
+        <h3 style="margin:0 0 6px;">🚦 التحكم في الإيميلات (مين يدخل ومين يطلع)</h3>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#475569;">سمحي لأي إيميل بالدخول أو امنعيه واطرديه فوراً.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+          <input id="ow-allow-email" type="email" class="inp" style="flex:1;min-width:200px;" placeholder="student@gmail.com" dir="ltr" />
+          <select id="ow-allow-days" class="inp" style="width:auto;">
+            <option value="3">تجربة 3 أيام</option>
+            <option value="30" selected>اشتراك شهر (30 يوم)</option>
+            <option value="90">3 شهور</option>
+            <option value="365">سنة كاملة</option>
+            <option value="0">سماح مفتوح دائم</option>
+          </select>
+          <button type="button" onclick="owEmailRule(true)" class="btn btn-teal">✅ سماح بالدخول</button>
+          <button type="button" onclick="owEmailRule(false)" class="btn btn-red">🚫 طرد / منع</button>
+        </div>
+        <div id="ow-allow-list" style="display:grid;gap:6px;margin-bottom:14px;"></div>
+
+        <h4 style="margin:10px 0 6px;">👥 الحسابات المسجلة</h4>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>الاسم والبريد</th><th>الحالة والباقة</th><th>المتبقي</th><th>تحكم</th></tr></thead>
+            <tbody id="ow-users-tb"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Trial (3 days default) & Activation Codes -->
+      <div class="grid2">
+        <div class="card">
+          <h3 style="margin:0 0 10px;">⏳ إعدادات الـ 3 أيام المجانية والاشتراك</h3>
+          <div style="display:grid;gap:9px;font-size:13px;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              <input id="ow-set-trial-on" type="checkbox" /> تفعيل تجربة مجانية تلقائية عند التسجيل ثم يتطلب اشتراكاً
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;color:#be123c;">
+              <input id="ow-set-strict" type="checkbox" /> دخول الإيميلات المعتمدة يدوياً فقط (إغلاق التجربة التلقائية)
+            </label>
+            <div>
+              <label style="font-weight:700;">عدد الأيام المجانية (الافتراضي 3):</label>
+              <input id="ow-set-days" type="number" min="1" max="30" value="3" class="inp" style="max-width:110px;" />
+            </div>
+            <button type="button" onclick="saveOwSettings()" class="btn btn-violet">💾 حفظ إعدادات الاشتراك</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px;">🎟️ أكواد التفعيل الفردية</h3>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <select id="ow-code-days" class="inp" style="width:auto;">
+              <option value="3">3 أيام</option>
+              <option value="30" selected>30 يوم (شهر)</option>
+              <option value="365">سنة</option>
+            </select>
+            <button type="button" onclick="genOwCode()" class="btn btn-teal">+ إنشاء كود</button>
+          </div>
+          <div id="ow-codes-list" style="display:grid;gap:6px;max-height:170px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <!-- Optional Cloud Sync Config (Firebase Auth + Firestore across devices) -->
+      <div class="card" id="firebase-setup">
+        <h3 style="margin:0 0 6px;">☁️ تفعيل الدخول بجوجل والمزامنة بين كل الأجهزة (Firebase)</h3>
+        <p style="margin:0 0 10px;font-size:12.5px;color:#475569;line-height:1.6;">
+          بدون ربط سحابي تعمل الصلاحيات على هذا المتصفح فقط لأن GitHub Pages موقع ثابت بلا خادم.
+          لجعل <strong>تسجيل Google</strong> وقرار <strong>منع/السماح بالإيميلات</strong> يشتغل تلقائياً على موبايلات كل الطلاب والمعلمين، الصقي كود إعدادات مشروع Firebase هنا واضغطي حفظ:
+        </p>
+        <textarea id="ow-fb-json" rows="4" class="inp" dir="ltr" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <button type="button" onclick="saveFbCfg()" class="btn btn-violet">💾 ربط وحفظ إعدادات Firebase</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function showOwAlert(msg, ok) {
+      const el = document.getElementById('ow-alert');
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.style.background = ok ? '#ecfdf5' : '#fef2f2';
+      el.style.borderColor = ok ? '#6ee7b7' : '#fca5a5';
+      el.style.color = ok ? '#065f46' : '#991b1b';
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    function switchOwTab(t) {
+      const isIn = t === 'in';
+      document.getElementById('ow-f-in').classList.toggle('hidden', !isIn);
+      document.getElementById('ow-f-reg').classList.toggle('hidden', isIn);
+      document.getElementById('ow-t-in').className = isIn ? 'btn btn-violet' : 'btn';
+      document.getElementById('ow-t-reg').className = !isIn ? 'btn btn-violet' : 'btn';
+    }
+    function copyInp(id, msg) {
+      const el = document.getElementById(id);
+      if (el) try { navigator.clipboard?.writeText(el.value); } catch (_) {}
+      showOwAlert(msg, true);
+    }
+    async function submitOwnerIn(e) {
+      e.preventDefault(); showOwAlert('');
+      try {
+        await AyatAuthGate.loginEmail({
+          email: document.getElementById('ow-in-email').value,
+          password: document.getElementById('ow-in-pwd').value,
+          ownerKey: document.getElementById('ow-secret-key').value
+        });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function submitOwnerReg(e) {
+      e.preventDefault(); showOwAlert('');
+      try {
+        await AyatAuthGate.registerEmail({
+          name: document.getElementById('ow-reg-name').value,
+          email: document.getElementById('ow-reg-email').value,
+          password: document.getElementById('ow-reg-pwd').value,
+          ownerKey: document.getElementById('ow-secret-key').value
+        });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function ownerGoogle() {
+      showOwAlert('');
+      try {
+        await AyatAuthGate.loginWithGoogle({ ownerKey: document.getElementById('ow-secret-key').value });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function owEmailRule(allowed) {
+      try {
+        const email = document.getElementById('ow-allow-email').value;
+        const days = Number(document.getElementById('ow-allow-days').value);
+        await AyatAuthGate.adminAllowOrBlockEmail({ email, allowed, days });
+        document.getElementById('ow-allow-email').value = '';
+        showOwAlert(allowed ? 'تم السماح للإيميل بالدخول ✓' : 'تم طرد ومنع الإيميل من الدخول فوراً ✓', true);
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    function saveOwSettings() {
+      AyatAuthGate.saveSettingsLocal({
+        autoTrialEnabled: document.getElementById('ow-set-trial-on').checked,
+        strictWhitelistOnly: document.getElementById('ow-set-strict').checked,
+        trialDays: Number(document.getElementById('ow-set-days').value) || 3
+      });
+      showOwAlert('تم حفظ إعدادات الـ 3 أيام المجانية والاشتراك ✓', true);
+    }
+    function genOwCode() {
+      const days = Number(document.getElementById('ow-code-days').value) || 30;
+      const code = 'AYAT-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      const map = AyatAuthGate.getCodesMap();
+      map[code] = { code, days, label: `اشتراك ${days} يوم`, usedBy: null, createdAt: Date.now() };
+      AyatAuthGate.saveCodesMap(map);
+      refreshOwnerUi();
+    }
+    function saveFbCfg() {
+      try {
+        const parsed = JSON.parse(document.getElementById('ow-fb-json').value.trim());
+        if (!parsed.apiKey || !parsed.authDomain || !parsed.projectId) throw new Error('تأكدي من وجود apiKey و authDomain و projectId.');
+        AyatAuthGate.saveFirebaseConfig(parsed);
+        showOwAlert('تم حفظ إعدادات Firebase لتفعيل دخول Google والمزامنة بين الأجهزة ✓', true);
+      } catch (err) { showOwAlert(err.message || 'صيغة JSON غير صالحة.', false); }
+    }
+    function doOwnerLogout() {
+      AyatAuthGate.logout();
+      refreshOwnerUi();
+    }
+    function refreshOwnerUi() {
+      const u = AyatAuthGate.getCurrentUserSync();
+      const isAdmin = AyatAuthGate.isOwner();
+      document.getElementById('ow-login-card').classList.toggle('hidden', isAdmin);
+      document.getElementById('ow-dash').classList.toggle('hidden', !isAdmin);
+      document.getElementById('ow-logout-btn').classList.toggle('hidden', !u);
+      if (!isAdmin) return;
+      document.getElementById('ow-welcome').textContent = `أهلاً بكِ ${u.name}`;
+      const base = location.href.replace(/\/owner\.html.*$/, '/');
+      document.getElementById('ow-pub-link').value = base;
+      document.getElementById('ow-priv-link').value = base + 'owner.html';
+
+      const st = AyatAuthGate.getSettingsLocal();
+      document.getElementById('ow-set-trial-on').checked = st.autoTrialEnabled;
+      document.getElementById('ow-set-strict').checked = st.strictWhitelistOnly;
+      document.getElementById('ow-set-days').value = st.trialDays;
+
+      const allowList = document.getElementById('ow-allow-list');
+      const allowMap = AyatAuthGate.getAllowMap();
+      const rules = Object.values(allowMap);
+      allowList.innerHTML = rules.map(r => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;">
+          <span><strong dir="ltr">${r.email}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '✅ مسموح' : '🚫 ممنوع/مطرود'}</span> (${r.label})</span>
+        </div>
+      `).join('') || '<div style="color:#64748b;font-size:12px;">لم تضيفي قرارات إيميلات بعد.</div>';
+
+      const users = Object.values(AyatAuthGate.getUsersMap()).map(AyatAuthGate.normalizeUserStatus);
+      document.getElementById('ow-users-tb').innerHTML = users.map(usr => `
+        <tr>
+          <td><strong>${usr.name}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${usr.email}</span></td>
+          <td>${usr.status === 'active' ? '✅ فعّال' : usr.status === 'suspended' ? '🚫 مطرود/موقوف' : usr.status === 'expired' ? '⌛ انتهت الـ 3 أيام' : '⏳ معلق'} — ${usr.plan}</td>
+          <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : usr.daysLeft + ' يوم')}</td>
+          <td>
+            <button type="button" onclick="AyatAuthGate.adminAllowOrBlockEmail({email:'${usr.email}',allowed:true,days:30}).then(refreshOwnerUi)" class="btn btn-teal" style="padding:4px 8px;font-size:11px;">+30 يوم</button>
+            ${usr.role !== 'admin' ? `<button type="button" onclick="AyatAuthGate.adminAllowOrBlockEmail({email:'${usr.email}',allowed:false}).then(refreshOwnerUi)" class="btn btn-red" style="padding:4px 8px;font-size:11px;">🚫 طرد</button>` : ''}
+          </td>
+        </tr>
+      `).join('');
+
+      const codes = Object.values(AyatAuthGate.getCodesMap());
+      document.getElementById('ow-codes-list').innerHTML = codes.map(c => `
+        <div style="display:flex;justify-content:space-between;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+          <strong dir="ltr">${c.code}</strong>
+          <span>${c.days} يوم ${c.usedBy ? '— استخدمه: ' + c.usedBy : '— متاح'}</span>
+        </div>
+      `).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد أكواد بعد.</div>';
+
+      const cfg = AyatAuthGate.getFirebaseConfig();
+      if (cfg) document.getElementById('ow-fb-json').value = JSON.stringify(cfg);
+    }
+    refreshOwnerUi();
+  </script>
+</body>
+</html>

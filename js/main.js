@@ -132,17 +132,63 @@
     });
   }
 
+  function syncNavAccessUi() {
+    if (!global.AyatAuthGate) return;
+    global.AyatAuthGate.applyProtectionLocks();
+    const owner = global.AyatAuthGate.isOwner();
+    const u = global.AyatAuthGate.getCurrentUserSync();
+    const acadBtn = document.getElementById('nav-academy-btn');
+    if (acadBtn) acadBtn.href = owner ? 'academy.html?mode=owner' : 'academy.html';
+    const userPill = document.getElementById('nav-user-pill');
+    const logoutBtn = document.getElementById('nav-logout-btn');
+    if (userPill) {
+      if (u) {
+        userPill.textContent = owner
+          ? ('👑 ' + (u.name || 'المالكة'))
+          : ('🔒 ' + (u.name || u.email) + (u.daysLeft != null ? (' · ' + u.daysLeft + ' يوم') : ''));
+        userPill.classList.remove('hidden');
+      } else {
+        userPill.classList.add('hidden');
+      }
+    }
+    if (logoutBtn) logoutBtn.classList.toggle('hidden', !u);
+    const wbBar = document.getElementById('wb-owner-bar');
+    if (wbBar) wbBar.classList.toggle('hidden', !owner);
+    if (global.RNWhiteboard && typeof global.RNWhiteboard.syncPermissions === 'function') {
+      global.RNWhiteboard.syncPermissions();
+    }
+  }
+
   async function boot() {
     await global.RNStorage.initStorage();
     await global.RNQuran.initQuranLibrary();
     await loadLocalSpritesIfNeeded();
     bindGlobalUi();
+    document.getElementById('nav-logout-btn')?.addEventListener('click', () => {
+      if (global.AyatAuthGate) {
+        global.AyatAuthGate.logout();
+        global.location.reload();
+      }
+    });
     global.RNChildHub.bindHubControls();
     global.RNTeacherPanel.bindEvents();
     global.RNGameShell.bindShellControls();
     refreshTopBar();
     showView('start');
     global.RNStartScreen.render();
+
+    if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
+      await global.AyatAuthGate.requireAuth({
+        page: 'main',
+        onReady: () => {
+          syncNavAccessUi();
+          refreshTopBar();
+          global.RNStartScreen.render();
+        }
+      });
+    } else {
+      syncNavAccessUi();
+    }
   }
 
   global.RNApp = {

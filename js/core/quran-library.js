@@ -40,28 +40,31 @@
 
   async function initQuranLibrary() {
     if (_loaded) return true;
-    try {
-      const [metaRes, qRes] = await Promise.all([
-        fetch('data/surahs-meta.json'),
-        fetch('data/quran-uthmani.json')
-      ]);
-      if (qRes.ok) {
-        const qData = await qRes.json();
-        const checked = validateDataset(qData);
-        _surahs = checked.surahs;
-        _meta = checked.meta;
-        _sourceLabel = checked.source;
-        if (metaRes.ok) {
-          const mData = await metaRes.json();
-          if (mData && Array.isArray(mData.surahs) && mData.surahs.length === 114) {
-            _meta = mData.surahs;
+    const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
+    if (!isFileProto) {
+      try {
+        const [metaRes, qRes] = await Promise.all([
+          fetch('data/surahs-meta.json'),
+          fetch('data/quran-uthmani.json')
+        ]);
+        if (qRes.ok) {
+          const qData = await qRes.json();
+          const checked = validateDataset(qData);
+          _surahs = checked.surahs;
+          _meta = checked.meta;
+          _sourceLabel = checked.source;
+          if (metaRes.ok) {
+            const mData = await metaRes.json();
+            if (mData && Array.isArray(mData.surahs) && mData.surahs.length === 114) {
+              _meta = mData.surahs;
+            }
           }
+          _loaded = true;
+          return true;
         }
-        _loaded = true;
-        return true;
+      } catch (_fetchErr) {
+        // المتصفحات المحلية تحت بروتوكول file:// قد تمنع fetch؛ نحمّل الحزمة المضمنة ديناميكياً دون إبطاء الويب
       }
-    } catch (_fetchErr) {
-      // المتصفحات المحلية تحت بروتوكول file:// قد تمنع fetch؛ نحمّل الحزمة المضمنة ديناميكياً دون إبطاء الويب
     }
 
     if (!global.RN_QURAN_UTHMANI_BUNDLE) {
