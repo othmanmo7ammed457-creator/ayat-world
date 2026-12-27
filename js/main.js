@@ -164,6 +164,11 @@
     await global.RNQuran.initQuranLibrary();
     await loadLocalSpritesIfNeeded();
     bindGlobalUi();
+    document.getElementById('nav-reciters-btn')?.addEventListener('click', () => {
+      if (global.AyatReciters && typeof global.AyatReciters.openModal === 'function') {
+        global.AyatReciters.openModal();
+      }
+    });
     document.getElementById('nav-logout-btn')?.addEventListener('click', () => {
       if (global.AyatAuthGate) {
         global.AyatAuthGate.logout();

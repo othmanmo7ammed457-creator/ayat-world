@@ -41,7 +41,7 @@
         <p style="margin:2px 0 0;font-size:12px;color:#64748b;">عدّلي السبورة عادي + تحكمي في الإيميلات (من يدخل ومن يطلع) + أول 3 أيام مجاني ثم باشتراك</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="index.html" class="btn">🔗 صفحة الناس</a>
+        <a href="index.html" onclick="AyatAuthGate.logout()" class="btn">🧪 معاينة رابط الناس (شاشة دخول الزوار)</a>
         <button id="ow-logout-btn" onclick="doOwnerLogout()" class="btn hidden" style="color:#dc2626;">تسجيل الخروج</button>
       </div>
     </div>
@@ -83,13 +83,20 @@
       <div class="card">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
-            <span style="padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:900;font-size:12px;">👑 وضع تعديل المالكة مفعّل</span>
+            <span style="padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:900;font-size:12px;">👑 وضع المالكة مفعّل — دخول مباشر بدون تسجيل دخول</span>
             <h2 id="ow-welcome" style="margin:8px 0 2px;font-size:20px;">أهلاً بكِ</h2>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a href="index.html?mode=owner" class="btn btn-pink">🎀 فتح السبورة الذكية 3D (تعديل حر)</a>
-            <a href="academy.html?mode=owner" class="btn btn-violet">🕌 فتح المصحف والكتب والألعاب (تعديل حر)</a>
+            <a href="academy.html?mode=owner" class="btn btn-violet">🕌 فتح المصحف والكتب والألعاب والقراءات (تعديل حر)</a>
           </div>
+        </div>
+        <div style="margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#fffbeb;border:1.5px solid #fcd34d;color:#78350f;font-size:12.5px;line-height:1.6;">
+          <strong>⚠️ تنبيه أمان مهم:</strong> بناءً على طلبكِ، فتحنا رابط المالكة لكِ بدون كتابة إيميل أو باسورد، والزوار فقط يُطلب منهم تسجيل الدخول عند فتح الرابط العام.
+          لذلك <strong>احفظي رابط <code>owner.html</code> في مفضلتكِ الخاصة ولا تبعثيه لأي شخص</strong>؛ ابعثي للناس <strong>رابط الناس المحمي</strong> أدناه فقط.
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:800;cursor:pointer;">
+            <input id="ow-lock-toggle" type="checkbox" onchange="toggleOwnerLock(this.checked)" /> 🔒 طلب مفتاح/كلمة سر عند فتح رابط المالكة مستقبلاً (اختياري)
+          </label>
         </div>
 
         <div class="grid2">
@@ -157,7 +164,8 @@
         </div>
 
         <div class="card">
-          <h3 style="margin:0 0 10px;">🎟️ أكواد التفعيل الفردية</h3>
+          <h3 style="margin:0 0 6px;">🎟️ أكواد الاشتراك (تستخدم لتجديد حساب الزائر بعد انتهاء الـ 3 أيام)</h3>
+          <p style="margin:0 0 10px;font-size:11.5px;color:#64748b;">ما هو كود الاشتراك؟ رمز تُنشئينه من هنا وتعطينه للمشترك الذي سدد الاشتراك ليدخله عند انتهاء تجربته المجانية، أو يمكنكِ التمديد له من قائمة الإيميلات أعلاه مباشرة.</p>
           <div style="display:flex;gap:8px;margin-bottom:10px;">
             <select id="ow-code-days" class="inp" style="width:auto;">
               <option value="3">3 أيام</option>
@@ -271,16 +279,29 @@
         showOwAlert('تم حفظ إعدادات Firebase لتفعيل دخول Google والمزامنة بين الأجهزة ✓', true);
       } catch (err) { showOwAlert(err.message || 'صيغة JSON غير صالحة.', false); }
     }
+    function toggleOwnerLock(enabled) {
+      AyatAuthGate.setOwnerPasswordRequired(enabled);
+      showOwAlert(enabled ? 'تم تفعيل حماية رابط المالكة بكلمة سر ومفتاح ✓' : 'تم إلغاء طلب تسجيل الدخول للمالكة — فتح مباشر ✓', true);
+    }
     function doOwnerLogout() {
       AyatAuthGate.logout();
+      if (!AyatAuthGate.isOwnerPasswordRequired()) {
+        window.location.href = 'index.html';
+        return;
+      }
       refreshOwnerUi();
     }
     function refreshOwnerUi() {
+      if (!AyatAuthGate.isOwnerPasswordRequired() && !AyatAuthGate.isOwner()) {
+        AyatAuthGate.enterOwnerDirectly();
+      }
       const u = AyatAuthGate.getCurrentUserSync();
       const isAdmin = AyatAuthGate.isOwner();
       document.getElementById('ow-login-card').classList.toggle('hidden', isAdmin);
       document.getElementById('ow-dash').classList.toggle('hidden', !isAdmin);
       document.getElementById('ow-logout-btn').classList.toggle('hidden', !u);
+      const lockChk = document.getElementById('ow-lock-toggle');
+      if (lockChk) lockChk.checked = AyatAuthGate.isOwnerPasswordRequired();
       if (!isAdmin) return;
       document.getElementById('ow-welcome').textContent = `أهلاً بكِ ${u.name}`;
       const base = location.href.replace(/\/owner\.html.*$/, '/');

@@ -12,6 +12,48 @@
   const LS_SETTINGS = 'ayat_gate_settings_v1';
   const LS_SESSION = 'ayat_gate_session_v1';
   const LS_FB_CFG = 'ayat_firebase_cfg_v1';
+  const LS_OWNER_LOCK = 'ayat_owner_lock_enabled_v1';
+
+  function isOwnerPasswordRequired() {
+    try { return global.localStorage.getItem(LS_OWNER_LOCK) === '1'; } catch (_e) { return false; }
+  }
+
+  function setOwnerPasswordRequired(enabled) {
+    try {
+      if (enabled) global.localStorage.setItem(LS_OWNER_LOCK, '1');
+      else global.localStorage.removeItem(LS_OWNER_LOCK);
+    } catch (_e) {}
+  }
+
+  function isOwnerUrlHint() {
+    try {
+      const p = String((global.location && global.location.pathname) || '');
+      const q = new URLSearchParams((global.location && global.location.search) || '');
+      return /\/owner\.html$/i.test(p) || q.get('mode') === 'owner';
+    } catch (_e) { return false; }
+  }
+
+  function enterOwnerDirectly() {
+    const ownerEmail = 'owner@ayat-world.local';
+    const users = getUsersMap();
+    const now = Date.now();
+    users[ownerEmail] = {
+      ...(users[ownerEmail] || {}),
+      email: ownerEmail,
+      name: (users[ownerEmail] && users[ownerEmail].name) || 'المالكة',
+      authProvider: 'owner-direct',
+      role: 'admin',
+      status: 'active',
+      plan: 'إدارة المنصة (دخول مباشر)',
+      expiresAt: null,
+      createdAt: (users[ownerEmail] && users[ownerEmail].createdAt) || now,
+      updatedAt: now
+    };
+    saveUsersMap(users);
+    writeJson(LS_SESSION, { email: ownerEmail, role: 'admin', at: now });
+    _currentUser = users[ownerEmail];
+    return normalizeUserStatus(_currentUser);
+  }
 
   let _fbApp = null;
   let _fbAuth = null;
@@ -574,9 +616,6 @@
             <button id="ayat-g-redeem-btn" class="ayat-g-submit">تفعيل الاشتراك والمتابعة ✓</button>
             <button id="ayat-g-switch-btn" class="ayat-g-btn">تسجيل الخروج / التبديل لحساب آخر</button>
           </div>
-          <div style="text-align:center;margin-top:12px;font-size:12px;">
-            <a href="owner.html" style="color:#7c3aed;font-weight:800;">👑 هل أنتِ المالكة؟ ادخلي من رابط التعديل الخاص</a>
-          </div>
         </div>
       `;
       document.body.appendChild(wrap);
@@ -643,10 +682,6 @@
           <div style="font-size:11.5px;color:#0f766e;font-weight:800;">${trialLine}</div>
           <button type="submit" class="ayat-g-submit">إنشاء الحساب والدخول ✨</button>
         </form>
-
-        <div style="text-align:center;margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9;font-size:11.5px;">
-          <a href="owner.html" style="color:#7c3aed;font-weight:800;text-decoration:none;">👑 رابط المالكة لتعديل السبورة والتحكم بالإيميلات</a>
-        </div>
       </div>
     `;
     document.body.appendChild(wrap);
@@ -709,6 +744,9 @@
 
   async function requireAuth(opts = {}) {
     await loadFirebaseIfConfigured();
+    if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
+      enterOwnerDirectly();
+    }
     const u = getCurrentUserSync();
     applyProtectionLocks();
     if (!u || !isUserActive(u)) {
@@ -768,8 +806,16 @@
     return false;
   }
 
+  if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
+    enterOwnerDirectly();
+  }
+
   global.AyatAuthGate = {
     verifyOwnerKey,
+    isOwnerPasswordRequired,
+    setOwnerPasswordRequired,
+    isOwnerUrlHint,
+    enterOwnerDirectly,
     sha256Hex,
     getSettingsLocal,
     saveSettingsLocal,

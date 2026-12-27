@@ -179,6 +179,9 @@
     const st = global.RNStorage.getState();
     const customUrl = st.teacherConfig && st.teacherConfig.reciterUrl ? st.teacherConfig.reciterUrl.trim() : '';
     if (customUrl) return customUrl;
+    if (global.AyatReciters && typeof global.AyatReciters.buildAyahAudioUrl === 'function') {
+      return global.AyatReciters.buildAyahAudioUrl(global.AyatReciters.getActiveAyahEdition(), surahNumber, ayahNumber);
+    }
     const s = String(surahNumber).padStart(3, '0');
     const a = String(ayahNumber).padStart(3, '0');
     return `https://everyayah.com/data/Alafasy_128kbps/${s}${a}.mp3`;

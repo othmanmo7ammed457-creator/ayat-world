@@ -7,6 +7,10 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%237c3aed'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='34' fill='white'%3E%D8%A2%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="js/auth-gate.js"></script>
+  <script src="data/reciters-catalog.js"></script>
+  <script src="js/core/reciters-library.js"></script>
+  <script src="js/core/pdf-hd-viewer.js"></script>
+  <script src="js/core/academy-enhancements.js"></script>
   <script>
     (function () {
       window.__AYAT_STATIC_MODE__ = true;
@@ -1302,6 +1306,7 @@
           </div>
         </div>
 
+        <div id="academy-reciters-dock" class="mb-2"></div>
         <div id="mushaf-status" class="text-xs text-[var(--muted-foreground)] px-1"></div>
 
         <!-- Mushaf Body: Permanent 114-Surah Side Index + Light Foxit Viewer -->
@@ -1377,7 +1382,7 @@
                   تقدرِي تختاري ملف <code>Quran (2).pdf</code> من جهازك هنا، أو تضغطي على <strong>«📜 قراءة تفاعلية»</strong> فوق لتصفح كل السور الـ 114 مباشرة داخل المنصة.
                 </p>
                 <div class="flex flex-wrap gap-2 justify-center">
-                  <label class="px-4 py-2 rounded-xl bg-[#f47b20] text-white text-xs font-bold cursor-pointer">
+                  <label class="owner-only-ctl px-4 py-2 rounded-xl bg-[#f47b20] text-white text-xs font-bold cursor-pointer">
                     📂 اختر ملف المصحف PDF
                     <input type="file" accept="application/pdf,.pdf" class="hidden" onchange="loadLocalMushafFile(event)" />
                   </label>
@@ -1669,7 +1674,11 @@
             </label>
             <select id="nour-zoom-select" onchange="reloadNourPage()" class="bg-[var(--content)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs text-[var(--foreground)]" title="طريقة عرض الصفحة">
               <option value="Fit">عرض الصفحة كاملة</option>
-              <option value="FitH">تكبير بعرض الشاشة</option>
+              <option value="FitH" selected>100% (بعرض الشاشة)</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+              <option value="300">300%</option>
             </select>
           </div>
 
@@ -1719,6 +1728,9 @@
 
         <div id="nour-status" class="text-xs text-[var(--muted-foreground)] px-1"></div>
 
+        <!-- Owner-Only Multi-Book Shelf (Books & Curricula 100% HD) -->
+        <div id="owner-books-shelf" class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2.5 space-y-2 text-xs"></div>
+
         <!-- Nour El-Bayan Split Body -->
         <div id="nour-body-split">
           <aside id="nour-side-index" class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-2.5 space-y-2">
@@ -1738,7 +1750,7 @@
                   في نسخة سطح المكتب يفتح الكتاب تلقائياً، ولفتح الكتاب في النسخة الأونلاين اختاري ملف <code>Nour_El_Bayan_New_OsraWay.com.pdf</code> من جهازك أو انتقلي للدروس التفاعلية.
                 </p>
                 <div class="flex flex-wrap gap-2 justify-center">
-                  <label class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">
+                  <label class="owner-only-ctl px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">
                     📂 اختر ملف نور البيان PDF
                     <input type="file" accept="application/pdf,.pdf" class="hidden" onchange="loadLocalNourFile(event)" />
                   </label>
@@ -1747,8 +1759,11 @@
                   </button>
                 </div>
               </div>
-              <iframe id="nour-frame" class="hidden w-full h-full border-0 bg-white"></iframe>
-              <canvas id="nour-draw-canvas" width="1200" height="800" class="hidden absolute inset-0 w-full h-full pointer-events-none"></canvas>
+              <div id="nour-pdf-viewport" class="w-full h-full overflow-auto relative bg-white">
+                <canvas id="nour-pdfjs-canvas" class="hidden block mx-auto bg-white"></canvas>
+                <iframe id="nour-frame" class="hidden w-full h-full border-0 bg-white"></iframe>
+                <canvas id="nour-draw-canvas" width="1200" height="800" class="hidden absolute inset-0 w-full h-full pointer-events-none"></canvas>
+              </div>
             </div>
 
             <!-- Interactive Nour El-Bayan Lessons Container -->
@@ -3101,6 +3116,9 @@
         }
       } else {
         if (ownerBanner) ownerBanner.classList.add('hidden');
+      }
+      if (window.AyatAcademyEnhancements && typeof window.AyatAcademyEnhancements.renderShelfUi === 'function') {
+        window.AyatAcademyEnhancements.renderShelfUi();
       }
       if (!isPublicReadonlyMode()) return;
       if (document.body && document.body.classList) {
@@ -4573,7 +4591,7 @@
 
       const pdfCanvas = document.getElementById('mushaf-pdfjs-canvas');
       if (pdfCanvas && targetSlot && targetSlot._pdfCanvas && targetSlot._pdfCanvas.width > 0) {
-        const dpr = Math.max(2, window.devicePixelRatio || 1);
+        const dpr = Math.max(3, Math.min(4, (window.devicePixelRatio || 1) * 2.5));
         if ((slotW * dpr) <= 3400) {
           pdfCanvas.style.position = 'static';
           pdfCanvas.style.width = '100%';
@@ -4694,7 +4712,7 @@
           mushafPdfRenderTask = page.render({ canvasContext: ctx, viewport: vp, transform: renderTransform });
           await mushafPdfRenderTask.promise;
         } else {
-          const maxPhysicalW = 8192;
+          const maxPhysicalW = 10000;
           const renderScale = Math.min(maxPhysicalW / vp1.width, cssScale * dpr);
           const vp = page.getViewport({ scale: renderScale });
           pdfCanvas.style.position = 'static';
@@ -4703,6 +4721,8 @@
           pdfCanvas.width = Math.round(vp.width);
           pdfCanvas.height = Math.round(vp.height);
           const ctx = pdfCanvas.getContext('2d', { alpha: false });
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
           mushafPdfRenderTask = page.render({ canvasContext: ctx, viewport: vp });
@@ -5275,27 +5295,30 @@
     function stepMushafPage(delta) { goToMushafPage(mushafPage + delta); }
 
     async function loadLocalMushafFile(event) {
-      if (isPublicReadonlyMode()) return;
+      if (!isOwnerEditAllowed() || isPublicReadonlyMode()) return;
       const file = event.target.files && event.target.files[0]; if (!file) return;
       if (mushafBlobUrl) URL.revokeObjectURL(mushafBlobUrl);
       mushafBlobUrl = URL.createObjectURL(file);
       mushafPdfDoc = null;
       setMushafDisplayMode('pdf');
-      setMushafSource(mushafBlobUrl, false, `تم فتح ملف المصحف من جهازك (${file.name}) — جاري تفعيل الوضوح الفائق...`);
+      const stEl = document.getElementById('mushaf-status');
+      if (stEl) stEl.textContent = `⏳ جاري تجهيز المصحف (${file.name}) بدقة 100% فورية...`;
       try {
         if (file.arrayBuffer) {
           const buf = await file.arrayBuffer();
           const lib = await ensurePdfJsLib();
           if (lib) {
             mushafPdfDoc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+            mushafBaseSrc = mushafBlobUrl;
+            mushafIsDrive = false;
+            document.getElementById('mushaf-empty-state')?.classList.add('hidden');
+            document.getElementById('mushaf-draw-canvas')?.classList.remove('hidden');
             const hiBtn = document.getElementById('foxit-hires-btn');
             if (hiBtn) hiBtn.textContent = '✅ دقة فائقة 100% مفعّلة';
-            const st = document.getElementById('mushaf-status');
-            if (st) st.textContent = `✅ تم تفعيل دقة Foxit الفائقة 100% بدون بكسلة لملف: ${file.name}`;
+            if (stEl) stEl.textContent = `✅ تم فتح المصحف بدقة 100% فورية بدون بكسلة: ${file.name}`;
             reloadMushafPage();
           } else {
-            const st = document.getElementById('mushaf-status');
-            if (st) st.textContent = `تم فتح ملف المصحف (${file.name}) — يعمل حالياً بالتكبير النقي عبر المتصفح.`;
+            setMushafSource(mushafBlobUrl, false, `تم فتح المصحف (${file.name})`);
           }
           if (typeof sabooraSaveIdbKey === 'function') {
             sabooraSaveIdbKey('mushaf_pdf_file', { name: file.name, type: file.type || 'application/pdf', data: buf });
@@ -5303,8 +5326,7 @@
         }
       } catch (err) {
         mushafPdfDoc = null;
-        const st = document.getElementById('mushaf-status');
-        if (st) st.textContent = `تم فتح ملف المصحف (${file.name}) — يعمل بالتكبير النقي عبر المتصفح.`;
+        setMushafSource(mushafBlobUrl, false, `تم فتح المصحف (${file.name})`);
       }
       if (typeof saveAllBookWorkNow === 'function') saveAllBookWorkNow();
     }
@@ -5314,7 +5336,7 @@
     }
 
     function applyMushafUrl() {
-      if (isPublicReadonlyMode()) return;
+      if (!isOwnerEditAllowed() || isPublicReadonlyMode()) return;
       const raw = document.getElementById('mushaf-url-input').value.trim(); if (!raw) return;
       const { src, isDrive } = normalizePdfUrl(raw);
       try { localStorage.setItem('saboora_mushaf_url', raw); } catch (_) {}
@@ -6392,6 +6414,11 @@
     function reloadNourPage() {
       if (nourOverlay && nourOverlay.syncPage) nourOverlay.syncPage(nourPage);
       if (typeof saveAllBookWorkNow === 'function') saveAllBookWorkNow();
+      if (window.AyatAcademyEnhancements && window.AyatAcademyEnhancements.hasActiveHdDoc && window.AyatAcademyEnhancements.hasActiveHdDoc()) {
+        const offset = Number(document.getElementById('nour-offset-input').value) || 0;
+        window.AyatAcademyEnhancements.renderCurrentBookPage(Math.max(1, nourPage + offset));
+        return;
+      }
       if (!nourBaseSrc) return;
       const offset = Number(document.getElementById('nour-offset-input').value) || 0;
       const zoomMode = (document.getElementById('nour-zoom-select') && document.getElementById('nour-zoom-select').value) || 'Fit';
@@ -6404,7 +6431,10 @@
     function stepNourPage(delta) { goToNourPage(nourPage + delta); }
 
     async function loadLocalNourFile(event) {
-      if (isPublicReadonlyMode()) return;
+      if (!isOwnerEditAllowed() || isPublicReadonlyMode()) return;
+      if (window.AyatAcademyEnhancements && window.AyatAcademyEnhancements.handleNourUpload) {
+        return window.AyatAcademyEnhancements.handleNourUpload(event);
+      }
       const file = event.target.files && event.target.files[0]; if (!file) return;
       if (nourBlobUrl) URL.revokeObjectURL(nourBlobUrl);
       nourBlobUrl = URL.createObjectURL(file);
@@ -6424,7 +6454,7 @@
     }
 
     function applyNourUrl() {
-      if (isPublicReadonlyMode()) return;
+      if (!isOwnerEditAllowed() || isPublicReadonlyMode()) return;
       const raw = document.getElementById('nour-url-input').value.trim(); if (!raw) return;
       const { src, isDrive } = normalizePdfUrl(raw);
       try { localStorage.setItem('saboora_nour_url', raw); } catch (_) {}
@@ -13531,10 +13561,13 @@
 
         const savedNourPdf = await sabooraLoadIdbKey('nour_pdf_file');
         if (savedNourPdf && savedNourPdf.data) {
-          const blob = new Blob([savedNourPdf.data], { type: savedNourPdf.type || 'application/pdf' });
-          if (nourBlobUrl) URL.revokeObjectURL(nourBlobUrl);
-          nourBlobUrl = URL.createObjectURL(blob);
-          setNourSource(nourBlobUrl, false, `تم استرجاع كتاب نور البيان تلقائياً: ${savedNourPdf.name}`);
+          const hdOk = window.AyatAcademyEnhancements && await window.AyatAcademyEnhancements.loadPrimaryNourHdBuffer(savedNourPdf.name, savedNourPdf.data);
+          if (!hdOk) {
+            const blob = new Blob([savedNourPdf.data], { type: savedNourPdf.type || 'application/pdf' });
+            if (nourBlobUrl) URL.revokeObjectURL(nourBlobUrl);
+            nourBlobUrl = URL.createObjectURL(blob);
+            setNourSource(nourBlobUrl, false, `تم استرجاع كتاب نور البيان تلقائياً: ${savedNourPdf.name}`);
+          }
         }
       } catch (_) {}
     }
@@ -13565,18 +13598,24 @@
     initTasmeeSystem();
     initUiLanguageAndTheme();
     (function bootAcademyWithGate() {
+      const startHooks = function () {
+        initTasmeeSystem();
+        restoreAllBookWork();
+        applyPublicReadonlyProtection();
+        if (window.AyatAcademyEnhancements && typeof window.AyatAcademyEnhancements.init === 'function') {
+          window.AyatAcademyEnhancements.init();
+        }
+        if (window.location.protocol !== 'file:') {
+          setTimeout(() => { try { ensurePdfJsLib(); } catch (_) {} }, 350);
+        }
+      };
       if (window.AyatAuthGate && typeof window.AyatAuthGate.requireAuth === 'function') {
         window.AyatAuthGate.requireAuth({
           page: 'academy',
-          onReady: function () {
-            initTasmeeSystem();
-            restoreAllBookWork();
-            applyPublicReadonlyProtection();
-          }
+          onReady: startHooks
         });
       } else {
-        restoreAllBookWork();
-        applyPublicReadonlyProtection();
+        startHooks();
       }
     })();
   </script>

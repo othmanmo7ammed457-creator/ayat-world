@@ -50,6 +50,11 @@
     document.getElementById('tp-diff-select').value = cfg.difficulty || 'easy';
     document.getElementById('tp-reciter-url').value = cfg.reciterUrl || '';
 
+    const recHost = document.getElementById('tp-reciter-widget');
+    if (recHost && global.AyatReciters && typeof global.AyatReciters.mountPlayerWidget === 'function') {
+      global.AyatReciters.mountPlayerWidget(recHost, { surah: cfg.selectedSurah });
+    }
+
     const gameSel = document.getElementById('tp-game-select');
     if (gameSel) {
       gameSel.innerHTML = catalog.length

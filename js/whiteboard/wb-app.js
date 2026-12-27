@@ -245,10 +245,23 @@
     if (groupId === 'images') {
       const imgs = (page.objects || []).filter((o) => o.kind === 'image');
       return `
-        <label class="wb-btn-plush wb-btn-plush--pink" style="width:100%;margin-bottom:10px;">
+        <label class="wb-btn-plush wb-btn-plush--pink" style="width:100%;margin-bottom:8px;">
           ${t('uploadImgBtn')}
           <input type="file" id="wb-img-upload-input" accept="image/*" multiple class="hidden" />
         </label>
+        ${isOwner() ? `
+        <div style="background:#FFF5FA;border:2px solid #F9A8D4;border-radius:16px;padding:8px 10px;margin-bottom:10px;display:grid;gap:6px;">
+          <div style="font-weight:900;font-size:0.78rem;color:#9D174D;">👑 رفع صفحة مصحف/كتاب PDF بجودة 100% (للمالكة فقط)</div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span style="font-size:0.75rem;font-weight:800;">صفحة:</span>
+            <input type="number" id="wb-pdf-page-num" min="1" value="1" style="width:62px;padding:4px 6px;border-radius:10px;border:1.5px solid #FBCFE8;text-align:center;font-weight:800;" />
+            <label class="wb-btn-plush wb-btn-plush--sky" style="flex:1;padding:6px 8px;font-size:0.76rem;cursor:pointer;">
+              📚 اختيار ملف PDF
+              <input type="file" id="wb-pdf-page-input" accept="application/pdf,.pdf" class="hidden" />
+            </label>
+          </div>
+        </div>
+        ` : ''}
         <p style="margin:0 0 10px;font-size:0.82rem;color:var(--wb-muted);font-weight:700;">${t('imgHint')}</p>
         <div style="display:grid;gap:6px;">
           ${imgs.map((im, idx) => `
@@ -483,6 +496,21 @@
     }
 
     if (groupId === 'images') {
+      document.getElementById('wb-pdf-page-input')?.addEventListener('change', async (e) => {
+        if (!isOwner()) return;
+        const file = e.target.files && e.target.files[0];
+        if (!file || !global.AyatPdfHd) return;
+        const pNum = Math.max(1, Number(document.getElementById('wb-pdf-page-num')?.value) || 1);
+        try {
+          if (global.RNApp) global.RNApp.showToast('⏳ جاري تجهيز الصفحة بدقة الطباعة الفائقة 100%...', 'info');
+          const res = await global.AyatPdfHd.renderFilePageToDataUrl(file, pNum, 2400);
+          global.WBObjects.addImageDataUrl(res.dataUrl, `${file.name} (ص ${pNum}/${res.numPages})`, res.width, res.height);
+          if (global.RNApp) global.RNApp.showToast('✅ تم إدراج الصفحة بجودة 100% ✓', 'success');
+          if (_openGroup === 'images') openPopover('images');
+        } catch (err) {
+          if (global.RNApp) global.RNApp.showToast(err.message || 'تعذر قراءة ملف PDF.', 'warn');
+        }
+      });
       document.getElementById('wb-img-upload-input')?.addEventListener('change', (e) => {
         Array.from(e.target.files || []).forEach((file) => {
           const r = new FileReader();
