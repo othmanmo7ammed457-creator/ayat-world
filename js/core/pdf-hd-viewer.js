@@ -215,9 +215,9 @@
     return { dataUrl: cv.toDataURL('image/png'), width: cv.width, height: cv.height, numPages: doc.numPages || 1 };
   }
 
-  // تحميل مسبق في الخلفية ليكون محرك 100% HD جاهزاً لحظة اختيار أي كتاب
+  // تحميل مسبق بعد اكتمال تحميل الصفحة حتى لا يؤخر فتح الشاشة
   if (global.location && global.location.protocol !== 'file:') {
-    setTimeout(() => { ensurePdfJs(); }, 450);
+    global.addEventListener('load', () => { setTimeout(() => { ensurePdfJs(); }, 300); });
   }
 
   global.AyatPdfHd = {

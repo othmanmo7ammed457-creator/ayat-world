@@ -117,28 +117,41 @@
         </div>
       </div>
 
-      <!-- Email Allow / Kick Control -->
+      <!-- Email Allow / Kick Control + Search by Visitor Email -->
       <div class="card">
-        <h3 style="margin:0 0 6px;">🚦 التحكم في الإيميلات (مين يدخل ومين يطلع)</h3>
-        <p style="margin:0 0 12px;font-size:12.5px;color:#475569;">سمحي لأي إيميل بالدخول أو امنعيه واطرديه فوراً.</p>
+        <h3 style="margin:0 0 6px;">🚦 البحث عن الزائر بالإيميل والتحكم (أفتح له المنصة ولا أقفلها عليه)</h3>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#475569;">ابحثي بإيميل الزائر أو اكتبي الإيميل مباشرة لفتح المنصة له أو قفلها عليه فوراً.</p>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;background:#f8fafc;padding:10px;border-radius:14px;border:1.5px solid #cbd5e1;">
+          <input id="ow-user-search" type="search" oninput="refreshOwnerUi()" class="inp" style="flex:1;min-width:220px;" placeholder="🔍 ابحثي عن الزائر بالإيميل أو الاسم..." dir="ltr" />
+          <select id="ow-user-filter" onchange="refreshOwnerUi()" class="inp" style="width:auto;">
+            <option value="all">الكل</option>
+            <option value="active">🟢 مفتوح له</option>
+            <option value="suspended">🔒 مقفول عليه</option>
+            <option value="expired">⌛ انتهت الـ 3 أيام</option>
+          </select>
+          <button type="button" onclick="syncFromCloudNow()" class="btn btn-violet">☁️ تحديث قائمة الزوار</button>
+        </div>
+        <div id="ow-search-quick-box" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:#fef3c7;border:1.5px solid #fbbf24;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;"></div>
+
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <input id="ow-allow-email" type="email" class="inp" style="flex:1;min-width:200px;" placeholder="student@gmail.com" dir="ltr" />
+          <input id="ow-allow-email" type="email" class="inp" style="flex:1;min-width:200px;" placeholder="أدخلي إيميل الزائر: student@gmail.com" dir="ltr" />
           <select id="ow-allow-days" class="inp" style="width:auto;">
             <option value="3">تجربة 3 أيام</option>
             <option value="30" selected>اشتراك شهر (30 يوم)</option>
             <option value="90">3 شهور</option>
             <option value="365">سنة كاملة</option>
-            <option value="0">سماح مفتوح دائم</option>
+            <option value="0">فتح مفتوح دائم</option>
           </select>
-          <button type="button" onclick="owEmailRule(true)" class="btn btn-teal">✅ سماح بالدخول</button>
-          <button type="button" onclick="owEmailRule(false)" class="btn btn-red">🚫 طرد / منع</button>
+          <button type="button" onclick="owEmailRule(true)" class="btn btn-teal">🔓 فتح المنصة له</button>
+          <button type="button" onclick="owEmailRule(false)" class="btn btn-red">🔒 قفل المنصة عليه</button>
         </div>
         <div id="ow-allow-list" style="display:grid;gap:6px;margin-bottom:14px;"></div>
 
-        <h4 style="margin:10px 0 6px;">👥 الحسابات المسجلة</h4>
+        <h4 style="margin:10px 0 6px;">👥 الزوار المسجلون (<span id="ow-users-count">0</span>)</h4>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>الاسم والبريد</th><th>الحالة والباقة</th><th>المتبقي</th><th>تحكم</th></tr></thead>
+            <thead><tr><th>الزائر والإيميل</th><th>الحالة والباقة</th><th>المتبقي</th><th>فتح / قفل المنصة</th></tr></thead>
             <tbody id="ow-users-tb"></tbody>
           </table>
         </div>
@@ -291,6 +304,19 @@
       }
       refreshOwnerUi();
     }
+    async function quickAccessToggle(email, allow) {
+      try {
+        const days = Number(document.getElementById('ow-allow-days')?.value ?? 30);
+        await AyatAuthGate.adminAllowOrBlockEmail({ email, allowed: allow, days });
+        showOwAlert(allow ? `🔓 تم فتح المنصة للإيميل (${email}) ✓` : `🔒 تم قفل المنصة على الإيميل (${email}) ✓`, true);
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function syncFromCloudNow() {
+      const ok = await AyatAuthGate.syncCloudDirectory();
+      refreshOwnerUi();
+      showOwAlert(ok ? '☁️ تم تحديث قائمة الزوار من السحابة ✓' : 'تم تحديث القائمة المحلية (اربطي Firebase بالأسفل للمزامنة من باقي الأجهزة).', true);
+    }
     function refreshOwnerUi() {
       if (!AyatAuthGate.isOwnerPasswordRequired() && !AyatAuthGate.isOwner()) {
         AyatAuthGate.enterOwnerDirectly();
@@ -313,27 +339,74 @@
       document.getElementById('ow-set-strict').checked = st.strictWhitelistOnly;
       document.getElementById('ow-set-days').value = st.trialDays;
 
+      const searchQ = String(document.getElementById('ow-user-search')?.value || '').trim().toLowerCase();
+      const filterStatus = String(document.getElementById('ow-user-filter')?.value || 'all');
+
       const allowList = document.getElementById('ow-allow-list');
       const allowMap = AyatAuthGate.getAllowMap();
-      const rules = Object.values(allowMap);
+      const rules = Object.values(allowMap).filter((r) => !searchQ || String(r.email || '').toLowerCase().includes(searchQ));
       allowList.innerHTML = rules.map(r => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;">
-          <span><strong dir="ltr">${r.email}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '✅ مسموح' : '🚫 ممنوع/مطرود'}</span> (${r.label})</span>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;">
+          <span><strong dir="ltr">${r.email}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '🟢 المنصة مفتوحة له' : '🔒 المنصة مقفولة عليه'}</span> (${r.label})</span>
+          <div style="display:flex;gap:5px;">
+            <button type="button" data-ow-open="${r.email}" class="btn btn-teal" style="padding:3px 9px;font-size:11px;">🔓 فتح</button>
+            <button type="button" data-ow-lock="${r.email}" class="btn btn-red" style="padding:3px 9px;font-size:11px;">🔒 قفل</button>
+          </div>
         </div>
-      `).join('') || '<div style="color:#64748b;font-size:12px;">لم تضيفي قرارات إيميلات بعد.</div>';
+      `).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد قرارات إيميلات مطابقة.</div>';
 
-      const users = Object.values(AyatAuthGate.getUsersMap()).map(AyatAuthGate.normalizeUserStatus);
-      document.getElementById('ow-users-tb').innerHTML = users.map(usr => `
+      const allUsers = Object.values(AyatAuthGate.getUsersMap()).map(AyatAuthGate.normalizeUserStatus);
+      const filteredUsers = allUsers.filter((usr) => {
+        if (searchQ) {
+          const hay = `${usr.email} ${usr.name}`.toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        if (filterStatus !== 'all' && usr.status !== filterStatus) return false;
+        return true;
+      });
+
+      const countEl = document.getElementById('ow-users-count');
+      if (countEl) countEl.textContent = String(filteredUsers.length);
+
+      const quickBox = document.getElementById('ow-search-quick-box');
+      if (quickBox) {
+        if (searchQ && searchQ.includes('@') && !filteredUsers.some((x) => x.email.toLowerCase() === searchQ)) {
+          quickBox.classList.remove('hidden');
+          quickBox.innerHTML = `
+            <span>الإيميل <strong dir="ltr">${searchQ}</strong> لم يدخل على هذا الجهاز بعد — يمكنكِ تحديد حالته مسبقاً:</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" data-ow-open="${searchQ}" class="btn btn-teal" style="padding:5px 10px;font-size:12px;">🔓 فتح المنصة له</button>
+              <button type="button" data-ow-lock="${searchQ}" class="btn btn-red" style="padding:5px 10px;font-size:12px;">🔒 قفل المنصة عليه</button>
+            </div>
+          `;
+        } else {
+          quickBox.classList.add('hidden');
+          quickBox.innerHTML = '';
+        }
+      }
+
+      document.getElementById('ow-users-tb').innerHTML = filteredUsers.map(usr => `
         <tr>
           <td><strong>${usr.name}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${usr.email}</span></td>
-          <td>${usr.status === 'active' ? '✅ فعّال' : usr.status === 'suspended' ? '🚫 مطرود/موقوف' : usr.status === 'expired' ? '⌛ انتهت الـ 3 أيام' : '⏳ معلق'} — ${usr.plan}</td>
+          <td>${usr.status === 'active' ? '🟢 مفتوح له' : usr.status === 'suspended' ? '🔒 مقفول عليه' : usr.status === 'expired' ? '⌛ انتهت الـ 3 أيام' : '⏳ معلق'} — ${usr.plan}</td>
           <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : usr.daysLeft + ' يوم')}</td>
           <td>
-            <button type="button" onclick="AyatAuthGate.adminAllowOrBlockEmail({email:'${usr.email}',allowed:true,days:30}).then(refreshOwnerUi)" class="btn btn-teal" style="padding:4px 8px;font-size:11px;">+30 يوم</button>
-            ${usr.role !== 'admin' ? `<button type="button" onclick="AyatAuthGate.adminAllowOrBlockEmail({email:'${usr.email}',allowed:false}).then(refreshOwnerUi)" class="btn btn-red" style="padding:4px 8px;font-size:11px;">🚫 طرد</button>` : ''}
+            ${usr.role !== 'admin' ? `
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" data-ow-open="${usr.email}" class="btn btn-teal" style="padding:4px 9px;font-size:11px;">🔓 فتح المنصة</button>
+                <button type="button" data-ow-lock="${usr.email}" class="btn btn-red" style="padding:4px 9px;font-size:11px;">🔒 قفل المنصة</button>
+              </div>
+            ` : '<span style="color:#64748b;font-size:11px;">حساب الإدارة</span>'}
           </td>
         </tr>
-      `).join('');
+      `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا يوجد زوار مطابقون للبحث الحالي.</td></tr>';
+
+      document.querySelectorAll('[data-ow-open]').forEach((b) => {
+        b.onclick = () => quickAccessToggle(b.getAttribute('data-ow-open'), true);
+      });
+      document.querySelectorAll('[data-ow-lock]').forEach((b) => {
+        b.onclick = () => quickAccessToggle(b.getAttribute('data-ow-lock'), false);
+      });
 
       const codes = Object.values(AyatAuthGate.getCodesMap());
       document.getElementById('ow-codes-list').innerHTML = codes.map(c => `
@@ -347,6 +420,9 @@
       if (cfg) document.getElementById('ow-fb-json').value = JSON.stringify(cfg);
     }
     refreshOwnerUi();
+    if (AyatAuthGate.isOwner() && AyatAuthGate.syncCloudDirectory) {
+      AyatAuthGate.syncCloudDirectory().then((synced) => { if (synced) refreshOwnerUi(); }).catch(() => {});
+    }
   </script>
 </body>
 </html>

@@ -806,6 +806,33 @@
     return false;
   }
 
+  async function syncCloudDirectory() {
+    if (!isOwner()) return false;
+    await loadFirebaseIfConfigured();
+    if (!_fbDb || !_fbMods || !_fbMods.collection || !_fbMods.getDocs) return false;
+    try {
+      const [uSnap, aSnap] = await Promise.all([
+        _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_users')),
+        _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_allow'))
+      ]);
+      const users = getUsersMap();
+      uSnap.forEach((d) => {
+        const val = d.data();
+        if (val && val.email) users[normEmail(val.email)] = val;
+      });
+      saveUsersMap(users);
+      const allow = getAllowMap();
+      aSnap.forEach((d) => {
+        const val = d.data();
+        if (val && val.email) allow[normEmail(val.email)] = val;
+      });
+      saveAllowMap(allow);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
   if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
     enterOwnerDirectly();
   }
@@ -839,6 +866,7 @@
     saveMasterBoardCloud,
     loadAcademyBoardCloud,
     saveAcademyBoardCloud,
+    syncCloudDirectory,
     applyProtectionLocks,
     requireAuth,
     logout,

@@ -13606,7 +13606,7 @@
           window.AyatAcademyEnhancements.init();
         }
         if (window.location.protocol !== 'file:') {
-          setTimeout(() => { try { ensurePdfJsLib(); } catch (_) {} }, 350);
+          window.addEventListener('load', () => { setTimeout(() => { try { ensurePdfJsLib(); } catch (_) {} }, 300); });
         }
       };
       if (window.AyatAuthGate && typeof window.AyatAuthGate.requireAuth === 'function') {
