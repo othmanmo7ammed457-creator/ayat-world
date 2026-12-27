@@ -3153,25 +3153,25 @@
       setTool(window.__SABOORA_SAAS_MODE__ === true ? 'pen' : 'laser');
       if (!_readonlyListenersBound) {
         _readonlyListenersBound = true;
+        const isEditableEl = (el) => !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
         document.addEventListener('contextmenu', (ev) => {
-          if (isPublicReadonlyMode()) ev.preventDefault();
+          if (isPublicReadonlyMode() && !isEditableEl(ev.target)) ev.preventDefault();
         });
         document.addEventListener('dragstart', (ev) => {
           if (isPublicReadonlyMode() && ev.target && (ev.target.tagName === 'IMG' || ev.target.tagName === 'CANVAS')) ev.preventDefault();
         });
         document.addEventListener('copy', (ev) => {
           if (!isPublicReadonlyMode()) return;
-          const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : '';
-          if (tag !== 'INPUT' && tag !== 'TEXTAREA') ev.preventDefault();
+          if (!isEditableEl(ev.target)) ev.preventDefault();
         });
         document.addEventListener('keydown', (ev) => {
           if (!isPublicReadonlyMode()) return;
           const k = (ev.key || '').toLowerCase();
           const ctrl = !!(ev.ctrlKey || ev.metaKey);
-          const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : '';
+          const inInput = isEditableEl(ev.target);
           if (ev.key === 'F12') { ev.preventDefault(); return; }
           if (ctrl && (k === 's' || k === 'u' || k === 'p')) { ev.preventDefault(); return; }
-          if (ctrl && k === 'c' && tag !== 'INPUT' && tag !== 'TEXTAREA') { ev.preventDefault(); return; }
+          if (ctrl && k === 'c' && !inInput) { ev.preventDefault(); return; }
           if (ctrl && ev.shiftKey && (k === 'i' || k === 'j' || k === 'c')) { ev.preventDefault(); return; }
         });
       }

@@ -950,25 +950,26 @@
     }
     if (!owner && !_listenersBound) {
       _listenersBound = true;
+      const isEditableTarget = (t) => Boolean(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]'));
       document.addEventListener('contextmenu', (ev) => {
-        if (!isOwner()) ev.preventDefault();
+        if (!isOwner() && !isEditableTarget(ev.target)) ev.preventDefault();
       });
       document.addEventListener('dragstart', (ev) => {
         if (!isOwner() && ev.target && (ev.target.tagName === 'IMG' || ev.target.tagName === 'CANVAS')) ev.preventDefault();
       });
       document.addEventListener('copy', (ev) => {
-        if (isOwner()) return;
-        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') ev.preventDefault();
+        if (isOwner() || isEditableTarget(ev.target)) return;
+        ev.preventDefault();
       });
       document.addEventListener('keydown', (ev) => {
         if (isOwner()) return;
         const k = (ev.key || '').toLowerCase();
         const ctrl = Boolean(ev.ctrlKey || ev.metaKey);
-        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
+        const inField = isEditableTarget(ev.target);
+        if (inField && ctrl && (k === 'c' || k === 'v' || k === 'x' || k === 'a')) return;
         if (ev.key === 'F12') { ev.preventDefault(); return; }
         if (ctrl && (k === 's' || k === 'u' || k === 'p')) { ev.preventDefault(); return; }
-        if (ctrl && k === 'c' && tag !== 'INPUT' && tag !== 'TEXTAREA') { ev.preventDefault(); return; }
+        if (ctrl && k === 'c' && !inField) { ev.preventDefault(); return; }
         if (ctrl && ev.shiftKey && (k === 'i' || k === 'j' || k === 'c')) { ev.preventDefault(); return; }
       });
     }
@@ -981,7 +982,8 @@
     style.textContent = `
       @media print { body.ayat-visitor-locked { display: none !important; } }
       body.ayat-visitor-locked { user-select: none; -webkit-user-select: none; }
-      body.ayat-visitor-locked input, body.ayat-visitor-locked textarea, body.ayat-visitor-locked select { user-select: text; -webkit-user-select: text; }
+      body.ayat-visitor-locked input, body.ayat-visitor-locked textarea, body.ayat-visitor-locked select,
+      input, textarea, select { user-select: text !important; -webkit-user-select: text !important; }
       body.ayat-visitor-locked #nav-teacher-btn,
       body.ayat-visitor-locked #btn-open-teacher,
       body.ayat-visitor-locked #wb-new-page-btn,
@@ -999,32 +1001,155 @@
       body.ayat-visitor-locked .wb-owner-only { display: none !important; }
       #ayat-gate-backdrop {
         position: fixed; inset: 0; z-index: 9999;
-        background: linear-gradient(145deg, #fff1f8 0%, #f5f3ff 55%, #e0f2fe 100%);
+        background:
+          linear-gradient(155deg, rgba(255, 228, 243, 0.82) 0%, rgba(253, 242, 248, 0.86) 55%, rgba(252, 231, 243, 0.88) 100%),
+          url('assets/images/world-start-pink.jpg') center top / cover no-repeat;
         display: flex; align-items: center; justify-content: center; padding: 18px;
         overflow-y: auto; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
       }
       #ayat-gate-card {
-        width: 100%; max-width: 460px; background: #fff; border: 3px solid #f472b6;
-        border-radius: 26px; padding: 24px; box-shadow: 0 20px 50px rgba(124, 58, 237, 0.16);
+        width: 100%; max-width: 460px; background: rgba(255, 255, 255, 0.96); border: 3px solid #f472b6;
+        border-radius: 28px; padding: 24px;
+        box-shadow: 0 10px 0 #fbcfe8, 0 24px 60px rgba(219, 39, 119, 0.22);
         direction: rtl; text-align: right; color: #0f172a;
       }
       .ayat-g-btn {
-        width: 100%; padding: 11px 14px; border-radius: 16px; border: 2px solid #e2e8f0;
+        width: 100%; padding: 11px 14px; border-radius: 16px; border: 2px solid #fbcfe8;
         background: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
         display: flex; align-items: center; justify-content: center; gap: 10px;
       }
-      .ayat-g-btn:hover { border-color: #c4b5fd; background: #faf5ff; }
+      .ayat-g-btn:hover { border-color: #f472b6; background: #fdf2f8; }
       .ayat-g-inp {
-        width: 100%; padding: 10px 12px; border-radius: 14px; border: 1.5px solid #cbd5e1;
+        width: 100%; padding: 10px 12px; border-radius: 14px; border: 1.5px solid #f9a8d4;
         font-size: 13px; box-sizing: border-box; margin-top: 4px;
       }
+      .ayat-pwd-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        margin-top: 4px;
+        width: 100%;
+      }
+      .ayat-pwd-wrap input {
+        margin-top: 0 !important;
+        padding-right: 76px !important;
+        width: 100%;
+      }
+      .ayat-pwd-actions {
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        z-index: 4;
+      }
+      .ayat-pwd-icon-btn {
+        width: 30px;
+        height: 28px;
+        border-radius: 9px;
+        border: 1.5px solid #fbcfe8;
+        background: #fdf2f8;
+        color: #9d174d;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        padding: 0;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .ayat-pwd-icon-btn:hover { background: #fce7f3; border-color: #f472b6; }
+      .ayat-pwd-icon-btn.is-copied { background: #dcfce7; border-color: #4ade80; color: #166534; }
       .ayat-g-submit {
         width: 100%; padding: 11px; border: none; border-radius: 16px;
-        background: linear-gradient(180deg, #db2777, #be185d); color: #fff;
+        background: linear-gradient(180deg, #ff5ea8, #db2777); color: #fff;
         font-weight: 900; font-size: 14px; cursor: pointer;
+        box-shadow: 0 5px 0 #be185d;
       }
     `;
     document.head.appendChild(style);
+  }
+
+  const EYE_OPEN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+  const COPY_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+  /** Attach show/hide eye toggle + clipboard copy + full copy/paste support to password inputs. */
+  function enhancePasswordInputs(rootEl) {
+    ensureGateStyles();
+    const scope = rootEl && rootEl.querySelectorAll ? rootEl : document;
+    if (!scope) return;
+    scope.querySelectorAll('input[type="password"]').forEach((inp) => {
+      if (!inp || inp.dataset.ayatPwdEnhanced === '1') return;
+      inp.dataset.ayatPwdEnhanced = '1';
+      inp.setAttribute('autocomplete', inp.id && inp.id.includes('rg') ? 'new-password' : 'current-password');
+
+      ['copy', 'cut', 'paste', 'contextmenu'].forEach((evtName) => {
+        inp.addEventListener(evtName, (ev) => { ev.stopPropagation(); });
+      });
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ayat-pwd-wrap';
+      wrap.setAttribute('dir', 'ltr');
+      if (inp.parentNode) {
+        inp.parentNode.insertBefore(wrap, inp);
+      }
+      wrap.appendChild(inp);
+
+      const tools = document.createElement('div');
+      tools.className = 'ayat-pwd-actions';
+
+      const eyeBtn = document.createElement('button');
+      eyeBtn.type = 'button';
+      eyeBtn.className = 'ayat-pwd-icon-btn';
+      eyeBtn.title = 'إظهار / إخفاء كلمة المرور';
+      eyeBtn.setAttribute('aria-label', 'إظهار أو إخفاء كلمة المرور');
+      eyeBtn.setAttribute('aria-pressed', 'false');
+      eyeBtn.innerHTML = EYE_OPEN_SVG;
+      eyeBtn.onclick = () => {
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        eyeBtn.setAttribute('aria-pressed', String(show));
+        eyeBtn.innerHTML = show ? EYE_OFF_SVG : EYE_OPEN_SVG;
+        inp.focus();
+      };
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'ayat-pwd-icon-btn';
+      copyBtn.title = 'نسخ كلمة المرور';
+      copyBtn.setAttribute('aria-label', 'نسخ كلمة المرور');
+      copyBtn.innerHTML = COPY_SVG;
+      copyBtn.onclick = async () => {
+        const val = String(inp.value || '');
+        if (!val) { inp.focus(); return; }
+        let ok = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(val);
+            ok = true;
+          }
+        } catch (_e) {}
+        if (!ok) {
+          const prevType = inp.type;
+          inp.type = 'text';
+          inp.select();
+          try { ok = document.execCommand('copy'); } catch (_e2) {}
+          inp.type = prevType;
+        }
+        copyBtn.classList.add('is-copied');
+        copyBtn.textContent = '✓';
+        setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          copyBtn.innerHTML = COPY_SVG;
+        }, 1200);
+      };
+
+      tools.appendChild(eyeBtn);
+      tools.appendChild(copyBtn);
+      wrap.appendChild(tools);
+    });
   }
 
   function renderAuthOverlay(onUnlocked) {
@@ -1141,6 +1266,7 @@
       </div>
     `;
     document.body.appendChild(wrap);
+    enhancePasswordInputs(wrap);
 
     const showMsg = (txt, err) => {
       const m = document.getElementById('ayat-g-msg');
@@ -1318,6 +1444,14 @@
     enterOwnerDirectly();
   }
 
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => enhancePasswordInputs(document));
+    } else {
+      enhancePasswordInputs(document);
+    }
+  }
+
   global.AyatAuthGate = {
     verifyOwnerKey,
     isOwnerPasswordRequired,
@@ -1357,6 +1491,7 @@
     saveAcademyBoardCloud,
     syncCloudDirectory,
     applyProtectionLocks,
+    enhancePasswordInputs,
     requireAuth,
     logout,
     saveFirebaseConfig(cfg) { writeJson(LS_FB_CFG, cfg); _cloudInitDone = false; },

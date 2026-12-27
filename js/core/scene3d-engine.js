@@ -65,7 +65,7 @@
     camera.lookAt(opts.lookAt[0], opts.lookAt[1], opts.lookAt[2]);
 
     // إضاءة سينمائية متوازنة تمنع تسطيح الألوان الفاتحة
-    const hemi = new THREE.HemisphereLight(0xFFFDF5, 0x3B82A6, 0.72);
+    const hemi = new THREE.HemisphereLight(0xFFFDF5, 0xF9A8D4, 0.78);
     scene.add(hemi);
 
     const sun = new THREE.DirectionalLight(0xFFF3D1, 0.88);
@@ -304,9 +304,9 @@
       elapsed += dt;
       const w = canvasEl.width, h = canvasEl.height;
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#38BDF8');
-      grad.addColorStop(0.6, '#BAE6FD');
-      grad.addColorStop(1, '#22C55E');
+      grad.addColorStop(0, '#FFE4F3');
+      grad.addColorStop(0.6, '#FDF2F8');
+      grad.addColorStop(1, '#FBCFE8');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       listeners.forEach((fn) => { try { fn(dt, elapsed, ctx, w, h); } catch (_e) {} });

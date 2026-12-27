@@ -76,18 +76,18 @@
     });
 
     const T = global.THREE;
-    // جزيرة ثلاثية الأبعاد عائمة متكاملة الحواف تسبح مباشرة فوق خلفية المحيط البانورامية
+    // منصة سحاب وردي ثلاثية الأبعاد عائمة متكاملة الحواف بدل الخلفية الخضراء
     const rimOcean = new T.Mesh(
       new T.CylinderGeometry(16.2, 14.5, 0.45, 40),
-      new T.MeshStandardMaterial({ color: 0x0EA5A4, roughness: 0.25, metalness: 0.15, transparent: true, opacity: 0.86 })
+      new T.MeshStandardMaterial({ color: 0xFDF2F8, roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.88 })
     );
     rimOcean.position.y = -0.85;
     _hubHost.scene.add(rimOcean);
 
-    // القاعدة الخضرية المتدرجة لجزيرة الطفل الخاصة
+    // القاعدة الوردية اللؤلؤية المتدرجة لجزيرة الطفل الخاصة
     const base1 = new T.Mesh(
       new T.CylinderGeometry(13.5, 15.2, 1.4, 36),
-      new T.MeshStandardMaterial({ color: 0x4ADE80, roughness: 0.78 })
+      new T.MeshStandardMaterial({ color: 0xFBCFE8, roughness: 0.65 })
     );
     base1.position.y = -0.4;
     base1.receiveShadow = true;
@@ -95,7 +95,7 @@
 
     const base2 = new T.Mesh(
       new T.CylinderGeometry(6.8, 8.2, 1.3, 30),
-      new T.MeshStandardMaterial({ color: 0x22C55E, roughness: 0.75 })
+      new T.MeshStandardMaterial({ color: 0xF9A8D4, roughness: 0.55 })
     );
     base2.position.y = 0.85;
     base2.receiveShadow = true;
@@ -176,11 +176,12 @@
 
     if (!_stationPos.length) {
       _stationPos.push(new T.Vector3(-4.2, 0.35, 6.2));
-      const decoTree1 = global.RNModels3D.buildTree3D(0.85);
-      decoTree1.position.set(5.5, 0.25, 4.5);
-      const decoTree2 = global.RNModels3D.buildTree3D(0.7);
-      decoTree2.position.set(-6.2, 0.25, -3.5);
-      _hubHost.scene.add(decoTree1, decoTree2);
+      const starGemMat = new T.MeshStandardMaterial({ color: 0xEC4899, emissive: 0xDB2777, emissiveIntensity: 0.35, roughness: 0.25 });
+      const gem1 = new T.Mesh(new T.OctahedronGeometry(0.85, 0), starGemMat);
+      gem1.position.set(5.5, 1.25, 4.5);
+      const gem2 = new T.Mesh(new T.OctahedronGeometry(0.7, 0), new T.MeshStandardMaterial({ color: 0xFBBF24, emissive: 0xF59E0B, emissiveIntensity: 0.45 }));
+      gem2.position.set(-6.2, 1.15, -3.5);
+      _hubHost.scene.add(gem1, gem2);
     }
 
     _currentIdx = count ? Math.min(count - 1, Math.max(0, child.sessions ? (child.sessions.length % count) : 0)) : 0;
