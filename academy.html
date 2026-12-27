@@ -3044,6 +3044,9 @@
       try {
         if (window.__SABOORA_OWNER_MODE__ === true || window.__SABOORA_SAAS_ROLE__ === 'admin') return false;
         if (window.__SABOORA_SAAS_LOCKED__ === true) return true;
+        if (window.AyatAuthGate && typeof window.AyatAuthGate.isOwner === 'function') {
+          if (!window.AyatAuthGate.isOwner()) return true;
+        }
         const q = new URLSearchParams(window.location.search || '');
         return q.get('readonly') === '1' || q.get('lock') === '1' || q.get('view') === 'readonly';
       } catch (_) { return false; }
@@ -3052,6 +3055,9 @@
       try {
         if (window.__SABOORA_SAAS_MODE__ === true) {
           return window.__SABOORA_SAAS_ROLE__ === 'admin' && window.__SABOORA_SAAS_LOCKED__ !== true;
+        }
+        if (window.AyatAuthGate && typeof window.AyatAuthGate.isOwner === 'function') {
+          return window.AyatAuthGate.isOwner();
         }
         return !isPublicReadonlyMode();
       } catch (_) { return false; }
@@ -3095,7 +3101,7 @@
     let _readonlyListenersBound = false;
     function syncAcademyLinks() {
       const worldLink = document.getElementById('academy-3d-world-link');
-      if (worldLink) worldLink.href = isOwnerEditAllowed() ? 'index.html?mode=owner' : 'index.html';
+      if (worldLink) worldLink.href = 'index.html';
     }
     function applyPublicReadonlyProtection() {
       syncAcademyLinks();

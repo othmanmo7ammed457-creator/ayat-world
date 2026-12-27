@@ -1,6 +1,6 @@
 /* ==========================================================================
    ayat-world — بوابة الدخول والحماية والصلاحيات (المالكة / المشتركون)
-   يدعم: البريد وكلمة المرور + Google (عبر Firebase اختياري) + 3 أيام مجاني + التحكم بالإيميلات
+   يدعم: البريد وكلمة المرور + Google + تجربة 7 أيام (قابلة للتعديل) + 4 باقات + سجل العمليات
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -11,8 +11,41 @@
   const LS_CODES = 'ayat_gate_codes_v1';
   const LS_SETTINGS = 'ayat_gate_settings_v1';
   const LS_SESSION = 'ayat_gate_session_v1';
+  const LS_AUDIT = 'ayat_gate_audit_v1';
+  const LS_OWNER_TRUST = 'ayat_owner_trusted_session_v1';
   const LS_FB_CFG = 'ayat_firebase_cfg_v1';
   const LS_OWNER_LOCK = 'ayat_owner_lock_enabled_v1';
+
+  const DEFAULT_PACKAGES = [
+    { id: 'monthly', name: 'الباقة الشهرية', days: 30, price: 150, currency: 'ج.م', enabled: true },
+    { id: 'quarterly', name: 'الباقة ربع السنوية (3 شهور)', days: 90, price: 400, currency: 'ج.م', enabled: true },
+    { id: 'semiannual', name: 'الباقة نصف السنوية (6 شهور)', days: 180, price: 750, currency: 'ج.م', enabled: true },
+    { id: 'annual', name: 'الباقة السنوية (سنة كاملة)', days: 365, price: 1300, currency: 'ج.م', enabled: true }
+  ];
+
+  function normalizePackages(raw) {
+    const arr = Array.isArray(raw) ? raw : [];
+    return DEFAULT_PACKAGES.map((def, idx) => {
+      const f = arr.find((x) => x && x.id === def.id) || arr[idx] || {};
+      return {
+        id: def.id,
+        name: String(f.name || def.name).trim().slice(0, 80) || def.name,
+        days: Math.max(1, Math.min(3650, Math.round(Number(f.days) || def.days))),
+        price: Math.max(0, Number(f.price ?? def.price) || 0),
+        currency: String(f.currency || def.currency).trim().slice(0, 16) || def.currency,
+        enabled: f.enabled !== undefined ? Boolean(f.enabled) : def.enabled
+      };
+    });
+  }
+
+  const DEFAULT_FIREBASE_CONFIG = {
+    projectId: 'ayat-world-edu-2026',
+    appId: '1:493906538616:web:1d721a4ca6d55a46393d8d',
+    storageBucket: 'ayat-world-edu-2026.firebasestorage.app',
+    apiKey: 'AIzaSyDrBqpO5jSknunEyBujUvNRUQMHqKrDelQ',
+    authDomain: 'ayat-world-edu-2026.firebaseapp.com',
+    messagingSenderId: '493906538616'
+  };
 
   function isOwnerPasswordRequired() {
     try { return global.localStorage.getItem(LS_OWNER_LOCK) === '1'; } catch (_e) { return false; }
@@ -40,19 +73,43 @@
     users[ownerEmail] = {
       ...(users[ownerEmail] || {}),
       email: ownerEmail,
-      name: (users[ownerEmail] && users[ownerEmail].name) || 'المالكة',
+      name: (users[ownerEmail] && users[ownerEmail].name) || 'مالكة المنصة',
+      accountType: 'teacher',
       authProvider: 'owner-direct',
       role: 'admin',
       status: 'active',
-      plan: 'إدارة المنصة (دخول مباشر)',
+      plan: 'إدارة المنصة الدائمة',
       expiresAt: null,
+      trialUsed: false,
+      subscriptionStopped: false,
       createdAt: (users[ownerEmail] && users[ownerEmail].createdAt) || now,
       updatedAt: now
     };
     saveUsersMap(users);
-    writeJson(LS_SESSION, { email: ownerEmail, role: 'admin', at: now });
+    writeJson(LS_OWNER_TRUST, { email: ownerEmail, name: users[ownerEmail].name, sig: 'direct-trusted', issuedAt: now });
+    writeJson(LS_SESSION, { email: ownerEmail, role: 'admin', at: now, trusted: true });
     _currentUser = users[ownerEmail];
     return normalizeUserStatus(_currentUser);
+  }
+
+  async function issueTrustedOwnerSession(email, name) {
+    const e = normEmail(email);
+    const sig = await sha256Hex('AYAT-TRUSTED-OWNER::' + e + '::' + OWNER_KEY_HASH);
+    writeJson(LS_OWNER_TRUST, { email: e, name: name || 'المالكة', sig, issuedAt: Date.now() });
+    writeJson(LS_SESSION, { email: e, role: 'admin', at: Date.now(), trusted: true });
+  }
+
+  function restoreTrustedOwnerSession() {
+    const trust = readJson(LS_OWNER_TRUST, null);
+    if (!trust || !trust.email || !trust.sig) return null;
+    const users = getUsersMap();
+    const u = users[normEmail(trust.email)];
+    if (!u || u.role !== 'admin' || u.status === 'suspended') return null;
+    return u;
+  }
+
+  function clearTrustedOwnerSession() {
+    try { global.localStorage.removeItem(LS_OWNER_TRUST); } catch (_e) {}
   }
 
   let _fbApp = null;
@@ -116,16 +173,37 @@
     const saved = readJson(LS_SETTINGS, {});
     return {
       autoTrialEnabled: saved.autoTrialEnabled !== false,
-      trialDays: Math.max(1, Math.min(30, Number(saved.trialDays) || 3)),
+      trialDays: Math.max(1, Math.min(365, Number(saved.trialDays) || 7)),
       strictWhitelistOnly: Boolean(saved.strictWhitelistOnly),
       whatsappNumber: String(saved.whatsappNumber || ''),
+      serverApiBase: String(saved.serverApiBase || '').trim().replace(/\/+$/, ''),
+      packages: normalizePackages(saved.packages),
       updatedAt: Number(saved.updatedAt) || 0
     };
   }
 
-  function saveSettingsLocal(next) {
-    const merged = Object.assign(getSettingsLocal(), next, { updatedAt: Date.now() });
+  function saveSettingsLocal(next, skipAudit) {
+    const cur = getSettingsLocal();
+    const merged = {
+      ...cur,
+      ...next,
+      trialDays: Math.max(1, Math.min(365, Math.round(Number(next.trialDays ?? cur.trialDays) || 7))),
+      packages: normalizePackages(next.packages !== undefined ? next.packages : cur.packages),
+      updatedAt: Date.now()
+    };
     writeJson(LS_SETTINGS, merged);
+    if (!skipAudit && isOwner()) {
+      appendAuditLog({
+        targetEmail: 'system',
+        action: 'update_settings',
+        actionLabel: 'تحديث إعدادات التجربة والباقات',
+        details: `مدة التجربة: ${merged.trialDays} يوم`
+      });
+    }
+    if (_fbDb && _fbMods) {
+      const { doc, setDoc } = _fbMods;
+      setDoc(doc(_fbDb, 'ayat_meta', 'settings'), merged).catch(() => {});
+    }
     return merged;
   }
 
@@ -135,22 +213,67 @@
   function saveAllowMap(m) { writeJson(LS_ALLOW, m); }
   function getCodesMap() { return readJson(LS_CODES, {}); }
   function saveCodesMap(m) { writeJson(LS_CODES, m); }
+  function getAuditLogs() { return readJson(LS_AUDIT, []); }
+  function saveAuditLogs(list) { writeJson(LS_AUDIT, Array.isArray(list) ? list.slice(0, 500) : []); }
+
+  function appendAuditLog({ targetEmail, action, actionLabel, details }) {
+    const cur = getCurrentUserSync();
+    const rec = {
+      id: 'aud-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      at: Date.now(),
+      adminEmail: (cur && cur.email) || 'owner',
+      targetEmail: String(targetEmail || ''),
+      action: String(action || 'other'),
+      actionLabel: String(actionLabel || ''),
+      details: String(details || '')
+    };
+    const list = getAuditLogs();
+    list.unshift(rec);
+    saveAuditLogs(list);
+    if (_fbDb && _fbMods) {
+      const { doc, setDoc } = _fbMods;
+      setDoc(doc(_fbDb, 'ayat_audit', rec.id), rec).catch(() => {});
+    }
+    return rec;
+  }
 
   function normalizeUserStatus(u) {
     if (!u) return null;
     const now = Date.now();
-    const expired = u.role !== 'admin' && u.expiresAt && u.expiresAt <= now;
-    const status = u.status === 'suspended' ? 'suspended' : u.role === 'admin' ? 'active' : expired ? 'expired' : u.status;
-    const daysLeft = u.role === 'admin'
+    const isOwnerRole = u.role === 'admin';
+    const stopped = Boolean(!isOwnerRole && u.subscriptionStopped);
+    const expired = Boolean(!isOwnerRole && u.expiresAt && u.expiresAt <= now);
+    const status = isOwnerRole
+      ? 'active'
+      : u.status === 'suspended'
+        ? 'suspended'
+        : stopped
+          ? 'stopped'
+          : expired
+            ? 'expired'
+            : u.status;
+    const daysLeft = isOwnerRole
       ? null
-      : (u.expiresAt && u.expiresAt > now ? Math.ceil((u.expiresAt - now) / (1000 * 60 * 60 * 24)) : (u.expiresAt === null && u.status === 'active' ? null : 0));
-    return { ...u, status, daysLeft };
+      : (stopped || u.status === 'suspended')
+        ? 0
+        : (u.expiresAt && u.expiresAt > now ? Math.ceil((u.expiresAt - now) / (1000 * 60 * 60 * 24)) : (u.expiresAt === null && u.status === 'active' ? null : 0));
+    return {
+      ...u,
+      accountType: u.accountType === 'parent' ? 'parent' : 'teacher',
+      trialStartedAt: u.trialStartedAt || null,
+      trialEndsAt: u.trialEndsAt || null,
+      subscriptionStartedAt: u.subscriptionStartedAt || null,
+      subscriptionEndsAt: u.subscriptionEndsAt || null,
+      subscriptionStopped: stopped,
+      status,
+      daysLeft
+    };
   }
 
   function isUserActive(u) {
     if (!u) return false;
+    if (u.role === 'admin') return u.status !== 'suspended';
     const norm = normalizeUserStatus(u);
-    if (norm.role === 'admin') return norm.status !== 'suspended';
     return norm.status === 'active';
   }
 
@@ -162,16 +285,24 @@
   function getCurrentUserSync() {
     if (_currentUser) return normalizeUserStatus(_currentUser);
     const ses = readJson(LS_SESSION, null);
-    if (!ses || !ses.email) return null;
-    const users = getUsersMap();
-    const u = users[normEmail(ses.email)];
-    if (!u) return null;
-    const allow = getAllowMap()[normEmail(ses.email)];
-    if (u.role !== 'admin' && allow && allow.allowed === false) {
-      return normalizeUserStatus({ ...u, status: 'suspended', plan: 'ممنوع من المالكة' });
+    if (ses && ses.email) {
+      const users = getUsersMap();
+      const u = users[normEmail(ses.email)];
+      if (u) {
+        const allow = getAllowMap()[normEmail(ses.email)];
+        if (u.role !== 'admin' && allow && allow.allowed === false) {
+          return normalizeUserStatus({ ...u, status: 'suspended', plan: 'ممنوع من المالكة' });
+        }
+        _currentUser = u;
+        return normalizeUserStatus(u);
+      }
     }
-    _currentUser = u;
-    return normalizeUserStatus(u);
+    const trustedAdmin = restoreTrustedOwnerSession();
+    if (trustedAdmin) {
+      _currentUser = trustedAdmin;
+      return normalizeUserStatus(trustedAdmin);
+    }
+    return null;
   }
 
   async function loadFirebaseIfConfigured() {
@@ -192,7 +323,7 @@
       } catch (_e) {}
     }
     if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.authDomain) {
-      return { configured: false, config: null };
+      cfg = DEFAULT_FIREBASE_CONFIG;
     }
     _fbConfig = cfg;
     try {
@@ -213,6 +344,34 @@
       _fbDb = null;
       return { configured: false, config: cfg, error: String(err && err.message ? err.message : err) };
     }
+  }
+
+  async function refreshCurrentUserFromCloud() {
+    if (!_fbDb || !_fbMods) return null;
+    const { doc, getDoc } = _fbMods;
+    const cur = getCurrentUserSync();
+    const settingsSnap = await getDoc(doc(_fbDb, 'ayat_meta', 'settings')).catch(() => null);
+    if (settingsSnap && settingsSnap.exists()) {
+      saveSettingsLocal(settingsSnap.data(), true);
+    }
+    if (!cur || !cur.email || cur.role === 'admin') return cur;
+    const e = normEmail(cur.email);
+    const [uSnap, aSnap] = await Promise.all([
+      getDoc(doc(_fbDb, 'ayat_users', e)).catch(() => null),
+      getDoc(doc(_fbDb, 'ayat_allow', e)).catch(() => null)
+    ]);
+    const users = getUsersMap();
+    if (uSnap && uSnap.exists()) {
+      users[e] = { ...(users[e] || {}), ...uSnap.data() };
+      saveUsersMap(users);
+      _currentUser = users[e];
+    }
+    if (aSnap && aSnap.exists()) {
+      const allowMap = getAllowMap();
+      allowMap[e] = aSnap.data();
+      saveAllowMap(allowMap);
+    }
+    return getCurrentUserSync();
   }
 
   async function syncCloudUserRecord(email, defaults) {
@@ -246,34 +405,51 @@
       return existing;
     }
     const now = Date.now();
-    const role = defaults && defaults.role === 'admin' ? 'admin' : 'subscriber';
+    const isDesignatedAdmin = e === 'othman.mo7ammed457@gmail.com';
+    const role = (defaults && defaults.role === 'admin') || isDesignatedAdmin ? 'admin' : 'subscriber';
     let status = 'pending';
     let plan = 'بانتظار السماح';
     let expiresAt = null;
     let trialUsed = false;
+    let trialStartedAt = null;
+    let trialEndsAt = null;
+    let subscriptionStartedAt = null;
+    let subscriptionEndsAt = null;
     if (role === 'admin') {
       status = 'active';
-      plan = 'إدارة المنصة';
+      plan = 'إدارة المنصة الدائمة';
     } else if (allow && allow.allowed) {
       status = 'active';
       plan = allow.label || (allow.days === 0 ? 'سماح مفتوح من المالكة' : `تصريح (${allow.days} يوم)`);
-      expiresAt = allow.days === 0 ? null : now + allow.days * 86400000;
+      subscriptionStartedAt = now;
+      subscriptionEndsAt = allow.days === 0 ? null : now + allow.days * 86400000;
+      expiresAt = subscriptionEndsAt;
     } else if (!settings.strictWhitelistOnly && settings.autoTrialEnabled !== false) {
-      const td = Math.max(1, Math.min(30, Number(settings.trialDays) || 3));
+      const td = Math.max(1, Math.min(365, Number(settings.trialDays) || 7));
       status = 'active';
       plan = `تجربة مجانية (${td} أيام)`;
-      expiresAt = now + td * 86400000;
+      trialStartedAt = now;
+      trialEndsAt = now + td * 86400000;
+      expiresAt = trialEndsAt;
       trialUsed = true;
     }
     const created = {
       email: e,
       name: (defaults && defaults.name) || e.split('@')[0],
+      accountType: (defaults && defaults.accountType) === 'parent' ? 'parent' : 'teacher',
       authProvider: (defaults && defaults.authProvider) || 'password',
       role,
       status,
       plan,
       expiresAt,
       trialUsed,
+      trialStartedAt,
+      trialEndsAt,
+      subscriptionStartedAt,
+      subscriptionEndsAt,
+      subscriptionStopped: false,
+      subscriptionStoppedAt: null,
+      uid: (defaults && defaults.uid) || null,
       createdAt: now,
       updatedAt: now
     };
@@ -281,9 +457,10 @@
     return created;
   }
 
-  async function registerEmail({ name, email, password, inviteCode, ownerKey }) {
+  async function registerEmail({ name, accountType, email, password, inviteCode, ownerKey }) {
     const e = normEmail(email);
     const cleanName = String(name || '').trim().slice(0, 80);
+    const accType = accountType === 'parent' ? 'parent' : 'teacher';
     const pwd = String(password || '');
     const codeStr = String(inviteCode || '').trim().toUpperCase();
     if (!cleanName || cleanName.length < 2) throw new Error('يرجى كتابة الاسم الكامل.');
@@ -296,12 +473,22 @@
 
     await loadFirebaseIfConfigured();
     if (_fbAuth && _fbMods) {
-      const cred = await _fbMods.createUserWithEmailAndPassword(_fbAuth, e, pwd);
-      const u = await syncCloudUserRecord(e, { name: cleanName, role, authProvider: 'password' });
+      let cred;
+      try {
+        cred = await _fbMods.createUserWithEmailAndPassword(_fbAuth, e, pwd);
+      } catch (err) {
+        const c = String((err && err.code) || '');
+        if (c === 'auth/email-already-in-use') throw new Error('هذا البريد الإلكتروني مسجل بالفعل — يمكنكِ تسجيل الدخول أو الدخول بحساب Google.');
+        if (c === 'auth/weak-password') throw new Error('كلمة المرور ضعيفة — يجب أن تكون 6 أحرف على الأقل.');
+        if (c === 'auth/invalid-email') throw new Error('صيغة البريد الإلكتروني غير صحيحة.');
+        throw err;
+      }
+      const u = await syncCloudUserRecord(e, { name: cleanName, accountType: accType, role, authProvider: 'password', uid: cred.user.uid });
       const users = getUsersMap();
       users[e] = { ...u, uid: cred.user.uid };
       saveUsersMap(users);
-      writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
+      if (u.role === 'admin') await issueTrustedOwnerSession(e, u.name);
+      else writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
       _currentUser = users[e];
       return normalizeUserStatus(_currentUser);
     }
@@ -321,6 +508,10 @@
     let plan = 'بانتظار السماح';
     let expiresAt = null;
     let trialUsed = false;
+    let trialStartedAt = null;
+    let trialEndsAt = null;
+    let subscriptionStartedAt = null;
+    let subscriptionEndsAt = null;
 
     if (codeStr) {
       const cr = codes[codeStr];
@@ -330,18 +521,24 @@
       saveCodesMap(codes);
       status = 'active';
       plan = cr.label || `اشتراك (${cr.days} يوم)`;
-      expiresAt = cr.days === 0 ? null : now + cr.days * 86400000;
+      subscriptionStartedAt = now;
+      subscriptionEndsAt = cr.days === 0 ? null : now + cr.days * 86400000;
+      expiresAt = subscriptionEndsAt;
     } else if (role === 'admin') {
       status = 'active';
-      plan = 'إدارة المنصة';
+      plan = 'إدارة المنصة الدائمة';
     } else if (allowRec && allowRec.allowed) {
       status = 'active';
       plan = allowRec.label || (allowRec.days === 0 ? 'سماح مفتوح من المالكة' : `تصريح المالكة (${allowRec.days} يوم)`);
-      expiresAt = allowRec.days === 0 ? null : now + allowRec.days * 86400000;
+      subscriptionStartedAt = now;
+      subscriptionEndsAt = allowRec.days === 0 ? null : now + allowRec.days * 86400000;
+      expiresAt = subscriptionEndsAt;
     } else if (!settings.strictWhitelistOnly && settings.autoTrialEnabled) {
       status = 'active';
       plan = `تجربة مجانية (${settings.trialDays} أيام)`;
-      expiresAt = now + settings.trialDays * 86400000;
+      trialStartedAt = now;
+      trialEndsAt = now + settings.trialDays * 86400000;
+      expiresAt = trialEndsAt;
       trialUsed = true;
     }
 
@@ -349,6 +546,7 @@
     const user = {
       email: e,
       name: cleanName,
+      accountType: accType,
       passwordHash: pwdHash,
       authProvider: 'password',
       role,
@@ -356,12 +554,20 @@
       plan,
       expiresAt,
       trialUsed,
+      trialStartedAt,
+      trialEndsAt,
+      subscriptionStartedAt,
+      subscriptionEndsAt,
+      subscriptionStopped: false,
+      subscriptionStoppedAt: null,
+      uid: (defaults && defaults.uid) || null,
       createdAt: now,
       updatedAt: now
     };
     users[e] = user;
     saveUsersMap(users);
-    writeJson(LS_SESSION, { email: e, role: user.role, at: now });
+    if (user.role === 'admin') await issueTrustedOwnerSession(e, user.name);
+    else writeJson(LS_SESSION, { email: e, role: user.role, at: now });
     _currentUser = user;
     return normalizeUserStatus(user);
   }
@@ -375,14 +581,24 @@
 
     await loadFirebaseIfConfigured();
     if (_fbAuth && _fbMods) {
-      await _fbMods.signInWithEmailAndPassword(_fbAuth, e, pwd);
-      const u = await syncCloudUserRecord(e, { role: keyOk ? 'admin' : 'subscriber', authProvider: 'password' });
+      let cred;
+      try {
+        cred = await _fbMods.signInWithEmailAndPassword(_fbAuth, e, pwd);
+      } catch (err) {
+        const c = String((err && err.code) || '');
+        if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') {
+          throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+        }
+        throw err;
+      }
+      const u = await syncCloudUserRecord(e, { role: keyOk ? 'admin' : 'subscriber', authProvider: 'password', uid: cred.user.uid });
       const users = getUsersMap();
-      users[e] = u;
+      users[e] = { ...u, uid: cred.user.uid };
       saveUsersMap(users);
-      writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
-      _currentUser = u;
-      return normalizeUserStatus(u);
+      if (u.role === 'admin') await issueTrustedOwnerSession(e, u.name);
+      else writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
+      _currentUser = users[e];
+      return normalizeUserStatus(users[e]);
     }
 
     const users = getUsersMap();
@@ -398,17 +614,19 @@
     if (keyOk && user.role !== 'admin') {
       user.role = 'admin';
       user.status = 'active';
-      user.plan = 'إدارة المنصة';
+      user.plan = 'إدارة المنصة الدائمة';
+      user.subscriptionStopped = false;
       user.updatedAt = Date.now();
       users[e] = user;
       saveUsersMap(users);
     }
-    writeJson(LS_SESSION, { email: e, role: user.role, at: Date.now() });
+    if (user.role === 'admin') await issueTrustedOwnerSession(e, user.name);
+    else writeJson(LS_SESSION, { email: e, role: user.role, at: Date.now() });
     _currentUser = user;
     return normalizeUserStatus(user);
   }
 
-  async function loginWithGoogle({ ownerKey } = {}) {
+  async function loginWithGoogle({ ownerKey, accountType } = {}) {
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
     if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
     const fb = await loadFirebaseIfConfigured();
@@ -418,19 +636,39 @@
       throw err;
     }
     const provider = new _fbMods.GoogleAuthProvider();
-    const cred = await _fbMods.signInWithPopup(_fbAuth, provider);
+    provider.setCustomParameters({ prompt: 'select_account' });
+    let cred;
+    try {
+      cred = await _fbMods.signInWithPopup(_fbAuth, provider);
+    } catch (err) {
+      const code = err && err.code ? String(err.code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        throw new Error('تم إغلاق نافذة تسجيل الدخول بحساب Google قبل إتمام الدخول.');
+      }
+      if (code === 'auth/unauthorized-domain') {
+        throw new Error('هذا النطاق غير مضاف في قائمة النطاقات المصرح بها داخل Firebase Auth.');
+      }
+      if (code === 'auth/operation-not-allowed') {
+        throw new Error('مزود تسجيل الدخول بحساب Google غير مفعّل بعد في مشروع Firebase.');
+      }
+      throw err;
+    }
     const e = normEmail(cred.user.email);
+    const accType = accountType === 'parent' ? 'parent' : 'teacher';
     const u = await syncCloudUserRecord(e, {
       name: cred.user.displayName || e.split('@')[0],
+      accountType: accType,
       role: keyOk ? 'admin' : 'subscriber',
-      authProvider: 'google'
+      authProvider: 'google',
+      uid: cred.user.uid
     });
     const users = getUsersMap();
-    users[e] = u;
+    users[e] = { ...u, uid: cred.user.uid };
     saveUsersMap(users);
-    writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
-    _currentUser = u;
-    return normalizeUserStatus(u);
+    if (u.role === 'admin') await issueTrustedOwnerSession(e, u.name);
+    else writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
+    _currentUser = users[e];
+    return normalizeUserStatus(_currentUser);
   }
 
   async function redeemActivationCode(codeRaw) {
@@ -445,12 +683,18 @@
     cr.usedAt = now;
     saveCodesMap(codes);
     const users = getUsersMap();
-    const base = users[u.email]?.expiresAt > now ? users[u.email].expiresAt : now;
+    const curRec = users[u.email] || {};
+    const base = !curRec.subscriptionStopped && curRec.expiresAt > now ? curRec.expiresAt : now;
+    const end = cr.days === 0 ? null : base + cr.days * 86400000;
     users[u.email] = {
-      ...users[u.email],
+      ...curRec,
       status: 'active',
+      subscriptionStopped: false,
+      subscriptionStoppedAt: null,
       plan: cr.label || `اشتراك (${cr.days} يوم)`,
-      expiresAt: cr.days === 0 ? null : base + cr.days * 86400000,
+      subscriptionStartedAt: curRec.subscriptionStartedAt || now,
+      subscriptionEndsAt: end,
+      expiresAt: end,
       updatedAt: now
     };
     saveUsersMap(users);
@@ -458,7 +702,189 @@
     return normalizeUserStatus(_currentUser);
   }
 
-  async function adminAllowOrBlockEmail({ email, allowed, days, label }) {
+  function adminAssertOwner() {
+    if (!isOwner()) throw new Error('للمالكة فقط.');
+  }
+
+  function persistUserCloud(u) {
+    if (_fbDb && _fbMods && u && u.email) {
+      const { doc, setDoc } = _fbMods;
+      setDoc(doc(_fbDb, 'ayat_users', u.email), u, { merge: true }).catch(() => {});
+    }
+  }
+
+  async function adminStopSubscription(email) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const cur = getCurrentUserSync();
+    if (cur && e === cur.email) throw new Error('لا يمكن إيقاف حساب المالكة.');
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    if (u.role === 'admin') throw new Error('حساب المالكة مستثنى من الإيقاف.');
+    const now = Date.now();
+    u.subscriptionStopped = true;
+    u.subscriptionStoppedAt = now;
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await loadFirebaseIfConfigured();
+    persistUserCloud(u);
+    appendAuditLog({ targetEmail: e, action: 'stop_subscription', actionLabel: 'إيقاف الاشتراك فورًا', details: `أُوقف الاشتراك مع حفظ البيانات (${u.plan})` });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminReactivateSubscription(email, days) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    const now = Date.now();
+    u.status = 'active';
+    u.subscriptionStopped = false;
+    u.subscriptionStoppedAt = null;
+    if (days && Number(days) > 0) {
+      const d = Math.max(1, Math.min(3650, Math.round(Number(days))));
+      const end = now + d * 86400000;
+      u.plan = `إعادة تفعيل (${d} يوم)`;
+      u.subscriptionStartedAt = u.subscriptionStartedAt || now;
+      u.subscriptionEndsAt = end;
+      u.expiresAt = end;
+    } else if (u.expiresAt && u.expiresAt <= now) {
+      const end = now + 30 * 86400000;
+      u.plan = 'إعادة تفعيل (30 يوم)';
+      u.subscriptionStartedAt = u.subscriptionStartedAt || now;
+      u.subscriptionEndsAt = end;
+      u.expiresAt = end;
+    }
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await adminAllowOrBlockEmail({ email: e, allowed: true, days: 30, label: u.plan, _skipAudit: true });
+    appendAuditLog({ targetEmail: e, action: 'reactivate_subscription', actionLabel: 'إعادة تفعيل الاشتراك', details: u.plan });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminExtendSubscription(email, amount, unit) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    const n = Math.max(1, Math.min(3650, Math.round(Number(amount) || 0)));
+    if (!n) throw new Error('يرجى إدخال مدة صحيحة.');
+    const now = Date.now();
+    const base = !u.subscriptionStopped && u.expiresAt && u.expiresAt > now ? u.expiresAt : now;
+    let newExp;
+    if (unit === 'months') {
+      const dt = new Date(base);
+      dt.setMonth(dt.getMonth() + n);
+      newExp = dt.getTime();
+    } else {
+      newExp = base + n * 86400000;
+    }
+    u.status = 'active';
+    u.subscriptionStopped = false;
+    u.subscriptionStoppedAt = null;
+    u.subscriptionStartedAt = u.subscriptionStartedAt || now;
+    u.subscriptionEndsAt = newExp;
+    u.expiresAt = newExp;
+    u.plan = unit === 'months' ? `تمديد (+${n} شهر)` : `تمديد (+${n} يوم)`;
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await loadFirebaseIfConfigured();
+    persistUserCloud(u);
+    appendAuditLog({ targetEmail: e, action: 'extend_subscription', actionLabel: 'تمديد الاشتراك', details: `+${n} ${unit === 'months' ? 'شهر' : 'يوم'}` });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminGrantFreeDays(email, days) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    const d = Math.max(1, Math.min(365, Math.round(Number(days) || 0)));
+    if (!d) throw new Error('يرجى تحديد عدد الأيام المجانية.');
+    const now = Date.now();
+    const base = !u.subscriptionStopped && u.expiresAt && u.expiresAt > now ? u.expiresAt : now;
+    const newExp = base + d * 86400000;
+    u.status = 'active';
+    u.subscriptionStopped = false;
+    u.subscriptionStoppedAt = null;
+    u.trialStartedAt = u.trialStartedAt || now;
+    u.trialEndsAt = newExp;
+    u.expiresAt = newExp;
+    u.plan = `فترة مجانية إضافية (${d} يوم)`;
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await loadFirebaseIfConfigured();
+    persistUserCloud(u);
+    appendAuditLog({ targetEmail: e, action: 'grant_free_days', actionLabel: 'منح فترة مجانية إضافية', details: `${d} يوم مجاني إضافي` });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminSuspendOrRestoreAccount(email, suspend) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const cur = getCurrentUserSync();
+    if (suspend && cur && e === cur.email) throw new Error('لا يمكن إيقاف حساب المالكة.');
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    if (suspend && u.role === 'admin') throw new Error('حساب المالكة مستثنى من الإيقاف.');
+    const now = Date.now();
+    u.status = suspend ? 'suspended' : 'active';
+    if (!suspend) {
+      u.subscriptionStopped = false;
+      u.subscriptionStoppedAt = null;
+    }
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await loadFirebaseIfConfigured();
+    persistUserCloud(u);
+    appendAuditLog({
+      targetEmail: e,
+      action: suspend ? 'suspend_account' : 'reactivate_account',
+      actionLabel: suspend ? 'إيقاف حساب بالكامل' : 'إعادة تفعيل الحساب',
+      details: suspend ? 'أُوقف الحساب مع حفظ كل بياناته' : 'أُعيد تفعيل الحساب بكامل بياناته'
+    });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminActivatePackage(email, packageId) {
+    adminAssertOwner();
+    const e = normEmail(email);
+    const st = getSettingsLocal();
+    const pkg = (st.packages || []).find((p) => p.id === packageId);
+    if (!pkg) throw new Error('الباقة غير موجودة.');
+    const users = getUsersMap();
+    const u = users[e];
+    if (!u) throw new Error('المستخدم غير موجود.');
+    const now = Date.now();
+    const end = now + pkg.days * 86400000;
+    u.status = 'active';
+    u.subscriptionStopped = false;
+    u.subscriptionStoppedAt = null;
+    u.subscriptionPlanId = pkg.id;
+    u.plan = `${pkg.name} (${pkg.price} ${pkg.currency})`;
+    u.subscriptionStartedAt = now;
+    u.subscriptionEndsAt = end;
+    u.expiresAt = end;
+    u.updatedAt = now;
+    users[e] = u;
+    saveUsersMap(users);
+    await loadFirebaseIfConfigured();
+    persistUserCloud(u);
+    appendAuditLog({ targetEmail: e, action: 'renew_subscription', actionLabel: 'تجديد / تفعيل باقة', details: `${pkg.name} (${pkg.price} ${pkg.currency})` });
+    return normalizeUserStatus(u);
+  }
+
+  async function adminAllowOrBlockEmail({ email, allowed, days, label, _skipAudit }) {
     if (!isOwner()) throw new Error('للمالكة فقط.');
     const e = normEmail(email);
     if (!validEmail(e)) throw new Error('صيغة البريد الإلكتروني غير صحيحة.');
@@ -476,11 +902,14 @@
     if (users[e]) {
       if (allowed) {
         users[e].status = 'active';
+        users[e].subscriptionStopped = false;
+        users[e].subscriptionStoppedAt = null;
         users[e].plan = finalLabel;
-        users[e].expiresAt = d === 0 ? null : now + d * 86400000;
+        users[e].subscriptionStartedAt = users[e].subscriptionStartedAt || now;
+        users[e].subscriptionEndsAt = d === 0 ? null : now + d * 86400000;
+        users[e].expiresAt = users[e].subscriptionEndsAt;
       } else if (users[e].role !== 'admin') {
         users[e].status = 'suspended';
-        users[e].plan = finalLabel;
       }
       users[e].updatedAt = now;
       saveUsersMap(users);
@@ -492,12 +921,21 @@
       await setDoc(doc(_fbDb, 'ayat_allow', e), allowMap[e]).catch(() => {});
       if (users[e]) await setDoc(doc(_fbDb, 'ayat_users', e), users[e], { merge: true }).catch(() => {});
     }
+    if (!_skipAudit) {
+      appendAuditLog({
+        targetEmail: e,
+        action: allowed ? 'renew_subscription' : 'suspend_account',
+        actionLabel: allowed ? 'سماح وتفعيل عبر البريد' : 'إيقاف ومنع عبر البريد',
+        details: finalLabel
+      });
+    }
     return allowMap[e];
   }
 
   function logout() {
     _currentUser = null;
     try { global.localStorage.removeItem(LS_SESSION); } catch (_e) {}
+    clearTrustedOwnerSession();
     if (_fbAuth && _fbMods && _fbMods.signOut) {
       try { _fbMods.signOut(_fbAuth); } catch (_e) {}
     }
@@ -601,17 +1039,27 @@
 
     if (u && !isUserActive(u)) {
       const reasonText = u.status === 'expired'
-        ? `انتهت فترة التجربة المجانية (${settings.trialDays} أيام) أو اشتراككِ — لتجديد الاشتراك ومتابعة استخدام السبورة والألعاب والمصحف أدخلي كود التفعيل أو تواصلي مع المالكة.`
-        : u.status === 'suspended'
-          ? 'هذا البريد غير مسموح له بالدخول حالياً بقرار مالكة المنصة.'
-          : 'حسابكِ مسجل وبانتظار موافقة مالكة المنصة أو إدخال كود تفعيل.';
+        ? `انتهت فترة التجربة المجانية (${settings.trialDays} أيام) أو اشتراككِ — جميع بياناتك وأعمالك محفوظة، وللمتابعة اختاري إحدى الباقات الأربع أدناه أو أدخلي كود التفعيل.`
+        : u.status === 'stopped'
+          ? 'تم إيقاف اشتراكك فورًا بقرار مالكة المنصة — جميع بياناتك وأعمالك محفوظة، تواصلي مع الإدارة لإعادة التفعيل.'
+          : u.status === 'suspended'
+            ? 'هذا الحساب موقوف حالياً بقرار مالكة المنصة (جميع بياناتك محفوظة).'
+            : 'حسابكِ مسجل وبانتظار موافقة مالكة المنصة أو إدخال كود تفعيل.';
+      const pkgs = Array.isArray(settings.packages) ? settings.packages : [];
+      const pkgsHtml = pkgs.map((p) => `
+        <div style="border:1.5px solid #e9d5ff;border-radius:12px;padding:8px 10px;background:#faf5ff;">
+          <div style="font-weight:900;font-size:12px;color:#0f172a;">${p.name}</div>
+          <div style="font-size:13px;font-weight:900;color:#7c3aed;">${p.price} ${p.currency} <span style="font-size:11px;color:#64748b;">(${p.days} يوم)</span></div>
+        </div>
+      `).join('');
       wrap.innerHTML = `
-        <div id="ayat-gate-card">
+        <div id="ayat-gate-card" style="max-width:520px;">
           <div style="text-align:center;font-size:38px;">🔐</div>
-          <h2 style="text-align:center;margin:6px 0 4px;font-size:19px;">الاشتراك غير مفعّل (${u.name})</h2>
+          <h2 style="text-align:center;margin:6px 0 4px;font-size:19px;">انتهاء التجربة / الاشتراك غير مفعّل (${u.name})</h2>
           <p style="text-align:center;font-size:12.5px;color:#475569;line-height:1.6;">${reasonText}</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;">${pkgsHtml}</div>
           <div id="ayat-g-msg" style="display:none;margin:10px 0;padding:8px 10px;border-radius:12px;font-size:12px;font-weight:700;"></div>
-          <div style="display:grid;gap:8px;margin-top:12px;">
+          <div style="display:grid;gap:8px;margin-top:10px;">
             <input id="ayat-g-redeem" class="ayat-g-inp" placeholder="أدخلي كود الاشتراك (AYAT-...)" dir="ltr" />
             <button id="ayat-g-redeem-btn" class="ayat-g-submit">تفعيل الاشتراك والمتابعة ✓</button>
             <button id="ayat-g-switch-btn" class="ayat-g-btn">تسجيل الخروج / التبديل لحساب آخر</button>
@@ -675,12 +1123,20 @@
         </form>
 
         <form id="ayat-reg-f" style="display:none;gap:9px;font-size:12.5px;">
-          <div><label style="font-weight:700;">الاسم الكامل</label><input id="ag-rg-name" type="text" required minlength="2" class="ayat-g-inp" placeholder="أ. سارة أحمد" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label style="font-weight:700;">الاسم الكامل</label><input id="ag-rg-name" type="text" required minlength="2" class="ayat-g-inp" placeholder="أ. سارة أحمد" /></div>
+            <div><label style="font-weight:700;">نوع الحساب</label>
+              <select id="ag-rg-type" class="ayat-g-inp">
+                <option value="teacher" selected>👩‍🏫 معلم</option>
+                <option value="parent">👨‍👩‍👧 ولي أمر</option>
+              </select>
+            </div>
+          </div>
           <div><label style="font-weight:700;">البريد الإلكتروني</label><input id="ag-rg-email" type="email" required class="ayat-g-inp" placeholder="name@gmail.com" dir="ltr" /></div>
           <div><label style="font-weight:700;">كلمة المرور (6 أحرف فأكثر)</label><input id="ag-rg-pwd" type="password" required minlength="6" class="ayat-g-inp" placeholder="••••••••" dir="ltr" /></div>
           <div><label style="font-weight:700;">كود الاشتراك (اختياري)</label><input id="ag-rg-code" type="text" class="ayat-g-inp" placeholder="AYAT-XXXXXX" dir="ltr" /></div>
           <div style="font-size:11.5px;color:#0f766e;font-weight:800;">${trialLine}</div>
-          <button type="submit" class="ayat-g-submit">إنشاء الحساب والدخول ✨</button>
+          <button type="submit" class="ayat-g-submit">إنشاء الحساب وبدء الـ ${settings.trialDays} أيام المجانية ✨</button>
         </form>
       </div>
     `;
@@ -703,12 +1159,13 @@
 
     document.getElementById('ayat-g-google-btn').onclick = async () => {
       try {
-        const res = await loginWithGoogle();
+        const typeEl = document.getElementById('ag-rg-type');
+        const res = await loginWithGoogle({ accountType: typeEl ? typeEl.value : 'teacher' });
         if (!isUserActive(res)) { renderAuthOverlay(onUnlocked); return; }
         wrap.remove(); applyProtectionLocks(); if (onUnlocked) onUnlocked();
       } catch (err) {
         if (err && err.code === 'FIREBASE_NOT_CONFIGURED') {
-          showMsg('لتفعيل الدخول بحسابات Google بين جميع الأجهزة، أضيفي إعدادات Firebase المجانية في صفحة المالكة (owner.html). التسجيل بالإيميل وكلمة المرور يعمل الآن بالأسفل.', false);
+          showMsg('تسجيل Google بانتظار ربط إعدادات مشروع Firebase.', true);
         } else {
           showMsg(err.message || 'تعذر تسجيل الدخول عبر Google', true);
         }
@@ -732,6 +1189,7 @@
       try {
         const res = await registerEmail({
           name: document.getElementById('ag-rg-name').value,
+          accountType: document.getElementById('ag-rg-type')?.value || 'teacher',
           email: document.getElementById('ag-rg-email').value,
           password: document.getElementById('ag-rg-pwd').value,
           inviteCode: document.getElementById('ag-rg-code').value
@@ -742,13 +1200,36 @@
     };
   }
 
+  let _expiryWatcherStarted = false;
+  function startExpiryWatcher(onReady) {
+    if (_expiryWatcherStarted) return;
+    _expiryWatcherStarted = true;
+    setInterval(async () => {
+      const u = getCurrentUserSync();
+      if (!u || u.role === 'admin') return;
+      if (_fbDb && _fbMods) {
+        await refreshCurrentUserFromCloud().catch(() => null);
+      }
+      const latest = getCurrentUserSync();
+      if (!latest || !isUserActive(latest)) {
+        applyProtectionLocks();
+        if (!document.getElementById('ayat-gate-backdrop')) {
+          renderAuthOverlay(onReady);
+        }
+      }
+    }, 15000);
+  }
+
   async function requireAuth(opts = {}) {
     await loadFirebaseIfConfigured();
     if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
       enterOwnerDirectly();
+    } else if (_fbDb && _fbMods) {
+      await refreshCurrentUserFromCloud().catch(() => null);
     }
     const u = getCurrentUserSync();
     applyProtectionLocks();
+    startExpiryWatcher(opts.onReady);
     if (!u || !isUserActive(u)) {
       renderAuthOverlay(opts.onReady);
       return false;
@@ -852,6 +1333,8 @@
     saveAllowMap,
     getCodesMap,
     saveCodesMap,
+    getAuditLogs,
+    appendAuditLog,
     normalizeUserStatus,
     getCurrentUserSync,
     isUserActive,
@@ -861,6 +1344,12 @@
     loginWithGoogle,
     redeemActivationCode,
     adminAllowOrBlockEmail,
+    adminStopSubscription,
+    adminReactivateSubscription,
+    adminExtendSubscription,
+    adminGrantFreeDays,
+    adminSuspendOrRestoreAccount,
+    adminActivatePackage,
     loadFirebaseIfConfigured,
     loadMasterBoardJson,
     saveMasterBoardCloud,

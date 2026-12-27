@@ -1,0 +1,23 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "ayat-world",
+        "supportEmail": "othman.mo7ammed457@gmail.com",
+        "authorizedRedirectUris": [
+          "https://ayat-world-edu-2026.firebaseapp.com/__/auth/handler",
+          "https://othmanmo7ammed457-creator.github.io/ayat-world/",
+          "https://ayat-world.netlify.app/",
+          "http://localhost"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "location": "eur3"
+  }
+}
