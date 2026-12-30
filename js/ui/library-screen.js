@@ -42,6 +42,10 @@
     return Boolean(global.AyatDigitalLibrary && global.AyatDigitalLibrary.isAdminUser());
   }
 
+  function canManageBook(book) {
+    return Boolean(global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.canManageBook === 'function' && global.AyatDigitalLibrary.canManageBook(book));
+  }
+
   function isCloudAdminReady() {
     return Boolean(global.AyatDigitalLibrary && global.AyatDigitalLibrary.isCloudAdminReady());
   }
@@ -271,10 +275,29 @@
     const modalHost = document.getElementById('lib-admin-modal-host');
     if (!actionsEl || !bannerSlot || !modalHost) return;
 
-    // Strict DOM exclusion for non-admin visitors, teachers, and students
-    if (!isOwner()) {
-      actionsEl.innerHTML = '';
-      bannerSlot.innerHTML = '';
+    const admin = isOwner();
+
+    if (!admin) {
+      // Logged-in visitors can add PERSONAL books visible ONLY to themselves
+      const curEmail = global.AyatDigitalLibrary && global.AyatDigitalLibrary.getCurrentUserEmail
+        ? global.AyatDigitalLibrary.getCurrentUserEmail()
+        : '';
+      if (curEmail) {
+        actionsEl.innerHTML = `
+          <button type="button" id="lib-add-personal-book-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#ff3d94,#db1d74);box-shadow:0 6px 0 #9d174d;color:#fff;">
+            ➕ إضافة كتابي الخاص
+          </button>
+        `;
+        document.getElementById('lib-add-personal-book-btn').onclick = () => openAdminBookModal(null);
+        bannerSlot.innerHTML = `
+          <div class="lib-private-notice-bar" style="margin-top:12px;">
+            <span>🔒 <strong>خصوصية كتبكِ:</strong> أي كتاب أو مصحف تضيفينه هنا يُحفظ <strong>لكِ وحدكِ</strong> على جهازكِ وحسابكِ ولا يظهر لأي زائر أو طالب أو معلم آخر.</span>
+          </div>
+        `;
+      } else {
+        actionsEl.innerHTML = '';
+        bannerSlot.innerHTML = '';
+      }
       modalHost.innerHTML = '';
       return;
     }
@@ -286,7 +309,7 @@
     `;
     document.getElementById('lib-add-book-btn').onclick = () => openAdminBookModal(null);
 
-    const unsyncedCount = _books.filter((b) => b && !b.cloudSynced).length;
+    const unsyncedCount = _books.filter((b) => b && b.scope !== 'personal' && !b.cloudSynced).length;
     if (unsyncedCount > 0 || !isCloudAdminReady()) {
       bannerSlot.innerHTML = `
         <div class="lib-cloud-banner" style="margin-top:12px;">
@@ -347,7 +370,12 @@
     const admin = isOwner();
 
     const visible = _books.filter((b) => {
-      if (!admin && !b.published) return false;
+      const isPersonal = b.scope === 'personal';
+      if (isPersonal) {
+        if (!canManageBook(b)) return false;
+      } else if (!admin && !b.published) {
+        return false;
+      }
       const normalizedCat = normalizeCategoryId(b.category);
       if (_activeCategory !== 'الكل' && normalizedCat !== _activeCategory) return false;
       if (_searchQuery) {
@@ -365,7 +393,7 @@
           <p style="margin:0;color:#6b7280;font-weight:600;">
             ${admin
               ? 'اضغطي على زر «➕ إضافة كتاب جديد» بالأعلى لرفع مصحف أو كتاب PDF من جهازك مع الغلاف والفهرس التلقائي.'
-              : 'لم تقم إدارة المنصة بنشر كتب متاحة في هذا القسم حتى الآن.'}
+              : 'اضغط على زر «➕ إضافة كتابي الخاص» لإضافة كتاب يظهر لك وحدك، أو انتظر نشر الكتب من إدارة المنصة.'}
           </p>
         </div>
       `;
@@ -376,26 +404,32 @@
       const safeTitle = escHtml(b.title);
       const safeCat = escHtml(normalizeCategoryId(b.category));
       const pagesTxt = `${b.numPages || 1} صفحة`;
+      const isPersonal = b.scope === 'personal';
+      const canManageThis = canManageBook(b);
       const coverHtml = b.coverDataUrl
         ? `<img src="${b.coverDataUrl}" alt="${safeTitle}" class="lib-book-cover-img" loading="lazy" />`
         : `<div class="lib-book-cover-fallback"><div style="font-size:2.4rem;">📖</div><div>${safeTitle}</div></div>`;
 
-      const statusBadge = admin
-        ? `<span class="lib-book-badge-status ${b.published ? 'is-pub' : 'is-hidden'}">${b.published ? '👁️ منشور' : '🔒 مخفي'}</span>`
-        : '';
+      const statusBadge = isPersonal
+        ? `<span class="lib-book-badge-status is-personal">🔒 خاص بك وحدك</span>`
+        : admin
+          ? `<span class="lib-book-badge-status ${b.published ? 'is-pub' : 'is-hidden'}">${b.published ? '👁️ منشور' : '🔒 مخفي'}</span>`
+          : '';
 
-      const adminControls = admin ? `
+      const manageControls = canManageThis ? `
         <div class="lib-book-admin-row">
-          <button type="button" class="lib-mini-btn lib-mini-btn--publish" data-lib-toggle-pub="${escHtml(b.id)}">
-            ${b.published ? '🔒 إخفاء' : '👁️ نشر للطلاب'}
-          </button>
+          ${admin && !isPersonal ? `
+            <button type="button" class="lib-mini-btn lib-mini-btn--publish" data-lib-toggle-pub="${escHtml(b.id)}">
+              ${b.published ? '🔒 إخفاء' : '👁️ نشر للطلاب'}
+            </button>
+          ` : ''}
           <button type="button" class="lib-mini-btn" data-lib-edit="${escHtml(b.id)}">✏️ تعديل</button>
           <button type="button" class="lib-mini-btn lib-mini-btn--danger" data-lib-delete="${escHtml(b.id)}">🗑️</button>
         </div>
       ` : '';
 
       return `
-        <article class="lib-book-card" data-lib-card="${escHtml(b.id)}">
+        <article class="lib-book-card" data-lib-card="${escHtml(b.id)}" data-lib-scope="${isPersonal ? 'personal' : 'academy'}">
           <div class="lib-book-cover-wrap" data-lib-open="${escHtml(b.id)}">
             ${coverHtml}
             ${statusBadge}
@@ -405,7 +439,7 @@
           <h3 class="lib-book-title">${safeTitle}</h3>
           <div class="lib-book-actions">
             <button type="button" class="btn-3d btn-sm btn-3d--sky" data-lib-open="${escHtml(b.id)}" style="width:100%;">📖 فتح وتصفح الكتاب</button>
-            ${adminControls}
+            ${manageControls}
           </div>
         </article>
       `;
@@ -434,31 +468,31 @@
           }
         };
       });
-
-      grid.querySelectorAll('[data-lib-edit]').forEach((el) => {
-        el.onclick = () => {
-          const id = el.getAttribute('data-lib-edit');
-          const book = _books.find((x) => x.id === id);
-          if (book) openAdminBookModal(book);
-        };
-      });
-
-      grid.querySelectorAll('[data-lib-delete]').forEach((el) => {
-        el.onclick = async () => {
-          const id = el.getAttribute('data-lib-delete');
-          const book = _books.find((x) => x.id === id);
-          if (!book) return;
-          if (!global.confirm(`هل تريدين حذف «${book.title}» نهائياً من المكتبة؟`)) return;
-          el.disabled = true;
-          try {
-            await global.AyatDigitalLibrary.deleteBook(id);
-            await refreshLibrary();
-          } catch (err) {
-            alert(err && err.message ? err.message : 'تعذر حذف الكتاب.');
-          }
-        };
-      });
     }
+
+    grid.querySelectorAll('[data-lib-edit]').forEach((el) => {
+      el.onclick = () => {
+        const id = el.getAttribute('data-lib-edit');
+        const book = _books.find((x) => x.id === id);
+        if (book && canManageBook(book)) openAdminBookModal(book);
+      };
+    });
+
+    grid.querySelectorAll('[data-lib-delete]').forEach((el) => {
+      el.onclick = async () => {
+        const id = el.getAttribute('data-lib-delete');
+        const book = _books.find((x) => x.id === id);
+        if (!book || !canManageBook(book)) return;
+        if (!global.confirm(`هل تريد حذف «${book.title}» نهائياً؟`)) return;
+        el.disabled = true;
+        try {
+          await global.AyatDigitalLibrary.deleteBook(id);
+          await refreshLibrary();
+        } catch (err) {
+          alert(err && err.message ? err.message : 'تعذر حذف الكتاب.');
+        }
+      };
+    });
   }
 
   /* =========================================================
@@ -466,7 +500,12 @@
   ========================================================= */
 
   function openAdminBookModal(existingBook) {
-    if (!isOwner()) return;
+    const admin = isOwner();
+    const curEmail = global.AyatDigitalLibrary && global.AyatDigitalLibrary.getCurrentUserEmail
+      ? global.AyatDigitalLibrary.getCurrentUserEmail()
+      : '';
+    if (!admin && !curEmail) return;
+    if (existingBook && !canManageBook(existingBook)) return;
     _editingBookId = existingBook ? existingBook.id : null;
     _inspectedDraft = existingBook
       ? {
@@ -515,6 +554,12 @@
           </div>
 
           <form id="lib-book-form" class="lib-form-grid">
+            ${!admin ? `
+              <div class="lib-modal-private-alert" id="lib-personal-privacy-alert">
+                <strong>🔒 تنبيه الخصوصية — كتاب خاص بك وحدك:</strong>
+                هذا الكتاب يُضاف في حسابك على جهازك فقط، ولا يظهر لأي زائر أو طالب أو معلم آخر، ولا يمكن نشره للآخرين.
+              </div>
+            ` : ''}
             ${existingBook ? '' : `
               <div>
                 <label class="lib-field-label" for="lib-pdf-file-inp">📄 ملف الكتاب أو المصحف (PDF من الكمبيوتر) *</label>
@@ -546,12 +591,18 @@
               </div>
             </div>
 
-            <div>
-              <label style="display:flex;align-items:center;gap:8px;font-weight:900;color:#065f46;cursor:pointer;background:#ecfdf5;border:1.5px solid #86efac;padding:10px 12px;border-radius:12px;">
-                <input type="checkbox" id="lib-book-pub-chk" ${(existingBook ? existingBook.published : true) ? 'checked' : ''} />
-                <span>👁️ السماح للطلاب والمعلمين بتصفح الكتاب في المكتبة</span>
-              </label>
-            </div>
+            ${admin ? `
+              <div>
+                <label style="display:flex;align-items:center;gap:8px;font-weight:900;color:#065f46;cursor:pointer;background:#ecfdf5;border:1.5px solid #86efac;padding:10px 12px;border-radius:12px;">
+                  <input type="checkbox" id="lib-book-pub-chk" ${(existingBook ? existingBook.published : true) ? 'checked' : ''} />
+                  <span>👁️ السماح للطلاب والمعلمين بتصفح الكتاب في المكتبة</span>
+                </label>
+              </div>
+            ` : `
+              <div style="font-weight:800;font-size:0.86rem;color:#6d28d9;background:#f5f3ff;border:1.5px solid #c4b5fd;padding:9px 12px;border-radius:12px;">
+                🔒 هذا الكتاب محفوظ لك وحدك فقط ولن يظهر لأي شخص آخر.
+              </div>
+            `}
 
             <div>
               <label class="lib-field-label" for="lib-book-outline-inp">📑 الفهرس الجانبي (كل سطر: العنوان | رقم الصفحة)</label>
@@ -658,7 +709,8 @@
         if (prog) prog.textContent = '⚠️ من فضلكِ اختاري القسم الذي ينزل فيه الكتاب (المصحف أو نور البيان أو القصص).';
         return;
       }
-      const published = document.getElementById('lib-book-pub-chk').checked;
+      const pubChk = document.getElementById('lib-book-pub-chk');
+      const published = admin && pubChk ? pubChk.checked : false;
       const outline = parseOutlineText(
         document.getElementById('lib-book-outline-inp').value,
         _inspectedDraft ? _inspectedDraft.numPages : 5000
@@ -718,10 +770,10 @@
     document.getElementById('lib-reader-view').classList.remove('hidden');
     document.getElementById('lib-reader-book-title').textContent = book.title || 'كتاب PDF';
 
-    // Admin-only quick button to edit TOC inside sidebar
+    // Quick edit TOC button for whoever owns/manages this book
     const adminTocSlot = document.getElementById('lib-sidebar-admin-slot');
     if (adminTocSlot) {
-      if (isOwner()) {
+      if (canManageBook(_currentBook)) {
         adminTocSlot.innerHTML = `<button type="button" id="lib-edit-toc-btn" class="lib-mini-btn" style="padding:3px 8px;font-size:0.74rem;">✏️ تعديل</button>`;
         document.getElementById('lib-edit-toc-btn').onclick = () => openAdminBookModal(_currentBook);
       } else {

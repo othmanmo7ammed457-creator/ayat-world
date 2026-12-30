@@ -15,12 +15,27 @@
   const BOOKS_COL = 'ayat_library_books';
   const CHUNKS_COL = 'ayat_library_chunks';
 
+  function getCurrentUserEmail() {
+    const u = global.AyatAuthGate && typeof global.AyatAuthGate.getCurrentUserSync === 'function'
+      ? global.AyatAuthGate.getCurrentUserSync()
+      : null;
+    return u && u.email ? String(u.email).trim().toLowerCase() : '';
+  }
+
   function isAdminUser() {
     return Boolean(global.AyatAuthGate && typeof global.AyatAuthGate.isOwner === 'function' && global.AyatAuthGate.isOwner());
   }
 
   function isCloudAdminReady() {
     return Boolean(global.AyatAuthGate && typeof global.AyatAuthGate.isCloudAdminVerified === 'function' && global.AyatAuthGate.isCloudAdminVerified());
+  }
+
+  function canManageBook(book) {
+    if (!book) return false;
+    const scope = book.scope === 'personal' ? 'personal' : 'academy';
+    if (isAdminUser()) return scope !== 'personal';
+    const curEmail = getCurrentUserEmail();
+    return scope === 'personal' && Boolean(curEmail) && String(book.ownerEmail || '').trim().toLowerCase() === curEmail;
   }
 
   function assertAdminAction(actionLabel) {
@@ -397,7 +412,10 @@
   }
 
   async function saveNewBook({ title, category, file, coverFile, outline, published }, onProgress) {
-    assertAdminAction('إضافة كتاب جديد');
+    const curEmail = getCurrentUserEmail();
+    if (!curEmail) throw new Error('يجب تسجيل الدخول أولاً لإضافة كتاب.');
+    const admin = isAdminUser();
+    const scope = admin ? 'academy' : 'personal';
     if (!file) throw new Error('يرجى اختيار ملف PDF من جهازك أولاً.');
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) throw new Error('يرجى كتابة اسم الكتاب أو المصحف.');
@@ -416,19 +434,22 @@
     const finalOutline = Array.isArray(outline) && outline.length
       ? sanitizeOutline(outline, inspected.numPages)
       : inspected.outline;
-    const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES);
+    const totalChunks = admin ? Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES) : 0;
     const nowIso = new Date().toISOString();
-    const id = 'lib-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    const id = (admin ? 'lib-' : 'plib-') + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
     const record = {
       id,
+      scope,
+      ownerEmail: curEmail,
       title: cleanTitle.slice(0, 200),
-      category: String(category || 'المصاحف والتجويد').trim().slice(0, 80) || 'المصاحف والتجويد',
+      category: String(category || 'المصحف').trim().slice(0, 80) || 'المصحف',
       fileName: String(file.name || 'book.pdf').slice(0, 255),
       coverDataUrl,
       numPages: inspected.numPages,
       outline: finalOutline,
-      published: published !== false,
+      // Strict privacy lock: visitor personal books NEVER publish to others
+      published: admin ? (published !== false) : false,
       totalChunks,
       sizeBytes: bytes.byteLength,
       currentPage: 1,
@@ -439,24 +460,30 @@
     };
 
     await idbPut(record);
-    let cloudRes = { synced: false, reason: 'local_only' };
-    try {
-      cloudRes = await pushBookRecordToCloud(record, onProgress);
-    } catch (err) {
-      cloudRes = { synced: false, reason: err && err.message ? err.message : 'cloud_error' };
+    let cloudRes = { synced: false, reason: admin ? 'local_only' : 'personal_local_only' };
+    if (admin) {
+      try {
+        cloudRes = await pushBookRecordToCloud(record, onProgress);
+      } catch (err) {
+        cloudRes = { synced: false, reason: err && err.message ? err.message : 'cloud_error' };
+      }
     }
     return { book: await idbGet(id), cloud: cloudRes };
   }
 
   async function updateBookMetadata(bookId, patch) {
-    assertAdminAction('تعديل بيانات الكتاب');
     const rec = await idbGet(bookId);
     let baseRec = rec;
     if (!baseRec) {
-      const all = await listBooks({ includeUnpublished: true });
+      const all = await listBooks();
       baseRec = all.find((x) => x.id === bookId);
       if (!baseRec) throw new Error('الكتاب غير موجود.');
     }
+    if (!canManageBook(baseRec)) {
+      throw new Error('غير مصرح: لا يمكنك تعديل كتب الأكاديمية أو كتب المستخدمين الآخرين.');
+    }
+    const admin = isAdminUser();
+    const scope = baseRec.scope === 'personal' ? 'personal' : 'academy';
     let nextCover = baseRec.coverDataUrl || '';
     if (patch.coverFile) {
       nextCover = await compressCoverImageFile(patch.coverFile);
@@ -466,57 +493,72 @@
     const nowIso = new Date().toISOString();
     const updated = {
       ...baseRec,
+      scope,
+      ownerEmail: baseRec.ownerEmail || getCurrentUserEmail(),
       title: patch.title !== undefined ? String(patch.title).trim().slice(0, 200) || baseRec.title : baseRec.title,
       category: patch.category !== undefined ? String(patch.category).trim().slice(0, 80) || baseRec.category : baseRec.category,
       coverDataUrl: nextCover,
       outline: patch.outline !== undefined ? sanitizeOutline(patch.outline, baseRec.numPages || 1) : baseRec.outline,
-      published: patch.published !== undefined ? Boolean(patch.published) : Boolean(baseRec.published),
+      published: admin && scope === 'academy'
+        ? (patch.published !== undefined ? Boolean(patch.published) : Boolean(baseRec.published))
+        : false,
       updatedAt: nowIso
     };
     if (updated.data) {
       await idbPut(updated);
     }
     let cloudUpdated = false;
-    const fb = await getFbCtx();
-    if (fb && isCloudAdminReady()) {
-      const meta = toCloudMetaDoc(updated);
-      await fb.mods.setDoc(fb.mods.doc(fb.db, BOOKS_COL, bookId), meta);
-      if (patch.published !== undefined && updated.totalChunks > 0) {
-        const pubFlag = Boolean(updated.published);
-        for (let i = 0; i < updated.totalChunks; i++) {
-          const cid = `${bookId}_c${i}`;
-          await fb.mods.setDoc(
-            fb.mods.doc(fb.db, CHUNKS_COL, cid),
-            { published: pubFlag, updatedAt: nowIso },
-            { merge: true }
-          ).catch(() => {});
+    if (admin && scope === 'academy') {
+      const fb = await getFbCtx();
+      if (fb && isCloudAdminReady()) {
+        const meta = toCloudMetaDoc(updated);
+        await fb.mods.setDoc(fb.mods.doc(fb.db, BOOKS_COL, bookId), meta);
+        if (patch.published !== undefined && updated.totalChunks > 0) {
+          const pubFlag = Boolean(updated.published);
+          for (let i = 0; i < updated.totalChunks; i++) {
+            const cid = `${bookId}_c${i}`;
+            await fb.mods.setDoc(
+              fb.mods.doc(fb.db, CHUNKS_COL, cid),
+              { published: pubFlag, updatedAt: nowIso },
+              { merge: true }
+            ).catch(() => {});
+          }
         }
+        if (updated.data) {
+          await idbPut({ ...updated, cloudSynced: true });
+        }
+        cloudUpdated = true;
       }
-      if (updated.data) {
-        await idbPut({ ...updated, cloudSynced: true });
-      }
-      cloudUpdated = true;
     }
     return { book: updated, cloudUpdated };
   }
 
   async function deleteBook(bookId) {
-    assertAdminAction('حذف الكتاب');
     const localRec = await idbGet(bookId).catch(() => null);
+    const admin = isAdminUser();
+    if (localRec) {
+      if (!canManageBook(localRec)) {
+        throw new Error('غير مصرح: لا يمكنك حذف كتب الأكاديمية أو كتب المستخدمين الآخرين.');
+      }
+    } else if (!admin) {
+      throw new Error('غير مصرح: لا يمكنك حذف كتب الأكاديمية.');
+    }
     await idbDelete(bookId).catch(() => {});
-    const fb = await getFbCtx();
-    if (fb && isCloudAdminReady()) {
-      const { db, mods } = fb;
-      const chunkCount = (localRec && localRec.totalChunks) ? localRec.totalChunks : 0;
-      let maxChunks = chunkCount;
-      if (!maxChunks) {
-        const snap = await mods.getDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => null);
-        if (snap && snap.exists()) maxChunks = Number(snap.data().totalChunks || 0);
+    if (admin && (!localRec || localRec.scope !== 'personal')) {
+      const fb = await getFbCtx();
+      if (fb && isCloudAdminReady()) {
+        const { db, mods } = fb;
+        const chunkCount = (localRec && localRec.totalChunks) ? localRec.totalChunks : 0;
+        let maxChunks = chunkCount;
+        if (!maxChunks) {
+          const snap = await mods.getDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => null);
+          if (snap && snap.exists()) maxChunks = Number(snap.data().totalChunks || 0);
+        }
+        for (let i = 0; i < maxChunks; i++) {
+          await mods.deleteDoc(mods.doc(db, CHUNKS_COL, `${bookId}_c${i}`)).catch(() => {});
+        }
+        await mods.deleteDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => {});
       }
-      for (let i = 0; i < maxChunks; i++) {
-        await mods.deleteDoc(mods.doc(db, CHUNKS_COL, `${bookId}_c${i}`)).catch(() => {});
-      }
-      await mods.deleteDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => {});
     }
     return true;
   }
@@ -530,7 +572,7 @@
       }
     }
     const localAll = await idbGetAll();
-    const pending = localAll.filter((b) => b && b.data && !b.cloudSynced);
+    const pending = localAll.filter((b) => b && b.data && !b.cloudSynced && b.scope !== 'personal');
     let syncedCount = 0;
     for (const book of pending) {
       const res = await pushBookRecordToCloud(book, onProgress);
@@ -541,23 +583,30 @@
 
   async function listBooks() {
     const admin = isAdminUser();
+    const curEmail = getCurrentUserEmail();
     const byId = new Map();
 
-    // 1. Local IndexedDB books
+    // 1. Local IndexedDB books (strict isolation for personal visitor books)
     try {
       const localList = await idbGetAll();
       for (const b of localList) {
         if (!b || !b.id) continue;
-        if (!admin && !b.published) continue;
+        const scope = b.scope === 'personal' ? 'personal' : 'academy';
+        if (scope === 'personal') {
+          if (!curEmail || String(b.ownerEmail || '').trim().toLowerCase() !== curEmail) continue;
+        } else {
+          if (!admin && !b.published) continue;
+        }
         byId.set(b.id, {
           ...b,
+          scope,
           hasLocalBytes: Boolean(b.data && b.data.byteLength),
           data: undefined // keep metadata lightweight in list
         });
       }
     } catch (_e) {}
 
-    // 2. Cloud Firestore books
+    // 2. Cloud Firestore Academy books
     try {
       const fb = await getFbCtx();
       if (fb && fb.auth && fb.auth.currentUser) {
@@ -575,6 +624,7 @@
             const prev = byId.get(d.id);
             byId.set(d.id, {
               ...d,
+              scope: 'academy',
               hasLocalBytes: prev ? prev.hasLocalBytes : false,
               currentPage: prev ? prev.currentPage : 1,
               cloudSynced: true
@@ -589,7 +639,12 @@
 
   async function getBookBytes(book, onProgress) {
     if (!book || !book.id) throw new Error('بيانات الكتاب غير مكتملة.');
-    if (!isAdminUser() && !book.published) {
+    const curEmail = getCurrentUserEmail();
+    if (book.scope === 'personal') {
+      if (!curEmail || String(book.ownerEmail || '').trim().toLowerCase() !== curEmail) {
+        throw new Error('هذا الكتاب خاص بصاحبه فقط ولا يمكن فتحه.');
+      }
+    } else if (!isAdminUser() && !book.published) {
       throw new Error('هذا الكتاب غير متاح للعرض حالياً.');
     }
     const localRec = await idbGet(book.id).catch(() => null);
@@ -667,8 +722,10 @@
   }
 
   global.AyatDigitalLibrary = {
+    getCurrentUserEmail,
     isAdminUser,
     isCloudAdminReady,
+    canManageBook,
     ensurePdfJs,
     inspectPdfBytes,
     compressCoverImageFile,

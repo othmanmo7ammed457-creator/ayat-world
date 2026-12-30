@@ -66,6 +66,38 @@
   font-size: 0.9rem;
 }
 
+.lib-private-notice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f5f3ff, #ede9fe);
+  border: 2px solid #a78bfa;
+  color: #4c1d95;
+  font-weight: 800;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.lib-modal-private-alert {
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #f5f3ff;
+  border: 2px solid #8b5cf6;
+  color: #4c1d95;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.lib-book-badge-status.is-personal {
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1.5px solid #a78bfa;
+}
+
 .lib-filter-bar {
   display: flex;
   flex-wrap: wrap;
