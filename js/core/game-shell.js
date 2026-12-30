@@ -250,7 +250,11 @@
     document.getElementById('game-retry-btn')?.addEventListener('click', () => launchGame(_currentGameId));
     document.getElementById('game-back-btn')?.addEventListener('click', () => {
       destroyActiveGame();
-      global.RNChildHub.openHub();
+      if (global.RNChildHub && global.RNChildHub.openHub) global.RNChildHub.openHub();
+      else {
+        global.RNApp.showView('start');
+        global.RNStartScreen.render();
+      }
     });
     document.getElementById('game-diff-select')?.addEventListener('change', (e) => {
       _currentDifficulty = e.target.value;
@@ -288,7 +292,11 @@
     document.getElementById('cel-hub-btn')?.addEventListener('click', () => {
       document.getElementById('celebration-modal').classList.add('hidden');
       destroyActiveGame();
-      global.RNChildHub.openHub();
+      if (global.RNChildHub && global.RNChildHub.openHub) global.RNChildHub.openHub();
+      else {
+        global.RNApp.showView('start');
+        global.RNStartScreen.render();
+      }
     });
   }
 

@@ -1292,7 +1292,7 @@
         <div style="text-align:center;margin-bottom:12px;">
           <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:#fce7f3;color:#9d174d;font-size:11.5px;font-weight:900;">✨ منصة ayat-world التفاعلية المحمية</div>
           <h2 style="margin:8px 0 4px;font-size:20px;">تسجيل الدخول للمنصة</h2>
-          <p style="margin:0;font-size:12px;color:#64748b;">السبورة الذكية 3D • عالم الطفل التفاعلي • كل القراء</p>
+          <p style="margin:0;font-size:12px;color:#64748b;">السبورة الذكية 3D • المكتبة الإلكترونية • كل القراء</p>
         </div>
         <div id="ayat-g-msg" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:12px;font-size:12px;font-weight:700;"></div>
 

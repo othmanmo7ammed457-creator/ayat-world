@@ -6,7 +6,7 @@
 
   function openTeacherPanel() {
     global.RNStartScreen.disposeStartScene();
-    global.RNChildHub.disposeHubScene();
+    if (global.RNChildHub && global.RNChildHub.disposeHubScene) global.RNChildHub.disposeHubScene();
     global.RNGameShell.destroyActiveGame();
     global.RNApp.showView('teacher');
     render();

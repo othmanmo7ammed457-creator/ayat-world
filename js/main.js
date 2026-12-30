@@ -7,7 +7,7 @@
   let _toastTimer = 0;
 
   function showView(viewName) {
-    ['start', 'hub', 'game', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
+    ['start', 'game', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== viewName);
     });
@@ -46,18 +46,14 @@
   function bindGlobalUi() {
     document.getElementById('nav-home-btn')?.addEventListener('click', () => {
       global.RNGameShell.destroyActiveGame();
-      global.RNChildHub.disposeHubScene();
       showView('start');
       global.RNStartScreen.render();
     });
 
-    document.getElementById('nav-child-hub-btn')?.addEventListener('click', () => global.RNChildHub.openHub());
-    document.getElementById('btn-enter-adventure')?.addEventListener('click', () => global.RNChildHub.openHub());
     document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('nav-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
     document.getElementById('nav-library-btn')?.addEventListener('click', () => {
       global.RNGameShell.destroyActiveGame();
-      global.RNChildHub.disposeHubScene();
       showView('library');
       if (global.AyatLibraryScreen && typeof global.AyatLibraryScreen.refreshLibrary === 'function') {
         global.AyatLibraryScreen.refreshLibrary();
@@ -65,7 +61,6 @@
     });
     document.getElementById('nav-ceremony-btn')?.addEventListener('click', () => {
       global.RNGameShell.destroyActiveGame();
-      global.RNChildHub.disposeHubScene();
       showView('ceremony');
       if (global.AyatCeremonyScreen && typeof global.AyatCeremonyScreen.refreshCeremony === 'function') {
         global.AyatCeremonyScreen.refreshCeremony();
@@ -133,7 +128,7 @@
       document.getElementById('add-child-modal').classList.add('hidden');
       refreshTopBar();
       global.RNStartScreen.render();
-      showToast('تم إنشاء عالم الطفل المستقل بنجاح!', 'success');
+      showToast('تم إنشاء ملف الطفل المستقل بنجاح!', 'success');
     });
   }
 
@@ -193,7 +188,6 @@
         global.location.reload();
       }
     });
-    global.RNChildHub.bindHubControls();
     global.RNTeacherPanel.bindEvents();
     global.RNGameShell.bindShellControls();
     refreshTopBar();

@@ -14,7 +14,6 @@
   <link rel="stylesheet" href="css/whiteboard.css?v=20261230e" />
   <link rel="stylesheet" href="css/library.css?v=20261230g" />
   <link rel="stylesheet" href="css/ceremony.css?v=20261230e" />
-  <link rel="stylesheet" href="css/listen-letter-3d.css?v=20261230e" />
 </head>
 <body>
 
@@ -37,7 +36,6 @@
         <span class="star-counter">⭐ <span id="nav-active-stars">0</span></span>
       </div>
       <button type="button" id="nav-home-btn" class="btn-3d btn-sm btn-3d--soft">🏠 البداية</button>
-      <button type="button" id="nav-child-hub-btn" class="btn-3d btn-sm btn-3d--sky">🏝️ عالم الطفل</button>
       <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
       <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 السبورة الذكية</button>
       <button type="button" id="nav-library-btn" class="btn-3d btn-sm btn-3d--sky">📚 المكتبة الإلكترونية</button>
@@ -87,37 +85,6 @@
         <div id="start-child-cards" class="child-cards-list"></div>
       </aside>
     </div>
-  </section>
-
-  <!-- الشاشة 2: عالم الطفل الشخصي (جزيرة 3D + 20 لعبة حقيقية) -->
-  <section id="screen-hub" class="screen child-hub-screen hidden">
-    <div class="hub-personal-banner">
-      <div class="hub-hero-visual">
-        <img id="hub-hero-full" class="hub-hero-sprite anim-float" src="assets/images/char-noor-full.png" alt="شخصية الطفل" />
-        <img id="hub-comp-full" class="hub-comp-sprite" src="assets/images/comp-turtle.png" alt="المرافق" />
-      </div>
-
-      <div class="hub-progress-summary">
-        <h2 id="hub-child-title">عالم مغامرات الطفل</h2>
-        <div id="hub-kpis" class="hub-kpis"></div>
-        <div class="progress-track"><div id="hub-progress-fill" class="progress-fill" style="width:10%;"></div></div>
-        <div id="hub-review-banner" class="teacher-notice hidden" style="margin:8px 0 0;"></div>
-      </div>
-
-      <div>
-        <img id="hub-rank-badge" src="assets/images/badge-explorer.png" alt="وسام المستوى" style="width:82px;height:82px;object-fit:contain;" />
-      </div>
-    </div>
-
-    <!-- لعبة 3D التفاعلية: اسمع واختار الحرف في عالم الطفل -->
-    <div id="hub-listen-letter-game"></div>
-
-    <div class="games-filter-bar hidden" id="hub-extra-games-bar">
-      <h2 style="margin:0;font-size:1.2rem;font-weight:900;">🎯 ساحة الألعاب والمغامرات</h2>
-      <div id="hub-filter-pills" class="filter-pills"></div>
-    </div>
-
-    <div id="hub-games-grid" class="games-grid"></div>
   </section>
 
   <!-- الشاشة 3: ساحة اللعب التفاعلية الموحدة للألعاب العشرين -->
@@ -571,7 +538,7 @@
   <script src="data/surahs-meta.js"></script>
   <script src="data/game-catalog.js"></script>
   <script src="data/reciters-catalog.js"></script>
-  <script src="js/auth-gate.js?v=20261230e"></script>
+  <script src="js/auth-gate.js?v=20261230k"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261230e"></script>
 
   <!-- النواة -->
@@ -584,18 +551,16 @@
   <script src="js/core/audio-manager.js"></script>
   <script src="js/core/scene3d-engine.js"></script>
   <script src="js/core/models3d.js"></script>
-  <script src="js/core/game-shell.js"></script>
+  <script src="js/core/game-shell.js?v=20261230k"></script>
 
   <!-- الواجهات -->
   <script src="js/ui/start-screen.js?v=20261230e"></script>
-  <script src="js/ui/child-hub.js?v=20261230e"></script>
-  <script src="js/ui/teacher-panel.js?v=20261230e"></script>
+  <script src="js/ui/teacher-panel.js?v=20261230k"></script>
   <script src="js/ui/library-screen.js?v=20261230j"></script>
   <script src="js/ui/ceremony-screen.js?v=20261230e"></script>
 
-  <!-- أدوات التحديات والألعاب 3D -->
+  <!-- أدوات التحديات -->
   <script src="js/games/challenge-utils.js"></script>
-  <script src="js/games/listen-choose-letter-3d.js?v=20261230e"></script>
 
   <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
   <script src="js/whiteboard/wb-i18n.js"></script>
@@ -611,6 +576,6 @@
   <script src="js/whiteboard/wb-canvas.js"></script>
   <script src="js/whiteboard/wb-app.js"></script>
 
-  <script src="js/main.js?v=20261230e"></script>
+  <script src="js/main.js?v=20261230k"></script>
 </body>
 </html>
