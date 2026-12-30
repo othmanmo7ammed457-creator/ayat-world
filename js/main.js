@@ -137,8 +137,6 @@
     global.AyatAuthGate.applyProtectionLocks();
     const owner = global.AyatAuthGate.isOwner();
     const u = global.AyatAuthGate.getCurrentUserSync();
-    const acadBtn = document.getElementById('nav-academy-btn');
-    if (acadBtn) acadBtn.href = 'academy.html';
     const userPill = document.getElementById('nav-user-pill');
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (userPill) {
