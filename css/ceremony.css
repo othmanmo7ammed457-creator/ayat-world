@@ -1,0 +1,347 @@
+/* =========================================================
+   حفل تكريم الطلاب (Student Honoring Ceremony 🏆🎓🎉)
+   3D Festive Stage, Podium, Prize Chest, Fireworks & Certificates
+========================================================= */
+
+#screen-ceremony {
+  padding-bottom: 38px;
+}
+
+.cer-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.cer-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 244, 214, 0.94));
+  border: 2.5px solid #fbbf24;
+  border-radius: 26px;
+  box-shadow: 0 12px 32px rgba(217, 119, 6, 0.16);
+}
+
+.cer-hero-title {
+  margin: 0;
+  font-size: 1.48rem;
+  font-weight: 900;
+  color: #831843;
+}
+
+.cer-hero-sub {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.cer-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.cer-builder-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 2.5px solid #fbcfe8;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 10px 26px rgba(219, 29, 116, 0.11);
+  display: grid;
+  gap: 11px;
+}
+
+.cer-field-label {
+  display: block;
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: #831843;
+  margin-bottom: 4px;
+}
+
+.cer-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid #fbcfe8;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #1f2937;
+  background: #fff;
+}
+
+/* Grand Stage Canvas */
+.cer-stage-card {
+  position: relative;
+  border-radius: 28px;
+  padding: 26px 22px 24px;
+  background: radial-gradient(circle at 50% 15%, #fff0f7 0%, #ffd9ea 45%, #f9a8d4 100%);
+  border: 3px solid #f59e0b;
+  box-shadow: 0 18px 46px rgba(157, 23, 77, 0.22), inset 0 0 40px rgba(255, 215, 0, 0.25);
+  overflow: hidden;
+  min-height: 490px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: center;
+}
+
+.cer-confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.cer-curtain-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  background: repeating-linear-gradient(
+    90deg,
+    #db1d74 0px,
+    #db1d74 34px,
+    #fbbf24 34px,
+    #fbbf24 44px,
+    #ec4899 44px,
+    #ec4899 78px
+  );
+  border-bottom: 3px solid #d97706;
+  z-index: 3;
+}
+
+.cer-stage-content {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.cer-badge-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.96rem;
+  box-shadow: 0 6px 18px rgba(217, 119, 6, 0.35);
+}
+
+.cer-honoree-name {
+  margin: 0;
+  font-size: 2.15rem;
+  font-weight: 900;
+  color: #831843;
+  text-shadow: 0 3px 0 #fff, 0 8px 18px rgba(157, 23, 77, 0.22);
+}
+
+.cer-achievement-pill {
+  padding: 6px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #f472b6;
+  color: #9d174d;
+  font-weight: 800;
+  font-size: 0.98rem;
+}
+
+/* 3D Interactive Gift Box & Crown Reveal */
+.cer-centerpiece {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 6px 0;
+}
+
+.cer-gift-btn {
+  width: 130px;
+  height: 130px;
+  border-radius: 26px;
+  border: 3px solid #fbbf24;
+  background: linear-gradient(145deg, #ff3d94, #be185d);
+  color: #fff;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-shadow: 0 10px 0 #831843, 0 18px 30px rgba(157, 23, 77, 0.3);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  animation: cerBounceGift 2s ease-in-out infinite;
+}
+
+.cer-gift-btn:hover {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.cer-gift-btn.is-opened {
+  animation: none;
+  background: linear-gradient(145deg, #fef3c7, #fde68a);
+  color: #92400e;
+  box-shadow: 0 8px 0 #d97706, 0 16px 28px rgba(217, 119, 6, 0.28);
+}
+
+@keyframes cerBounceGift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(-2deg); }
+}
+
+/* Podium View */
+.cer-podium-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 580px;
+  margin-top: 8px;
+}
+
+.cer-podium-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cer-podium-name {
+  background: #fff;
+  border: 2px solid #fbcfe8;
+  border-radius: 14px;
+  padding: 6px 10px;
+  font-weight: 900;
+  font-size: 0.88rem;
+  color: #831843;
+  width: 100%;
+}
+
+.cer-podium-block {
+  width: 100%;
+  border-radius: 16px 16px 8px 8px;
+  color: #fff;
+  font-weight: 900;
+  font-size: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
+}
+
+.cer-podium-1 .cer-podium-block {
+  height: 112px;
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+}
+
+.cer-podium-2 .cer-podium-block {
+  height: 84px;
+  background: linear-gradient(180deg, #94a3b8, #475569);
+}
+
+.cer-podium-3 .cer-podium-block {
+  height: 66px;
+  background: linear-gradient(180deg, #fb923c, #c2410c);
+}
+
+.cer-fx-bar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Certificate Card Preview */
+.cer-cert-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 2.5px solid #fbbf24;
+  border-radius: 24px;
+  padding: 18px;
+  box-shadow: 0 12px 30px rgba(217, 119, 6, 0.13);
+  display: grid;
+  gap: 14px;
+}
+
+.cer-cert-preview-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid #fde68a;
+  background: #fffdf5;
+  text-align: center;
+}
+
+.cer-cert-preview-wrap canvas {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+/* Honor Roll Archive */
+.cer-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 14px;
+}
+
+.cer-archive-item {
+  background: #fff;
+  border: 2px solid #ffd6e8;
+  border-radius: 20px;
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+  box-shadow: 0 8px 20px rgba(157, 23, 77, 0.08);
+}
+
+@media (max-width: 920px) {
+  .cer-layout {
+    grid-template-columns: 1fr;
+  }
+  .cer-honoree-name {
+    font-size: 1.65rem;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #cer-cert-canvas, #cer-cert-canvas * {
+    visibility: visible !important;
+  }
+  #cer-cert-canvas {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    z-index: 99999 !important;
+  }
+}

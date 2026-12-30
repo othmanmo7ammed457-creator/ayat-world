@@ -18,13 +18,18 @@
       try { _hubHost.dispose(); } catch (_e) {}
       _hubHost = null;
     }
+    if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
+      try { global.AyatListenLetterGame.dispose(); } catch (_e) {}
+    }
   }
 
   function openHub() {
     global.RNStartScreen.disposeStartScene();
     global.RNApp.showView('hub');
     renderHubSummary();
-    renderHub3DWorld();
+    if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInChildHub === 'function') {
+      global.AyatListenLetterGame.mountInChildHub();
+    }
     renderGameCards();
   }
 
@@ -262,14 +267,11 @@
 
     const child = global.RNProfiles.getActiveChild();
     const catalog = global.RNGameCatalog || [];
+    const bar = document.getElementById('hub-extra-games-bar');
+    if (bar) bar.classList.toggle('hidden', !catalog.length);
     if (!catalog.length) {
       if (filterBar) filterBar.innerHTML = '';
-      grid.innerHTML = `
-        <div class="quran-verse-card" style="grid-column:1 / -1;padding:28px;">
-          <h3 style="margin:0 0 8px;color:#0F2942;">عالم المغامرات فارغ حالياً</h3>
-          <p style="margin:0;color:#47637D;">تم حذف الألعاب السابقة بالكامل، وهذه المساحة مهيأة وجاهزة لإضافة ألعابكِ الجديدة حسب تصميمكِ.</p>
-        </div>
-      `;
+      grid.innerHTML = '';
       return;
     }
     const cats = ['الكل', 'ترتيب', 'توجيه', 'استكشاف', 'إتقان', 'ذاكرة', 'تركيب', 'تسميع', 'استماع', 'نمو'];

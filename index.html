@@ -8,10 +8,13 @@
   <meta http-equiv="Expires" content="0" />
   <title>ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <link rel="stylesheet" href="css/main.css?v=20261230d" />
-  <link rel="stylesheet" href="css/animations.css?v=20261230d" />
-  <link rel="stylesheet" href="css/teacher.css?v=20261230d" />
-  <link rel="stylesheet" href="css/whiteboard.css?v=20261230d" />
+  <link rel="stylesheet" href="css/main.css?v=20261230e" />
+  <link rel="stylesheet" href="css/animations.css?v=20261230e" />
+  <link rel="stylesheet" href="css/teacher.css?v=20261230e" />
+  <link rel="stylesheet" href="css/whiteboard.css?v=20261230e" />
+  <link rel="stylesheet" href="css/library.css?v=20261230e" />
+  <link rel="stylesheet" href="css/ceremony.css?v=20261230e" />
+  <link rel="stylesheet" href="css/listen-letter-3d.css?v=20261230e" />
 </head>
 <body>
 
@@ -37,6 +40,8 @@
       <button type="button" id="nav-child-hub-btn" class="btn-3d btn-sm btn-3d--sky">🏝️ عالم الطفل</button>
       <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
       <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 السبورة الذكية</button>
+      <button type="button" id="nav-library-btn" class="btn-3d btn-sm btn-3d--sky">📚 المكتبة الإلكترونية</button>
+      <button type="button" id="nav-ceremony-btn" class="btn-3d btn-sm btn-3d--gold">🏆 حفل تكريم الطلاب</button>
       <button type="button" id="nav-reciters-btn" class="btn-3d btn-sm btn-3d--sky">🎧 كل القراء والقراءات</button>
       <a id="nav-owner-portal-link" href="owner.html" class="btn-3d btn-sm btn-3d--soft wb-owner-only" style="text-decoration:none;">👑 بوابة المالكة</a>
       <button type="button" id="nav-sound-toggle" class="btn-3d btn-sm btn-3d--soft">🔊 الصوت: مفعل</button>
@@ -104,22 +109,10 @@
       </div>
     </div>
 
-    <!-- الجزيرة التفاعلية ثلاثية الأبعاد الخاصة بهذا الطفل -->
-    <div class="hub-3d-world-wrap">
-      <canvas id="hub-3d-canvas"></canvas>
-      <div class="hub-world-hud">
-        <div class="hud-glass" id="hub-station-label">المحطة 1: قطار الحفظ السحري</div>
-        <button type="button" id="hub-enter-station-btn" class="btn-3d btn-sm btn-3d--gold" data-game-id="1">
-          🎮 ادخل هذه المحطة الآن
-        </button>
-      </div>
-      <div class="hub-dpad">
-        <button type="button" id="hub-step-prev-btn" class="btn-3d btn-sm btn-3d--soft">◀ محطة سابقة</button>
-        <button type="button" id="hub-step-next-btn" class="btn-3d btn-sm btn-3d--soft">محطة تالية ▶</button>
-      </div>
-    </div>
+    <!-- لعبة 3D التفاعلية: اسمع واختار الحرف في عالم الطفل -->
+    <div id="hub-listen-letter-game"></div>
 
-    <div class="games-filter-bar">
+    <div class="games-filter-bar hidden" id="hub-extra-games-bar">
       <h2 style="margin:0;font-size:1.2rem;font-weight:900;">🎯 ساحة الألعاب والمغامرات</h2>
       <div id="hub-filter-pills" class="filter-pills"></div>
     </div>
@@ -528,6 +521,12 @@
     </div>
   </section>
 
+  <!-- ==================== 6. المكتبة الإلكترونية 📚 ==================== -->
+  <section id="screen-library" class="screen hidden" aria-label="المكتبة الإلكترونية"></section>
+
+  <!-- ==================== 7. حفل تكريم الطلاب 🏆 ==================== -->
+  <section id="screen-ceremony" class="screen hidden" aria-label="حفل تكريم الطلاب"></section>
+
   <!-- نافذة عجلة الحظ التفاعلية 3D للطلاب -->
   <div id="wb-wheel-modal" class="modal-backdrop hidden">
     <div class="modal-card plush-card anim-modal-in" style="max-width:860px;padding:22px;">
@@ -572,8 +571,8 @@
   <script src="data/surahs-meta.js"></script>
   <script src="data/game-catalog.js"></script>
   <script src="data/reciters-catalog.js"></script>
-  <script src="js/auth-gate.js?v=20261230d"></script>
-  <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
+  <script src="js/auth-gate.js?v=20261230e"></script>
+  <script src="js/ui/pink-butterflies-bg.js?v=20261230e"></script>
 
   <!-- النواة -->
   <script src="js/core/storage.js"></script>
@@ -581,18 +580,22 @@
   <script src="js/core/quran-library.js"></script>
   <script src="js/core/reciters-library.js"></script>
   <script src="js/core/pdf-hd-viewer.js"></script>
+  <script src="js/core/digital-library.js?v=20261230e"></script>
   <script src="js/core/audio-manager.js"></script>
   <script src="js/core/scene3d-engine.js"></script>
   <script src="js/core/models3d.js"></script>
   <script src="js/core/game-shell.js"></script>
 
   <!-- الواجهات -->
-  <script src="js/ui/start-screen.js?v=20261230d"></script>
-  <script src="js/ui/child-hub.js?v=20261230d"></script>
-  <script src="js/ui/teacher-panel.js?v=20261230d"></script>
+  <script src="js/ui/start-screen.js?v=20261230e"></script>
+  <script src="js/ui/child-hub.js?v=20261230e"></script>
+  <script src="js/ui/teacher-panel.js?v=20261230e"></script>
+  <script src="js/ui/library-screen.js?v=20261230e"></script>
+  <script src="js/ui/ceremony-screen.js?v=20261230e"></script>
 
-  <!-- أدوات التحديات (جاهزة لإضافة الألعاب الجديدة) -->
+  <!-- أدوات التحديات والألعاب 3D -->
   <script src="js/games/challenge-utils.js"></script>
+  <script src="js/games/listen-choose-letter-3d.js?v=20261230e"></script>
 
   <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
   <script src="js/whiteboard/wb-i18n.js"></script>
@@ -608,6 +611,6 @@
   <script src="js/whiteboard/wb-canvas.js"></script>
   <script src="js/whiteboard/wb-app.js"></script>
 
-  <script src="js/main.js?v=20261230d"></script>
+  <script src="js/main.js?v=20261230e"></script>
 </body>
 </html>

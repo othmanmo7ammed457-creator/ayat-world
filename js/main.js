@@ -7,7 +7,7 @@
   let _toastTimer = 0;
 
   function showView(viewName) {
-    ['start', 'hub', 'game', 'teacher', 'whiteboard'].forEach((name) => {
+    ['start', 'hub', 'game', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== viewName);
     });
@@ -55,6 +55,22 @@
     document.getElementById('btn-enter-adventure')?.addEventListener('click', () => global.RNChildHub.openHub());
     document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('nav-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
+    document.getElementById('nav-library-btn')?.addEventListener('click', () => {
+      global.RNGameShell.destroyActiveGame();
+      global.RNChildHub.disposeHubScene();
+      showView('library');
+      if (global.AyatLibraryScreen && typeof global.AyatLibraryScreen.refreshLibrary === 'function') {
+        global.AyatLibraryScreen.refreshLibrary();
+      }
+    });
+    document.getElementById('nav-ceremony-btn')?.addEventListener('click', () => {
+      global.RNGameShell.destroyActiveGame();
+      global.RNChildHub.disposeHubScene();
+      showView('ceremony');
+      if (global.AyatCeremonyScreen && typeof global.AyatCeremonyScreen.refreshCeremony === 'function') {
+        global.AyatCeremonyScreen.refreshCeremony();
+      }
+    });
     document.getElementById('tp-open-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
     document.getElementById('btn-open-teacher')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('btn-view-progress')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
@@ -155,6 +171,10 @@
     if (global.RNWhiteboard && typeof global.RNWhiteboard.syncPermissions === 'function') {
       global.RNWhiteboard.syncPermissions();
     }
+    const libScreen = document.getElementById('screen-library');
+    if (libScreen && !libScreen.classList.contains('hidden') && global.AyatLibraryScreen && typeof global.AyatLibraryScreen.refreshLibrary === 'function') {
+      global.AyatLibraryScreen.refreshLibrary();
+    }
   }
 
   async function boot() {
@@ -181,6 +201,9 @@
     global.RNStartScreen.render();
 
     if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
+      if (global.AyatAuthGate.getCurrentUserSync && global.AyatAuthGate.getCurrentUserSync()) {
+        syncNavAccessUi();
+      }
       await global.AyatAuthGate.requireAuth({
         page: 'main',
         onReady: () => {

@@ -1,0 +1,356 @@
+/* =========================================================
+   لعبة 3D: اسمع واختار الحرف (Listen & Choose the Letter 3D)
+   Inside #screen-hub (عالم الطفل) - RTL Arabic & LTR English
+========================================================= */
+
+.lcl-root {
+  margin: 14px 0 20px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 3px solid #f472b6;
+  border-radius: 28px;
+  padding: 20px;
+  box-shadow: 0 16px 38px rgba(219, 29, 116, 0.14);
+  display: grid;
+  gap: 16px;
+}
+
+.lcl-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed #fbcfe8;
+}
+
+.lcl-title {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 900;
+  color: #831843;
+}
+
+.lcl-subtitle {
+  margin: 3px 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+/* Teacher Setup Card */
+.lcl-setup-card {
+  display: grid;
+  gap: 16px;
+  background: linear-gradient(145deg, #fff6fa, #ffffff);
+  border: 2px solid #fbcfe8;
+  border-radius: 22px;
+  padding: 18px;
+}
+
+.lcl-setup-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.lcl-field {
+  display: grid;
+  gap: 6px;
+}
+
+.lcl-label {
+  font-weight: 900;
+  font-size: 0.9rem;
+  color: #831843;
+}
+
+.lcl-select,
+.lcl-num-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid #f9a8d4;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #1f2937;
+}
+
+.lcl-letters-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lcl-letters-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lcl-small-btn {
+  border: 1.5px solid #f472b6;
+  background: #fff;
+  color: #9d174d;
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lcl-small-btn:hover {
+  background: #fdf2f8;
+}
+
+.lcl-letters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lcl-letter-chip {
+  height: 44px;
+  border-radius: 14px;
+  border: 2px solid #fbcfe8;
+  background: #ffffff;
+  color: #831843;
+  font-weight: 900;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lcl-letter-chip.is-selected {
+  background: linear-gradient(180deg, #ff3d94, #db1d74);
+  color: #ffffff;
+  border-color: #9d174d;
+  box-shadow: 0 4px 10px rgba(219, 29, 116, 0.28);
+  transform: translateY(-2px);
+}
+
+/* Gameplay Stage Layout */
+.lcl-play-wrap {
+  display: grid;
+  gap: 14px;
+}
+
+.lcl-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #fff6fa;
+  border: 2px solid #fbcfe8;
+  border-radius: 18px;
+}
+
+.lcl-hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lcl-stat-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 0.86rem;
+  background: #ffffff;
+  border: 1.8px solid #f9a8d4;
+  color: #831843;
+}
+
+.lcl-stat-badge--ok {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.lcl-stat-badge--err {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.lcl-progress-outer {
+  height: 14px;
+  border-radius: 999px;
+  background: #fce7f3;
+  border: 1.5px solid #f9a8d4;
+  overflow: hidden;
+}
+
+.lcl-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff3d94, #f59e0b, #22c55e);
+  transition: width 0.35s ease;
+}
+
+/* 3D Canvas Stage */
+.lcl-scene-box {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid #38bdf8;
+  background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 48%, #34d399 100%);
+  min-height: 410px;
+  box-shadow: 0 14px 36px rgba(14, 116, 144, 0.2);
+}
+
+#lcl-3d-canvas {
+  width: 100%;
+  height: 410px;
+  display: block;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.lcl-prompt-float {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2.5px solid #f59e0b;
+  border-radius: 999px;
+  padding: 7px 16px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+}
+
+.lcl-feedback-banner {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 9px 22px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 1.05rem;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.lcl-feedback-banner.is-ok {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #fff;
+}
+
+.lcl-feedback-banner.is-try {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fff;
+}
+
+/* Large Touch-Friendly Synchronized Character Cards */
+.lcl-choices-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.lcl-choice-btn {
+  border: 3px solid #ffffff;
+  border-radius: 22px;
+  padding: 14px 10px;
+  font-family: inherit;
+  font-size: 2.6rem;
+  font-weight: 900;
+  color: #ffffff;
+  cursor: pointer;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 8px 0 rgba(15, 23, 42, 0.22), 0 14px 24px rgba(15, 23, 42, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  touch-action: manipulation;
+}
+
+.lcl-choice-btn:hover:not(:disabled) {
+  transform: translateY(-4px) scale(1.03);
+}
+
+.lcl-choice-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.lcl-choice-btn.is-correct {
+  animation: lclPopOk 0.45s ease;
+  outline: 4px solid #fde047;
+}
+
+.lcl-choice-btn.is-wrong {
+  animation: lclShakeErr 0.4s ease;
+  opacity: 0.72;
+}
+
+@keyframes lclPopOk {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes lclShakeErr {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+/* Live Teacher Control Panel inside Game */
+.lcl-teacher-bar {
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Round Completion Screen */
+.lcl-win-card {
+  background: linear-gradient(145deg, #fffdf5, #fff0f7);
+  border: 3px solid #fbbf24;
+  border-radius: 26px;
+  padding: 30px 20px;
+  text-align: center;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+@media (max-width: 720px) {
+  #lcl-3d-canvas,
+  .lcl-scene-box {
+    height: 300px;
+    min-height: 300px;
+  }
+  .lcl-choice-btn {
+    font-size: 2.1rem;
+    min-height: 76px;
+  }
+}

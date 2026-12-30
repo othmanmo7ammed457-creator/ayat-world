@@ -1,0 +1,685 @@
+/**
+ * Digital Library Engine (المكتبة الإلكترونية)
+ * Persistent PDF storage (local IndexedDB + Cloud Firestore chunks),
+ * automatic cover rendering/compression, PDF bookmark/Arabic heading extraction,
+ * and Admin-only mutation guards.
+ */
+(function (global) {
+  'use strict';
+
+  const DB_NAME = 'ayat_digital_library_db_v1';
+  const STORE_NAME = 'books';
+  const DB_VERSION = 1;
+  const CHUNK_RAW_BYTES = 480 * 1024; // 480 KB raw -> ~640 KB Base64 (< 950 KB limit & < 1 MiB Firestore limit)
+  const MAX_OUTLINE_ITEMS = 500;
+  const BOOKS_COL = 'ayat_library_books';
+  const CHUNKS_COL = 'ayat_library_chunks';
+
+  function isAdminUser() {
+    return Boolean(global.AyatAuthGate && typeof global.AyatAuthGate.isOwner === 'function' && global.AyatAuthGate.isOwner());
+  }
+
+  function isCloudAdminReady() {
+    return Boolean(global.AyatAuthGate && typeof global.AyatAuthGate.isCloudAdminVerified === 'function' && global.AyatAuthGate.isCloudAdminVerified());
+  }
+
+  function assertAdminAction(actionLabel) {
+    if (!isAdminUser()) {
+      throw new Error(`غير مصرح: صلاحية ${actionLabel || 'تعديل المكتبة'} متاحة لمديرة المنصة (Admin) فقط.`);
+    }
+  }
+
+  async function ensurePdfJs() {
+    if (global.pdfjsLib && global.pdfjsLib.getDocument) return global.pdfjsLib;
+    if (global.AyatPdfHd && typeof global.AyatPdfHd.ensurePdfJs === 'function') {
+      const lib = await global.AyatPdfHd.ensurePdfJs();
+      if (lib && lib.getDocument) return lib;
+      if (global.pdfjsLib && global.pdfjsLib.getDocument) return global.pdfjsLib;
+    }
+    throw new Error('مكتبة عرض PDF غير متاحة حالياً — يرجى التحقق من الاتصال.');
+  }
+
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      if (!global.indexedDB) {
+        reject(new Error('المتصفح لا يدعم التخزين المحلي الدائم IndexedDB.'));
+        return;
+      }
+      const req = global.indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          const st = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          st.createIndex('updatedAt', 'updatedAt', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('تعذر فتح قاعدة بيانات المكتبة.'));
+    });
+  }
+
+  async function idbGetAll() {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const st = tx.objectStore(STORE_NAME);
+      const req = st.getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbGet(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPut(record) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).put(record);
+      req.onsuccess = () => resolve(record);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbDelete(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).delete(id);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function sanitizeOutline(items, numPages) {
+    const maxP = Math.max(1, Number(numPages) || 1);
+    const out = [];
+    for (const raw of Array.isArray(items) ? items : []) {
+      if (!raw) continue;
+      const title = String(raw.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      const page = Math.max(1, Math.min(maxP, Math.round(Number(raw.page) || 1)));
+      const level = Math.max(0, Math.min(3, Math.round(Number(raw.level) || 0)));
+      if (!title) continue;
+      out.push({ title, page, level });
+      if (out.length >= MAX_OUTLINE_ITEMS) break;
+    }
+    return out;
+  }
+
+  async function resolvePdfDestPage(pdfDoc, dest) {
+    try {
+      let arr = dest;
+      if (typeof dest === 'string') {
+        arr = await pdfDoc.getDestination(dest);
+      }
+      if (!Array.isArray(arr) || !arr.length) return null;
+      const ref = arr[0];
+      if (typeof ref === 'number') return ref + 1;
+      if (ref && typeof ref === 'object') {
+        const idx = await pdfDoc.getPageIndex(ref);
+        return idx + 1;
+      }
+    } catch (_e) {}
+    return null;
+  }
+
+  async function extractBookmarkOutline(pdfDoc) {
+    const rawOutline = await pdfDoc.getOutline().catch(() => null);
+    if (!Array.isArray(rawOutline) || !rawOutline.length) return [];
+    const items = [];
+    async function walk(nodes, level) {
+      for (const node of nodes || []) {
+        if (!node || items.length >= MAX_OUTLINE_ITEMS) return;
+        const page = node.dest ? await resolvePdfDestPage(pdfDoc, node.dest) : null;
+        const title = String(node.title || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+        if (title) {
+          items.push({ title, page: page || 1, level: Math.min(2, level) });
+        }
+        if (Array.isArray(node.items) && node.items.length) {
+          await walk(node.items, level + 1);
+        }
+      }
+    }
+    await walk(rawOutline, 0);
+    return sanitizeOutline(items, pdfDoc.numPages);
+  }
+
+  async function extractTextHeadingsOutline(pdfDoc) {
+    const numPages = pdfDoc.numPages || 0;
+    const scanLimit = Math.min(numPages, 650);
+    const found = [];
+    const headingRegex = /^(سورة\s+[^\s]{2,}(?:\s+[^\s]+){0,3}|الجزء\s+[^\s]{2,}(?:\s+[^\s]+){0,3}|الفصل\s+[^\n]{2,40}|الباب\s+[^\n]{2,40}|الوحدة\s+[^\n]{2,40}|الدرس\s+[^\n]{2,40}|المقدمة|الفهرس|الخاتمة)/;
+    const seenKeys = new Set();
+
+    for (let p = 1; p <= scanLimit; p++) {
+      if (found.length >= MAX_OUTLINE_ITEMS) break;
+      try {
+        const page = await pdfDoc.getPage(p);
+        const tc = await page.getTextContent();
+        const strs = (tc && tc.items ? tc.items : []).map((it) => String(it.str || '').trim()).filter(Boolean);
+        const joined = strs.slice(0, 20).join(' ');
+        for (const chunk of strs.slice(0, 16)) {
+          const m = chunk.match(headingRegex);
+          if (m) {
+            const label = m[0].replace(/\s+/g, ' ').trim().slice(0, 90);
+            const key = `${label}::${p}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              found.push({ title: label, page: p, level: 0 });
+              break;
+            }
+          }
+        }
+        if (joined && found.length === 0) {
+          const mj = joined.match(headingRegex);
+          if (mj) {
+            const label = mj[0].replace(/\s+/g, ' ').trim().slice(0, 90);
+            const key = `${label}::${p}`;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              found.push({ title: label, page: p, level: 0 });
+            }
+          }
+        }
+      } catch (_e) {}
+    }
+    return sanitizeOutline(found, numPages);
+  }
+
+  function buildFallbackPageOutline(numPages, isQuranLike) {
+    const n = Math.max(1, Number(numPages) || 1);
+    const out = [];
+    if (isQuranLike && n >= 580 && n <= 630) {
+      // Standard Madani Mushaf approximate juz starts for instant navigation when bookmarks are absent
+      const juzStarts = [
+        1, 22, 42, 62, 82, 102, 121, 142, 162, 182,
+        201, 222, 242, 262, 282, 302, 322, 342, 362, 382,
+        402, 422, 442, 462, 482, 502, 522, 542, 562, 582
+      ];
+      for (let i = 0; i < juzStarts.length; i++) {
+        if (juzStarts[i] <= n) {
+          out.push({ title: `الجزء ${i + 1}`, page: juzStarts[i], level: 0 });
+        }
+      }
+      return out;
+    }
+    const step = n <= 12 ? 1 : n <= 40 ? 2 : n <= 120 ? 5 : n <= 300 ? 10 : 20;
+    for (let p = 1; p <= n; p += step) {
+      out.push({ title: `صفحة ${p}`, page: p, level: 0 });
+      if (out.length >= 120) break;
+    }
+    if (out[out.length - 1] && out[out.length - 1].page !== n) {
+      out.push({ title: `صفحة ${n}`, page: n, level: 0 });
+    }
+    return out;
+  }
+
+  async function renderFirstPageCover(pdfDoc) {
+    try {
+      const page = await pdfDoc.getPage(1);
+      const baseVp = page.getViewport({ scale: 1 });
+      const targetWidth = 420;
+      const scale = Math.max(0.4, Math.min(2.0, targetWidth / Math.max(1, baseVp.width)));
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(vp.width);
+      canvas.height = Math.round(vp.height);
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      let dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+      if (dataUrl.length > 350000) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+      }
+      return dataUrl.length <= 440000 ? dataUrl : '';
+    } catch (_e) {
+      return '';
+    }
+  }
+
+  async function compressCoverImageFile(file) {
+    if (!file) return '';
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxW = 480;
+          const maxH = 640;
+          const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+          const w = Math.max(80, Math.round(img.width * ratio));
+          const h = Math.max(80, Math.round(img.height * ratio));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff9fb';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          let out = canvas.toDataURL('image/jpeg', 0.84);
+          if (out.length > 380000) out = canvas.toDataURL('image/jpeg', 0.68);
+          if (out.length > 440000) out = canvas.toDataURL('image/jpeg', 0.5);
+          URL.revokeObjectURL(url);
+          resolve(out.slice(0, 445000));
+        } catch (err) {
+          URL.revokeObjectURL(url);
+          reject(err);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('تعذر قراءة ملف صورة الغلاف المختار.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function inspectPdfBytes(bytes, hintName) {
+    const lib = await ensurePdfJs();
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(new Uint8Array(bytes));
+    const pdfDoc = await lib.getDocument({ data: copy }).promise;
+    const numPages = pdfDoc.numPages || 1;
+    let outline = await extractBookmarkOutline(pdfDoc);
+    let outlineSource = outline.length ? 'bookmarks' : '';
+    if (!outline.length) {
+      outline = await extractTextHeadingsOutline(pdfDoc);
+      if (outline.length) outlineSource = 'headings';
+    }
+    const looksQuran = /مصحف|قرآن|quran|mushaf/i.test(String(hintName || '')) || (numPages >= 580 && numPages <= 630);
+    if (!outline.length) {
+      outline = buildFallbackPageOutline(numPages, looksQuran);
+      outlineSource = 'pages';
+    }
+    const autoCoverDataUrl = await renderFirstPageCover(pdfDoc);
+    try { await pdfDoc.destroy(); } catch (_e) {}
+    return {
+      numPages,
+      outline,
+      outlineSource,
+      autoCoverDataUrl
+    };
+  }
+
+  function uint8ToBase64(u8) {
+    let bin = '';
+    const sliceSize = 0x8000;
+    for (let i = 0; i < u8.length; i += sliceSize) {
+      const sub = u8.subarray(i, i + sliceSize);
+      bin += String.fromCharCode.apply(null, sub);
+    }
+    return global.btoa(bin);
+  }
+
+  function base64ToUint8(b64) {
+    const bin = global.atob(b64);
+    const len = bin.length;
+    const u8 = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      u8[i] = bin.charCodeAt(i);
+    }
+    return u8;
+  }
+
+  function toCloudMetaDoc(book) {
+    return {
+      id: String(book.id).slice(0, 128),
+      title: String(book.title || 'كتاب PDF').trim().slice(0, 200) || 'كتاب PDF',
+      category: String(book.category || 'كتب إسلامية').trim().slice(0, 80) || 'كتب إسلامية',
+      fileName: String(book.fileName || 'book.pdf').trim().slice(0, 255) || 'book.pdf',
+      coverDataUrl: String(book.coverDataUrl || '').slice(0, 445000),
+      numPages: Math.max(0, Math.min(5000, Math.round(Number(book.numPages) || 0))),
+      outline: sanitizeOutline(book.outline, book.numPages || 1),
+      published: Boolean(book.published),
+      totalChunks: Math.max(0, Math.min(500, Math.round(Number(book.totalChunks) || 0))),
+      sizeBytes: Math.max(0, Math.min(200000000, Math.round(Number(book.sizeBytes) || 0))),
+      addedAt: String(book.addedAt || new Date().toISOString()).slice(0, 64),
+      updatedAt: String(book.updatedAt || new Date().toISOString()).slice(0, 64)
+    };
+  }
+
+  async function getFbCtx() {
+    if (!global.AyatAuthGate || !global.AyatAuthGate.loadFirebaseIfConfigured) return null;
+    await global.AyatAuthGate.loadFirebaseIfConfigured().catch(() => null);
+    const h = global.AyatAuthGate.getFirebaseHandles ? global.AyatAuthGate.getFirebaseHandles() : null;
+    if (!h || !h.db || !h.mods) return null;
+    return h;
+  }
+
+  async function pushBookRecordToCloud(record, onProgress) {
+    assertAdminAction('مزامنة الكتب السحابية');
+    const fb = await getFbCtx();
+    if (!fb || !fb.auth || !fb.auth.currentUser || !isCloudAdminReady()) {
+      return { synced: false, reason: 'admin_google_required' };
+    }
+    const { db, mods } = fb;
+    const u8 = record.data instanceof ArrayBuffer ? new Uint8Array(record.data) : new Uint8Array(record.data || 0);
+    if (!u8.byteLength) return { synced: false, reason: 'empty_pdf' };
+    const totalChunks = Math.ceil(u8.byteLength / CHUNK_RAW_BYTES);
+    if (totalChunks > 500) {
+      throw new Error('حجم ملف PDF يتجاوز الحد المسموح للمزامنة السحابية.');
+    }
+    const nowIso = new Date().toISOString();
+    const metaPayload = toCloudMetaDoc({ ...record, totalChunks, updatedAt: nowIso });
+
+    // Upload parent metadata first so security rule check passes for chunks
+    await mods.setDoc(mods.doc(db, BOOKS_COL, metaPayload.id), metaPayload);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const start = i * CHUNK_RAW_BYTES;
+      const end = Math.min(u8.byteLength, start + CHUNK_RAW_BYTES);
+      const chunkU8 = u8.subarray(start, end);
+      const chunkId = `${metaPayload.id}_c${i}`;
+      const chunkPayload = {
+        id: chunkId,
+        bookId: metaPayload.id,
+        index: i,
+        dataB64: uint8ToBase64(chunkU8),
+        published: Boolean(metaPayload.published),
+        updatedAt: nowIso
+      };
+      await mods.setDoc(mods.doc(db, CHUNKS_COL, chunkId), chunkPayload);
+      if (onProgress) onProgress({ step: 'upload', current: i + 1, total: totalChunks });
+    }
+
+    const updated = { ...record, totalChunks, updatedAt: nowIso, cloudSynced: true };
+    await idbPut(updated);
+    return { synced: true, totalChunks };
+  }
+
+  async function saveNewBook({ title, category, file, coverFile, outline, published }, onProgress) {
+    assertAdminAction('إضافة كتاب جديد');
+    if (!file) throw new Error('يرجى اختيار ملف PDF من جهازك أولاً.');
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) throw new Error('يرجى كتابة اسم الكتاب أو المصحف.');
+    if (file.size > 190 * 1024 * 1024) {
+      throw new Error('حجم الملف كبير جداً (الحد الأقصى 190 ميجابايت).');
+    }
+
+    if (onProgress) onProgress({ step: 'read', message: '📖 جاري قراءة وتحليل ملف PDF واستخراج الفهرس...' });
+    const bytes = await file.arrayBuffer();
+    const inspected = await inspectPdfBytes(bytes, cleanTitle || file.name);
+    let coverDataUrl = inspected.autoCoverDataUrl || '';
+    if (coverFile) {
+      coverDataUrl = await compressCoverImageFile(coverFile);
+    }
+
+    const finalOutline = Array.isArray(outline) && outline.length
+      ? sanitizeOutline(outline, inspected.numPages)
+      : inspected.outline;
+    const totalChunks = Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES);
+    const nowIso = new Date().toISOString();
+    const id = 'lib-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+
+    const record = {
+      id,
+      title: cleanTitle.slice(0, 200),
+      category: String(category || 'المصاحف والتجويد').trim().slice(0, 80) || 'المصاحف والتجويد',
+      fileName: String(file.name || 'book.pdf').slice(0, 255),
+      coverDataUrl,
+      numPages: inspected.numPages,
+      outline: finalOutline,
+      published: published !== false,
+      totalChunks,
+      sizeBytes: bytes.byteLength,
+      currentPage: 1,
+      data: bytes,
+      cloudSynced: false,
+      addedAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    await idbPut(record);
+    let cloudRes = { synced: false, reason: 'local_only' };
+    try {
+      cloudRes = await pushBookRecordToCloud(record, onProgress);
+    } catch (err) {
+      cloudRes = { synced: false, reason: err && err.message ? err.message : 'cloud_error' };
+    }
+    return { book: await idbGet(id), cloud: cloudRes };
+  }
+
+  async function updateBookMetadata(bookId, patch) {
+    assertAdminAction('تعديل بيانات الكتاب');
+    const rec = await idbGet(bookId);
+    let baseRec = rec;
+    if (!baseRec) {
+      const all = await listBooks({ includeUnpublished: true });
+      baseRec = all.find((x) => x.id === bookId);
+      if (!baseRec) throw new Error('الكتاب غير موجود.');
+    }
+    let nextCover = baseRec.coverDataUrl || '';
+    if (patch.coverFile) {
+      nextCover = await compressCoverImageFile(patch.coverFile);
+    } else if (patch.coverDataUrl !== undefined) {
+      nextCover = String(patch.coverDataUrl || '').slice(0, 445000);
+    }
+    const nowIso = new Date().toISOString();
+    const updated = {
+      ...baseRec,
+      title: patch.title !== undefined ? String(patch.title).trim().slice(0, 200) || baseRec.title : baseRec.title,
+      category: patch.category !== undefined ? String(patch.category).trim().slice(0, 80) || baseRec.category : baseRec.category,
+      coverDataUrl: nextCover,
+      outline: patch.outline !== undefined ? sanitizeOutline(patch.outline, baseRec.numPages || 1) : baseRec.outline,
+      published: patch.published !== undefined ? Boolean(patch.published) : Boolean(baseRec.published),
+      updatedAt: nowIso
+    };
+    if (updated.data) {
+      await idbPut(updated);
+    }
+    let cloudUpdated = false;
+    const fb = await getFbCtx();
+    if (fb && isCloudAdminReady()) {
+      const meta = toCloudMetaDoc(updated);
+      await fb.mods.setDoc(fb.mods.doc(fb.db, BOOKS_COL, bookId), meta);
+      if (patch.published !== undefined && updated.totalChunks > 0) {
+        const pubFlag = Boolean(updated.published);
+        for (let i = 0; i < updated.totalChunks; i++) {
+          const cid = `${bookId}_c${i}`;
+          await fb.mods.setDoc(
+            fb.mods.doc(fb.db, CHUNKS_COL, cid),
+            { published: pubFlag, updatedAt: nowIso },
+            { merge: true }
+          ).catch(() => {});
+        }
+      }
+      if (updated.data) {
+        await idbPut({ ...updated, cloudSynced: true });
+      }
+      cloudUpdated = true;
+    }
+    return { book: updated, cloudUpdated };
+  }
+
+  async function deleteBook(bookId) {
+    assertAdminAction('حذف الكتاب');
+    const localRec = await idbGet(bookId).catch(() => null);
+    await idbDelete(bookId).catch(() => {});
+    const fb = await getFbCtx();
+    if (fb && isCloudAdminReady()) {
+      const { db, mods } = fb;
+      const chunkCount = (localRec && localRec.totalChunks) ? localRec.totalChunks : 0;
+      let maxChunks = chunkCount;
+      if (!maxChunks) {
+        const snap = await mods.getDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => null);
+        if (snap && snap.exists()) maxChunks = Number(snap.data().totalChunks || 0);
+      }
+      for (let i = 0; i < maxChunks; i++) {
+        await mods.deleteDoc(mods.doc(db, CHUNKS_COL, `${bookId}_c${i}`)).catch(() => {});
+      }
+      await mods.deleteDoc(mods.doc(db, BOOKS_COL, bookId)).catch(() => {});
+    }
+    return true;
+  }
+
+  async function syncPendingBooksToCloud(onProgress) {
+    assertAdminAction('مزامنة المكتبة السحابية');
+    const fb = await getFbCtx();
+    if (!fb || !isCloudAdminReady()) {
+      if (global.AyatAuthGate && global.AyatAuthGate.loginWithGoogle) {
+        await global.AyatAuthGate.loginWithGoogle();
+      }
+    }
+    const localAll = await idbGetAll();
+    const pending = localAll.filter((b) => b && b.data && !b.cloudSynced);
+    let syncedCount = 0;
+    for (const book of pending) {
+      const res = await pushBookRecordToCloud(book, onProgress);
+      if (res.synced) syncedCount++;
+    }
+    return { syncedCount, totalPending: pending.length };
+  }
+
+  async function listBooks() {
+    const admin = isAdminUser();
+    const byId = new Map();
+
+    // 1. Local IndexedDB books
+    try {
+      const localList = await idbGetAll();
+      for (const b of localList) {
+        if (!b || !b.id) continue;
+        if (!admin && !b.published) continue;
+        byId.set(b.id, {
+          ...b,
+          hasLocalBytes: Boolean(b.data && b.data.byteLength),
+          data: undefined // keep metadata lightweight in list
+        });
+      }
+    } catch (_e) {}
+
+    // 2. Cloud Firestore books
+    try {
+      const fb = await getFbCtx();
+      if (fb && fb.auth && fb.auth.currentUser) {
+        const { db, mods } = fb;
+        const colRef = mods.collection(db, BOOKS_COL);
+        const q = admin
+          ? colRef
+          : mods.query(colRef, mods.where('published', '==', true));
+        const snap = await mods.getDocs(q).catch(() => null);
+        if (snap) {
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (!d || !d.id) return;
+            if (!admin && !d.published) return;
+            const prev = byId.get(d.id);
+            byId.set(d.id, {
+              ...d,
+              hasLocalBytes: prev ? prev.hasLocalBytes : false,
+              currentPage: prev ? prev.currentPage : 1,
+              cloudSynced: true
+            });
+          });
+        }
+      }
+    } catch (_e) {}
+
+    return Array.from(byId.values()).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')));
+  }
+
+  async function getBookBytes(book, onProgress) {
+    if (!book || !book.id) throw new Error('بيانات الكتاب غير مكتملة.');
+    if (!isAdminUser() && !book.published) {
+      throw new Error('هذا الكتاب غير متاح للعرض حالياً.');
+    }
+    const localRec = await idbGet(book.id).catch(() => null);
+    if (localRec && localRec.data && localRec.data.byteLength) {
+      return localRec.data;
+    }
+
+    const fb = await getFbCtx();
+    if (!fb || !fb.auth || !fb.auth.currentUser) {
+      throw new Error('يرجى تسجيل الدخول لتحميل صفحات هذا الكتاب من السحابة.');
+    }
+    const total = Math.max(1, Number(book.totalChunks || 0));
+    const parts = [];
+    let totalBytes = 0;
+    for (let i = 0; i < total; i++) {
+      const cid = `${book.id}_c${i}`;
+      const snap = await fb.mods.getDoc(fb.mods.doc(fb.db, CHUNKS_COL, cid));
+      if (!snap || !snap.exists()) {
+        throw new Error(`تعذر تحميل الجزء (${i + 1}/${total}) من السحابة.`);
+      }
+      const d = snap.data();
+      const u8 = base64ToUint8(d.dataB64 || '');
+      parts.push(u8);
+      totalBytes += u8.byteLength;
+      if (onProgress) onProgress({ step: 'download', current: i + 1, total });
+    }
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const part of parts) {
+      merged.set(part, offset);
+      offset += part.byteLength;
+    }
+    // Cache locally for fast reopen without granting edit permissions
+    await idbPut({
+      ...book,
+      data: merged.buffer,
+      hasLocalBytes: true,
+      cloudSynced: true
+    }).catch(() => {});
+    return merged.buffer;
+  }
+
+  async function openPdfDocument(bytes) {
+    const lib = await ensurePdfJs();
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(new Uint8Array(bytes));
+    return lib.getDocument({ data: copy }).promise;
+  }
+
+  async function renderPdfPageHd(pdfDoc, pageNum, canvas, zoom = 1.35) {
+    const page = await pdfDoc.getPage(pageNum);
+    const dpr = Math.max(2, Math.min(3.5, (global.devicePixelRatio || 1) * 1.4));
+    const viewport = page.getViewport({ scale: zoom });
+    canvas.width = Math.round(viewport.width * dpr);
+    canvas.height = Math.round(viewport.height * dpr);
+    canvas.style.width = `${Math.round(viewport.width)}px`;
+    canvas.style.height = `${Math.round(viewport.height)}px`;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, Math.round(viewport.width), Math.round(viewport.height));
+    const task = page.render({ canvasContext: ctx, viewport, intent: 'display' });
+    await task.promise;
+    return { width: viewport.width, height: viewport.height };
+  }
+
+  async function updateCurrentPageLocal(bookId, pageNum) {
+    try {
+      const rec = await idbGet(bookId);
+      if (rec) {
+        rec.currentPage = Math.max(1, Math.round(Number(pageNum) || 1));
+        await idbPut(rec);
+      }
+    } catch (_e) {}
+  }
+
+  global.AyatDigitalLibrary = {
+    isAdminUser,
+    isCloudAdminReady,
+    ensurePdfJs,
+    inspectPdfBytes,
+    compressCoverImageFile,
+    listBooks,
+    saveNewBook,
+    updateBookMetadata,
+    deleteBook,
+    syncPendingBooksToCloud,
+    getBookBytes,
+    openPdfDocument,
+    renderPdfPageHd,
+    updateCurrentPageLocal
+  };
+})(window);

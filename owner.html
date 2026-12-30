@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <script src="js/auth-gate.js?v=20261230d"></script>
+  <script src="js/auth-gate.js?v=20261230e"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
   <style>
     * { box-sizing: border-box; }
@@ -55,6 +55,19 @@
   <main class="wrap">
     <div id="ow-alert" class="alert hidden"></div>
 
+    <!-- Non-admin Denied / Unauthorized Banner -->
+    <section id="ow-denied-card" class="card hidden" style="max-width:520px;margin:0 auto;width:100%;border-color:#fca5a5;background:#fff1f2;text-align:center;">
+      <div style="font-size:40px;margin-bottom:8px;">🔒</div>
+      <h2 id="ow-denied-title" style="margin:0 0 6px;font-size:19px;color:#991b1b;">غير مصرح بالدخول — لوحة التحكم للمديرة فقط</h2>
+      <p id="ow-denied-msg" style="margin:0 0 14px;font-size:13px;color:#7f1d1d;line-height:1.7;">
+        هذه الصفحة مخصصة لإدارة المنصة بواسطة المديرة فقط ولا يمكن للزوار أو المعلمين أو الطلاب الوصول إلى صلاحيات الإدارة أو رفع الكتب وتعديلها.
+      </p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <a href="index.html" class="btn btn-pink" style="text-decoration:none;">← العودة إلى المنصة</a>
+        <button id="ow-switch-owner-btn" type="button" onclick="switchVisitorToOwnerLogin()" class="btn hidden">🔑 تسجيل الخروج كزائر والدخول كمالكة</button>
+      </div>
+    </section>
+
     <!-- Owner Auth Form -->
     <section id="ow-login-card" class="card" style="max-width:480px;margin:0 auto;width:100%;">
       <h2 style="margin:0 0 6px;font-size:19px;">تسجيل دخول المالكة</h2>
@@ -96,7 +109,7 @@
           </div>
         </div>
         <div style="margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#ecfdf5;border:1.5px solid #6ee7b7;color:#065f46;font-size:12.5px;line-height:1.6;">
-          <strong>👑 دخول المالكة المباشر مفعّل:</strong> بناءً على طلبكِ لا يظهر لكِ تسجيل دخول هنا — وتُحفظ جلستكِ الموثوقة عند الانتقال إلى المنصة والسبورة. ابعثي للناس <strong>رابط الناس المحمي</strong> أدناه فقط.
+          <strong>👑 دخول المالكة الموثوق مفعّل:</strong> بمجرد توثيق جلستكِ على هذا الجهاز يُحفظ دخولكِ كمديرة تلقائياً دون تكرار تسجيل الدخول — بينما يظل هذا الرابط محمياً ومغلقاً أمام أي زائر أو معلم أو طالب. ابعثي للناس <strong>رابط الناس المحمي</strong> أدناه فقط.
           <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:800;cursor:pointer;color:#0f172a;">
             <input id="ow-lock-toggle" type="checkbox" onchange="toggleOwnerLock(this.checked)" /> 🔒 طلب كلمة سر لرابط المالكة مستقبلاً (اختياري — مغلق حالياً)
           </label>
@@ -472,14 +485,22 @@
         showOwAlert(err && err.message ? err.message : 'تعذر ربط السحابة حالياً.', false);
       }
     }
+    function switchVisitorToOwnerLogin() {
+      AyatAuthGate.logout();
+      refreshOwnerUi();
+    }
     function refreshOwnerUi() {
-      if (!AyatAuthGate.isOwnerPasswordRequired() && !AyatAuthGate.isOwner()) {
-        AyatAuthGate.enterOwnerDirectly();
-      }
       const u = AyatAuthGate.getCurrentUserSync();
       const isAdmin = AyatAuthGate.isOwner();
-      document.getElementById('ow-login-card').classList.toggle('hidden', isAdmin);
-      document.getElementById('ow-dash').classList.toggle('hidden', !isAdmin);
+      const isNonAdminUser = Boolean(u && u.role !== 'admin');
+      const deniedCard = document.getElementById('ow-denied-card');
+      const loginCard = document.getElementById('ow-login-card');
+      const dashCard = document.getElementById('ow-dash');
+      const switchBtn = document.getElementById('ow-switch-owner-btn');
+      if (deniedCard) deniedCard.classList.toggle('hidden', isAdmin || !isNonAdminUser);
+      if (switchBtn) switchBtn.classList.toggle('hidden', !isNonAdminUser);
+      if (loginCard) loginCard.classList.toggle('hidden', isAdmin || isNonAdminUser);
+      if (dashCard) dashCard.classList.toggle('hidden', !isAdmin);
       document.getElementById('ow-logout-btn').classList.toggle('hidden', !u);
       const lockChk = document.getElementById('ow-lock-toggle');
       if (lockChk) lockChk.checked = AyatAuthGate.isOwnerPasswordRequired();
@@ -703,8 +724,18 @@
       showOwAlert(`📋 تم نسخ ${nums.length} رقم واتساب مسجل بنجاح ✓`, true);
     }
     refreshOwnerUi();
-    if (AyatAuthGate.isOwner() && AyatAuthGate.syncCloudDirectory) {
-      AyatAuthGate.syncCloudDirectory().then((synced) => { if (synced) refreshOwnerUi(); }).catch(() => {});
+    if (AyatAuthGate.loadFirebaseIfConfigured) {
+      AyatAuthGate.loadFirebaseIfConfigured().then(async () => {
+        const h = AyatAuthGate.getFirebaseHandles ? AyatAuthGate.getFirebaseHandles() : null;
+        if (h && h.auth && h.auth.currentUser && String(h.auth.currentUser.email || '').toLowerCase() === 'othman.mo7ammed457@gmail.com') {
+          await AyatAuthGate.requireAuth({ onReady: refreshOwnerUi });
+          refreshOwnerUi();
+        }
+        if (AyatAuthGate.isOwner() && AyatAuthGate.syncCloudDirectory) {
+          const synced = await AyatAuthGate.syncCloudDirectory();
+          if (synced) refreshOwnerUi();
+        }
+      }).catch(() => {});
     }
   </script>
 </body>

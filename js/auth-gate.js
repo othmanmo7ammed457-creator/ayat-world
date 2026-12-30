@@ -73,8 +73,7 @@
   function isOwnerUrlHint() {
     try {
       const p = String((global.location && global.location.pathname) || '');
-      const q = new URLSearchParams((global.location && global.location.search) || '');
-      return /\/owner\.html$/i.test(p) || q.get('mode') === 'owner';
+      return /\/owner\.html$/i.test(p);
     } catch (_e) { return false; }
   }
 
@@ -112,6 +111,9 @@
   }
 
   function restoreTrustedOwnerSession() {
+    if (isOwnerPasswordRequired()) return null;
+    const ses = readJson(LS_SESSION, null);
+    if (ses && ses.email && ses.role && ses.role !== 'admin') return null;
     const trust = readJson(LS_OWNER_TRUST, null);
     if (!trust || !trust.email || !trust.sig) return null;
     const users = getUsersMap();
@@ -409,10 +411,10 @@
     if (userSnap && userSnap.exists()) {
       const existing = userSnap.data();
       let cloudChanged = false;
-      if (defaults && defaults.role === 'admin' && existing.role !== 'admin') {
+      if (((defaults && defaults.role === 'admin') || e === 'othman.mo7ammed457@gmail.com') && existing.role !== 'admin') {
         existing.role = 'admin';
         existing.status = 'active';
-        existing.plan = 'إدارة المنصة';
+        existing.plan = 'إدارة المنصة الدائمة';
         cloudChanged = true;
       }
       if (defaults && defaults.whatsapp) {
@@ -1692,8 +1694,22 @@
 
   async function requireAuth(opts = {}) {
     await loadFirebaseIfConfigured();
-    if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
-      enterOwnerDirectly();
+    if (_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com') {
+      const fbUser = _fbAuth.currentUser;
+      const e = normEmail(fbUser.email);
+      const u = await syncCloudUserRecord(e, {
+        name: fbUser.displayName || 'مالكة المنصة',
+        role: 'admin',
+        authProvider: 'google',
+        uid: fbUser.uid
+      }).catch(() => null);
+      if (u) {
+        const users = getUsersMap();
+        users[e] = { ...u, uid: fbUser.uid };
+        saveUsersMap(users);
+        await issueTrustedOwnerSession(e, u.name);
+        _currentUser = users[e];
+      }
     } else if (_fbDb && _fbMods) {
       await refreshCurrentUserFromCloud().catch(() => null);
     }
@@ -1786,10 +1802,6 @@
     }
   }
 
-  if (isOwnerUrlHint() && !isOwnerPasswordRequired()) {
-    enterOwnerDirectly();
-  }
-
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => { enhancePasswordInputs(document); ensureFloatingWhatsAppWidget(); });
@@ -1848,6 +1860,12 @@
     checkAndShowPlatformUpdateBanner,
     requireAuth,
     logout,
+    getFirebaseHandles() {
+      return { app: _fbApp, auth: _fbAuth, db: _fbDb, mods: _fbMods, config: _fbConfig };
+    },
+    isCloudAdminVerified() {
+      return Boolean(_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com' && _fbAuth.currentUser.emailVerified);
+    },
     saveFirebaseConfig(cfg) { writeJson(LS_FB_CFG, cfg); _cloudInitDone = false; },
     getFirebaseConfig() { return readJson(LS_FB_CFG, null); }
   };
