@@ -109,11 +109,11 @@ rules_version = '2';
 //   - category: string (required, 1..80 chars)
 //   - fileName: string (required, 1..255 chars)
 //   - coverDataUrl: string (required, 0..450000 chars)
-//   - numPages: int (required, 0..5000)
+//   - numPages: int (required, 0..10000)
 //   - outline: list (required, <= 500 items)
 //   - published: bool (required)
-//   - totalChunks: int (required, 0..500)
-//   - sizeBytes: int (required, 0..200000000)
+//   - totalChunks: int (required, 0..3000)
+//   - sizeBytes: int (required, 0..2000000000)
 //   - addedAt: string (required, 0..64 chars)
 //   - updatedAt: string (required, 0..64 chars)
 //
@@ -122,7 +122,7 @@ rules_version = '2';
 // Fields:
 //   - id: string (required, must match {chunkId}, 1..160 chars)
 //   - bookId: string (required, 1..128 chars, parent ayat_library_books/{bookId})
-//   - index: int (required, 0..500)
+//   - index: int (required, 0..3000)
 //   - dataB64: string (required, 1..950000 chars)
 //   - published: bool (required)
 //   - updatedAt: string (required, 0..64 chars)
@@ -565,11 +565,11 @@ service cloud.firestore {
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
         && data.coverDataUrl is string && data.coverDataUrl.size() >= 0 && data.coverDataUrl.size() <= 450000
-        && data.numPages is int && data.numPages >= 0 && data.numPages <= 5000
+        && data.numPages is int && data.numPages >= 0 && data.numPages <= 10000
         && data.outline is list && data.outline.size() <= 500
         && data.published is bool
-        && data.totalChunks is int && data.totalChunks >= 0 && data.totalChunks <= 500
-        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 200000000
+        && data.totalChunks is int && data.totalChunks >= 0 && data.totalChunks <= 3000
+        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2000000000
         && data.addedAt is string && data.addedAt.size() >= 0 && data.addedAt.size() <= 64
         && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;
     }
@@ -588,7 +588,7 @@ service cloud.firestore {
         && data.bookId is string
         && data.bookId.size() >= 1 && data.bookId.size() <= 128
         && data.bookId.matches('^[^/]+$') && data.bookId != '.' && data.bookId != '..'
-        && data.index is int && data.index >= 0 && data.index <= 500
+        && data.index is int && data.index >= 0 && data.index <= 3000
         && data.dataB64 is string && data.dataB64.size() >= 1 && data.dataB64.size() <= 950000
         && data.published is bool
         && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;

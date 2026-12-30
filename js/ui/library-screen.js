@@ -662,8 +662,9 @@
         }
         if (msg) msg.textContent = '⏳ جاري قراءة عدد الصفحات والفهرس واستخراج الغلاف...';
         try {
-          const bytes = await f.arrayBuffer();
-          const info = await global.AyatDigitalLibrary.inspectPdfBytes(bytes, titleInp ? titleInp.value : f.name);
+          // Pass File/Blob directly without copying full gigabyte buffer into RAM
+          const info = await global.AyatDigitalLibrary.inspectPdfBytes(f, titleInp ? titleInp.value : f.name);
+          _inspectedDraft.preInspected = info;
           _inspectedDraft.numPages = info.numPages;
           _inspectedDraft.outline = info.outline;
           _inspectedDraft.autoCoverDataUrl = info.autoCoverDataUrl;
@@ -774,7 +775,8 @@
               file,
               coverFile: _inspectedDraft ? _inspectedDraft.coverFile : null,
               outline,
-              published
+              published,
+              preInspected: _inspectedDraft ? _inspectedDraft.preInspected : null
             },
             (p) => {
               if (!prog) return;
@@ -823,6 +825,17 @@
 
     const statusEl = document.getElementById('lib-reader-status');
     const cardEl = document.getElementById('lib-canvas-card');
+    const canvas = document.getElementById('lib-pdf-canvas');
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    _rendering = false;
+    _pendingRender = false;
+    const prevBtn = document.getElementById('lib-prev-page-btn');
+    const nextBtn = document.getElementById('lib-next-page-btn');
+    if (prevBtn) prevBtn.disabled = true;
+    if (nextBtn) nextBtn.disabled = true;
     statusEl.classList.remove('hidden');
     statusEl.textContent = '📖 جاري فتح صفحات الكتاب بأعلى دقة...';
     cardEl.classList.add('hidden');
@@ -831,7 +844,7 @@
 
     try {
       if (_pdfDoc) {
-        try { await _pdfDoc.destroy(); } catch (_e) {}
+        await global.AyatDigitalLibrary.closePdfDocument(_pdfDoc);
         _pdfDoc = null;
       }
       const bytes = await global.AyatDigitalLibrary.getBookBytes(book, (p) => {
@@ -857,8 +870,19 @@
 
   function closeBookReader() {
     if (_pdfDoc) {
-      try { _pdfDoc.destroy(); } catch (_e) {}
+      if (global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.closePdfDocument === 'function') {
+        global.AyatDigitalLibrary.closePdfDocument(_pdfDoc);
+      } else {
+        try { _pdfDoc.destroy(); } catch (_e) {}
+      }
       _pdfDoc = null;
+    }
+    _rendering = false;
+    _pendingRender = false;
+    const canvas = document.getElementById('lib-pdf-canvas');
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
     }
     _currentBook = null;
     document.getElementById('lib-reader-view')?.classList.add('hidden');

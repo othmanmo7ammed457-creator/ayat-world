@@ -10,7 +10,8 @@
   const DB_NAME = 'ayat_digital_library_db_v1';
   const STORE_NAME = 'books';
   const DB_VERSION = 1;
-  const CHUNK_RAW_BYTES = 480 * 1024; // 480 KB raw -> ~640 KB Base64 (< 950 KB limit & < 1 MiB Firestore limit)
+  const CHUNK_RAW_BYTES = 680 * 1024; // 680 KB raw -> ~907 KB Base64 (< 950 KB limit & < 1 MiB Firestore limit)
+  const MAX_CLOUD_CHUNKS = 3000; // Up to ~2 GB cloud chunks
   const MAX_OUTLINE_ITEMS = 500;
   const BOOKS_COL = 'ayat_library_books';
   const CHUNKS_COL = 'ayat_library_chunks';
@@ -174,6 +175,17 @@
     const headingRegex = /^(سورة\s+[^\s]{2,}(?:\s+[^\s]+){0,3}|الجزء\s+[^\s]{2,}(?:\s+[^\s]+){0,3}|الفصل\s+[^\n]{2,40}|الباب\s+[^\n]{2,40}|الوحدة\s+[^\n]{2,40}|الدرس\s+[^\n]{2,40}|المقدمة|الفهرس|الخاتمة)/;
     const seenKeys = new Set();
 
+    // Fast-path: check first 3 pages; if image-scanned PDF with 0 text items, skip full scan
+    let sampleTextCount = 0;
+    for (let sp = 1; sp <= Math.min(3, numPages); sp++) {
+      try {
+        const spPage = await pdfDoc.getPage(sp);
+        const stc = await spPage.getTextContent();
+        if (stc && Array.isArray(stc.items)) sampleTextCount += stc.items.length;
+      } catch (_e) {}
+    }
+    if (numPages > 20 && sampleTextCount === 0) return [];
+
     for (let p = 1; p <= scanLimit; p++) {
       if (found.length >= MAX_OUTLINE_ITEMS) break;
       try {
@@ -310,16 +322,19 @@
   async function compressCoverImageFile(file) {
     if (!file) return '';
 
-    // 0. If the user accidentally selected a PDF file as cover, render page 1 as cover automatically!
+    // 0. If the user accidentally selected a PDF file as cover, render page 1 via URL/stream without copying into RAM
     if (file.type === 'application/pdf' || /\.pdf$/i.test(String(file.name || ''))) {
+      const pdfUrl = URL.createObjectURL(file);
       try {
         const lib = await ensurePdfJs();
-        const ab = await file.arrayBuffer();
-        const pdfDoc = await lib.getDocument({ data: new Uint8Array(ab) }).promise;
+        const pdfDoc = await lib.getDocument({ url: pdfUrl }).promise;
         const pdfCover = await renderFirstPageCover(pdfDoc);
         try { await pdfDoc.destroy(); } catch (_e) {}
         if (pdfCover) return pdfCover;
-      } catch (_e) {}
+      } catch (_e) {
+      } finally {
+        try { URL.revokeObjectURL(pdfUrl); } catch (_e) {}
+      }
     }
 
     // 1. Try native ImageBitmap decoder (supports WebP, BMP, ICO, PNG, JPG, GIF)
@@ -351,31 +366,46 @@
     }
   }
 
-  async function inspectPdfBytes(bytes, hintName) {
+  async function inspectPdfBytes(source, hintName) {
     const lib = await ensurePdfJs();
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(new Uint8Array(bytes));
-    const pdfDoc = await lib.getDocument({ data: copy }).promise;
-    const numPages = pdfDoc.numPages || 1;
-    let outline = await extractBookmarkOutline(pdfDoc);
-    let outlineSource = outline.length ? 'bookmarks' : '';
-    if (!outline.length) {
-      outline = await extractTextHeadingsOutline(pdfDoc);
-      if (outline.length) outlineSource = 'headings';
+    let pdfDoc = null;
+    let blobUrl = '';
+    try {
+      if (typeof Blob !== 'undefined' && source instanceof Blob) {
+        blobUrl = URL.createObjectURL(source);
+        pdfDoc = await lib.getDocument({ url: blobUrl }).promise;
+      } else {
+        const copy = new Uint8Array(source.byteLength);
+        copy.set(new Uint8Array(source));
+        pdfDoc = await lib.getDocument({ data: copy }).promise;
+      }
+      const numPages = pdfDoc.numPages || 1;
+      let outline = await extractBookmarkOutline(pdfDoc);
+      let outlineSource = outline.length ? 'bookmarks' : '';
+      if (!outline.length) {
+        outline = await extractTextHeadingsOutline(pdfDoc);
+        if (outline.length) outlineSource = 'headings';
+      }
+      const looksQuran = /مصحف|قرآن|quran|mushaf/i.test(String(hintName || '')) || (numPages >= 580 && numPages <= 630);
+      if (!outline.length) {
+        outline = buildFallbackPageOutline(numPages, looksQuran);
+        outlineSource = 'pages';
+      }
+      const autoCoverDataUrl = await renderFirstPageCover(pdfDoc);
+      return {
+        numPages,
+        outline,
+        outlineSource,
+        autoCoverDataUrl
+      };
+    } finally {
+      if (pdfDoc) {
+        try { await pdfDoc.destroy(); } catch (_e) {}
+      }
+      if (blobUrl) {
+        try { URL.revokeObjectURL(blobUrl); } catch (_e) {}
+      }
     }
-    const looksQuran = /مصحف|قرآن|quran|mushaf/i.test(String(hintName || '')) || (numPages >= 580 && numPages <= 630);
-    if (!outline.length) {
-      outline = buildFallbackPageOutline(numPages, looksQuran);
-      outlineSource = 'pages';
-    }
-    const autoCoverDataUrl = await renderFirstPageCover(pdfDoc);
-    try { await pdfDoc.destroy(); } catch (_e) {}
-    return {
-      numPages,
-      outline,
-      outlineSource,
-      autoCoverDataUrl
-    };
   }
 
   function uint8ToBase64(u8) {
@@ -402,14 +432,14 @@
     return {
       id: String(book.id).slice(0, 128),
       title: String(book.title || 'كتاب PDF').trim().slice(0, 200) || 'كتاب PDF',
-      category: String(book.category || 'كتب إسلامية').trim().slice(0, 80) || 'كتب إسلامية',
+      category: String(book.category || 'المصحف').trim().slice(0, 80) || 'المصحف',
       fileName: String(book.fileName || 'book.pdf').trim().slice(0, 255) || 'book.pdf',
       coverDataUrl: String(book.coverDataUrl || '').slice(0, 445000),
-      numPages: Math.max(0, Math.min(5000, Math.round(Number(book.numPages) || 0))),
+      numPages: Math.max(0, Math.min(10000, Math.round(Number(book.numPages) || 0))),
       outline: sanitizeOutline(book.outline, book.numPages || 1),
       published: Boolean(book.published),
-      totalChunks: Math.max(0, Math.min(500, Math.round(Number(book.totalChunks) || 0))),
-      sizeBytes: Math.max(0, Math.min(200000000, Math.round(Number(book.sizeBytes) || 0))),
+      totalChunks: Math.max(0, Math.min(MAX_CLOUD_CHUNKS, Math.round(Number(book.totalChunks) || 0))),
+      sizeBytes: Math.max(0, Math.min(2000000000, Math.round(Number(book.sizeBytes) || 0))),
       addedAt: String(book.addedAt || new Date().toISOString()).slice(0, 64),
       updatedAt: String(book.updatedAt || new Date().toISOString()).slice(0, 64)
     };
@@ -423,6 +453,15 @@
     return h;
   }
 
+  async function readSliceAsUint8(dataSource, start, end) {
+    if (typeof Blob !== 'undefined' && dataSource instanceof Blob) {
+      const ab = await dataSource.slice(start, end).arrayBuffer();
+      return new Uint8Array(ab);
+    }
+    const u8 = dataSource instanceof Uint8Array ? dataSource : new Uint8Array(dataSource || 0);
+    return u8.subarray(start, end);
+  }
+
   async function pushBookRecordToCloud(record, onProgress) {
     assertAdminAction('مزامنة الكتب السحابية');
     const fb = await getFbCtx();
@@ -430,22 +469,24 @@
       return { synced: false, reason: 'admin_google_required' };
     }
     const { db, mods } = fb;
-    const u8 = record.data instanceof ArrayBuffer ? new Uint8Array(record.data) : new Uint8Array(record.data || 0);
-    if (!u8.byteLength) return { synced: false, reason: 'empty_pdf' };
-    const totalChunks = Math.ceil(u8.byteLength / CHUNK_RAW_BYTES);
-    if (totalChunks > 500) {
-      throw new Error('حجم ملف PDF يتجاوز الحد المسموح للمزامنة السحابية.');
+    const totalBytes = (typeof Blob !== 'undefined' && record.data instanceof Blob)
+      ? record.data.size
+      : (record.data ? (record.data.byteLength || 0) : 0);
+    if (!totalBytes) return { synced: false, reason: 'empty_pdf' };
+    const totalChunks = Math.ceil(totalBytes / CHUNK_RAW_BYTES);
+    if (totalChunks > MAX_CLOUD_CHUNKS) {
+      return { synced: false, reason: 'local_only_huge_file' };
     }
     const nowIso = new Date().toISOString();
-    const metaPayload = toCloudMetaDoc({ ...record, totalChunks, updatedAt: nowIso });
+    const metaPayload = toCloudMetaDoc({ ...record, totalChunks, sizeBytes: totalBytes, updatedAt: nowIso });
 
     // Upload parent metadata first so security rule check passes for chunks
     await mods.setDoc(mods.doc(db, BOOKS_COL, metaPayload.id), metaPayload);
 
     for (let i = 0; i < totalChunks; i++) {
       const start = i * CHUNK_RAW_BYTES;
-      const end = Math.min(u8.byteLength, start + CHUNK_RAW_BYTES);
-      const chunkU8 = u8.subarray(start, end);
+      const end = Math.min(totalBytes, start + CHUNK_RAW_BYTES);
+      const chunkU8 = await readSliceAsUint8(record.data, start, end);
       const chunkId = `${metaPayload.id}_c${i}`;
       const chunkPayload = {
         id: chunkId,
@@ -464,7 +505,7 @@
     return { synced: true, totalChunks };
   }
 
-  async function saveNewBook({ title, category, file, coverFile, outline, published }, onProgress) {
+  async function saveNewBook({ title, category, file, coverFile, outline, published, preInspected }, onProgress) {
     const curEmail = getCurrentUserEmail();
     if (!curEmail) throw new Error('يجب تسجيل الدخول أولاً لإضافة كتاب.');
     const admin = isAdminUser();
@@ -472,13 +513,11 @@
     if (!file) throw new Error('يرجى اختيار ملف PDF من جهازك أولاً.');
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) throw new Error('يرجى كتابة اسم الكتاب أو المصحف.');
-    if (file.size > 190 * 1024 * 1024) {
-      throw new Error('حجم الملف كبير جداً (الحد الأقصى 190 ميجابايت).');
-    }
 
-    if (onProgress) onProgress({ step: 'read', message: '📖 جاري قراءة وتحليل ملف PDF واستخراج الفهرس...' });
-    const bytes = await file.arrayBuffer();
-    const inspected = await inspectPdfBytes(bytes, cleanTitle || file.name);
+    if (onProgress) onProgress({ step: 'read', message: '📖 جاري حفظ وتجهيز ملف PDF بالكامل...' });
+    const inspected = (preInspected && preInspected.numPages)
+      ? preInspected
+      : await inspectPdfBytes(file, cleanTitle || file.name);
     let coverDataUrl = inspected.autoCoverDataUrl || '';
     if (coverFile) {
       try {
@@ -492,10 +531,12 @@
     const finalOutline = Array.isArray(outline) && outline.length
       ? sanitizeOutline(outline, inspected.numPages)
       : inspected.outline;
-    const totalChunks = admin ? Math.ceil(bytes.byteLength / CHUNK_RAW_BYTES) : 0;
+    const fileSize = Number(file.size || file.byteLength || 0);
+    const totalChunks = admin ? Math.ceil(fileSize / CHUNK_RAW_BYTES) : 0;
     const nowIso = new Date().toISOString();
     const id = (admin ? 'lib-' : 'plib-') + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
+    // Store native File/Blob directly in IndexedDB to support arbitrarily large books without RAM spikes
     const record = {
       id,
       scope,
@@ -509,9 +550,9 @@
       // Strict privacy lock: visitor personal books NEVER publish to others
       published: admin ? (published !== false) : false,
       totalChunks,
-      sizeBytes: bytes.byteLength,
+      sizeBytes: fileSize,
       currentPage: 1,
-      data: bytes,
+      data: file,
       cloudSynced: false,
       addedAt: nowIso,
       updatedAt: nowIso
@@ -661,7 +702,7 @@
         byId.set(b.id, {
           ...b,
           scope,
-          hasLocalBytes: Boolean(b.data && b.data.byteLength),
+          hasLocalBytes: Boolean(b.data && (b.data.size || b.data.byteLength)),
           data: undefined // keep metadata lightweight in list
         });
       }
@@ -709,7 +750,7 @@
       throw new Error('هذا الكتاب غير متاح للعرض حالياً.');
     }
     const localRec = await idbGet(book.id).catch(() => null);
-    if (localRec && localRec.data && localRec.data.byteLength) {
+    if (localRec && localRec.data && (localRec.data.size || localRec.data.byteLength)) {
       return localRec.data;
     }
 
@@ -719,7 +760,6 @@
     }
     const total = Math.max(1, Number(book.totalChunks || 0));
     const parts = [];
-    let totalBytes = 0;
     for (let i = 0; i < total; i++) {
       const cid = `${book.id}_c${i}`;
       const snap = await fb.mods.getDoc(fb.mods.doc(fb.db, CHUNKS_COL, cid));
@@ -727,32 +767,40 @@
         throw new Error(`تعذر تحميل الجزء (${i + 1}/${total}) من السحابة.`);
       }
       const d = snap.data();
-      const u8 = base64ToUint8(d.dataB64 || '');
-      parts.push(u8);
-      totalBytes += u8.byteLength;
+      parts.push(base64ToUint8(d.dataB64 || ''));
       if (onProgress) onProgress({ step: 'download', current: i + 1, total });
     }
-    const merged = new Uint8Array(totalBytes);
-    let offset = 0;
-    for (const part of parts) {
-      merged.set(part, offset);
-      offset += part.byteLength;
-    }
+    const blob = new Blob(parts, { type: 'application/pdf' });
     // Cache locally for fast reopen without granting edit permissions
     await idbPut({
       ...book,
-      data: merged.buffer,
+      data: blob,
       hasLocalBytes: true,
       cloudSynced: true
     }).catch(() => {});
-    return merged.buffer;
+    return blob;
   }
 
-  async function openPdfDocument(bytes) {
+  async function openPdfDocument(source) {
     const lib = await ensurePdfJs();
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(new Uint8Array(bytes));
+    if (typeof Blob !== 'undefined' && source instanceof Blob) {
+      const url = URL.createObjectURL(source);
+      const pdfDoc = await lib.getDocument({ url }).promise;
+      pdfDoc.__ayatBlobUrl = url;
+      return pdfDoc;
+    }
+    const copy = new Uint8Array(source.byteLength);
+    copy.set(new Uint8Array(source));
     return lib.getDocument({ data: copy }).promise;
+  }
+
+  async function closePdfDocument(pdfDoc) {
+    if (!pdfDoc) return;
+    if (pdfDoc.__ayatBlobUrl) {
+      try { URL.revokeObjectURL(pdfDoc.__ayatBlobUrl); } catch (_e) {}
+      pdfDoc.__ayatBlobUrl = '';
+    }
+    try { await pdfDoc.destroy(); } catch (_e) {}
   }
 
   async function renderPdfPageHd(pdfDoc, pageNum, canvas, zoom = 1.35) {
@@ -797,6 +845,7 @@
     syncPendingBooksToCloud,
     getBookBytes,
     openPdfDocument,
+    closePdfDocument,
     renderPdfPageHd,
     updateCurrentPageLocal
   };
