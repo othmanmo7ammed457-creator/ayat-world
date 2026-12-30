@@ -64,29 +64,19 @@
     const st = global.RNStorage ? global.RNStorage.getState().settings : { soundEnabled: true };
     if (st && st.soundEnabled === false) return;
 
-    if (global.RNWbRewards && typeof global.RNWbRewards.playApplauseAudio === 'function') {
-      global.RNWbRewards.playApplauseAudio();
-    } else if (global.RNAudio && typeof global.RNAudio.playChime === 'function') {
+    if (global.RNAudio && typeof global.RNAudio.playChime === 'function') {
       global.RNAudio.playChime('win');
     }
+    if (global.WBRewards && typeof global.WBRewards.playApplauseAudio === 'function') {
+      global.WBRewards.playApplauseAudio();
+    }
 
-    try {
-      if (global.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined') {
-        global.speechSynthesis.cancel();
-        const phrase = studentName
-          ? `ألف مبارك التكريم يا ${studentName}! أحسنت وبارك الله فيك`
-          : 'ألف مبارك التكريم! أحسنتم وبارك الله فيكم';
-        const u = new SpeechSynthesisUtterance(phrase);
-        const voices = global.speechSynthesis.getVoices ? global.speechSynthesis.getVoices() : [];
-        const ar = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('ar'));
-        if (ar) u.voice = ar;
-        u.lang = ar ? ar.lang : 'ar-SA';
-        u.rate = 0.96;
-        u.pitch = 1.12;
-        u.volume = 0.95;
-        global.speechSynthesis.speak(u);
-      }
-    } catch (_e) {}
+    const phrase = studentName
+      ? `ألف مبارك التكريم يا ${studentName}! أحسنت وبارك الله فيك`
+      : 'ألف مبارك التكريم! أحسنتم وبارك الله فيكم';
+    if (global.RNAudio && typeof global.RNAudio.speakSafe === 'function') {
+      global.RNAudio.speakSafe(phrase, { langPrefix: 'ar', rate: 0.96, pitch: 1.12 });
+    }
   }
 
   function launchConfetti(burstCount = 130) {

@@ -85,7 +85,9 @@
       st.settings.soundEnabled = !st.settings.soundEnabled;
       global.RNStorage.saveState();
       refreshTopBar();
+      if (global.RNAudio && typeof global.RNAudio.unlockAudio === 'function') global.RNAudio.unlockAudio();
       if (st.settings.soundEnabled) global.RNAudio.playChime('good');
+      global.dispatchEvent(new CustomEvent('ayat:sound-changed', { detail: { enabled: st.settings.soundEnabled } }));
     });
 
     // نافذة إعدادات الصوت والأداء
@@ -109,6 +111,8 @@
       st.teacherConfig.difficulty = st.settings.defaultDifficulty;
       global.RNStorage.saveState();
       refreshTopBar();
+      if (global.RNAudio && typeof global.RNAudio.unlockAudio === 'function') global.RNAudio.unlockAudio();
+      global.dispatchEvent(new CustomEvent('ayat:sound-changed', { detail: { enabled: st.settings.soundEnabled } }));
       document.getElementById('settings-modal').classList.add('hidden');
       showToast('تم حفظ إعدادات الصوت والأداء.', 'success');
     });

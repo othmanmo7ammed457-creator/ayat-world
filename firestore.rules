@@ -111,9 +111,11 @@ rules_version = '2';
 //   - coverDataUrl: string (required, 0..450000 chars)
 //   - numPages: int (required, 0..10000)
 //   - outline: list (required, <= 500 items)
-//   - published: bool (required)
+//   - published: bool (required; must be false when scope == 'visitor_private')
 //   - totalChunks: int (required, 0..3000)
 //   - sizeBytes: int (required, 0..2000000000)
+//   - scope: string (optional for legacy admin books, required on visitor create; 'academy' | 'visitor_private')
+//   - ownerEmail: string (optional for legacy admin books, required on visitor create matching auth email; <= 160 chars)
 //   - addedAt: string (required, 0..64 chars)
 //   - updatedAt: string (required, 0..64 chars)
 //
@@ -124,7 +126,9 @@ rules_version = '2';
 //   - bookId: string (required, 1..128 chars, parent ayat_library_books/{bookId})
 //   - index: int (required, 0..3000)
 //   - dataB64: string (required, 1..950000 chars)
-//   - published: bool (required)
+//   - published: bool (required; must be false when scope == 'visitor_private')
+//   - scope: string (optional; 'academy' | 'visitor_private')
+//   - ownerEmail: string (optional; <= 160 chars)
 //   - updatedAt: string (required, 0..64 chars)
 //
 // ===============================================================
@@ -550,10 +554,11 @@ service cloud.firestore {
     function isValidLibraryBook(bookId, data) {
       return bookId is string
         && bookId.size() >= 1 && bookId.size() <= 128
+        && bookId.matches('^[^/]+$') && bookId != '.' && bookId != '..'
         && hasOnlyAllowedFields([
           'id', 'title', 'category', 'fileName', 'coverDataUrl',
           'numPages', 'outline', 'published', 'totalChunks',
-          'sizeBytes', 'addedAt', 'updatedAt'
+          'sizeBytes', 'scope', 'ownerEmail', 'addedAt', 'updatedAt'
         ])
         && hasRequiredFields([
           'id', 'title', 'category', 'fileName', 'coverDataUrl',
@@ -570,8 +575,24 @@ service cloud.firestore {
         && data.published is bool
         && data.totalChunks is int && data.totalChunks >= 0 && data.totalChunks <= 3000
         && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2000000000
+        && (!('scope' in data) || (data.scope is string && data.scope in ['academy', 'visitor_private']))
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160))
+        && (!('scope' in data) || data.scope != 'visitor_private' || data.published == false)
         && data.addedAt is string && data.addedAt.size() >= 0 && data.addedAt.size() <= 64
         && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;
+    }
+
+    // Strict validator for visitor private PDF submission create on ayat_library_books/{bookId}
+    function isValidVisitorLibraryBookCreate(bookId, data) {
+      return isValidLibraryBook(bookId, data)
+        && 'scope' in data
+        && data.scope == 'visitor_private'
+        && data.published == false
+        && 'ownerEmail' in data
+        && data.ownerEmail is string
+        && data.ownerEmail.size() >= 1
+        && data.ownerEmail.size() <= 160
+        && isUserEmail(data.ownerEmail);
     }
 
     // Validator for ayat_library_chunks/{chunkId}
@@ -579,7 +600,7 @@ service cloud.firestore {
       return chunkId is string
         && chunkId.size() >= 1 && chunkId.size() <= 160
         && hasOnlyAllowedFields([
-          'id', 'bookId', 'index', 'dataB64', 'published', 'updatedAt'
+          'id', 'bookId', 'index', 'dataB64', 'published', 'scope', 'ownerEmail', 'updatedAt'
         ])
         && hasRequiredFields([
           'id', 'bookId', 'index', 'dataB64', 'published', 'updatedAt'
@@ -591,10 +612,13 @@ service cloud.firestore {
         && data.index is int && data.index >= 0 && data.index <= 3000
         && data.dataB64 is string && data.dataB64.size() >= 1 && data.dataB64.size() <= 950000
         && data.published is bool
+        && (!('scope' in data) || (data.scope is string && data.scope in ['academy', 'visitor_private']))
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160))
+        && (!('scope' in data) || data.scope != 'visitor_private' || data.published == false)
         && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;
     }
 
-    // Check whether the parent Digital Library book exists and is published
+    // Check whether the parent Digital Library book exists, is published, and belongs to academy scope
     function isLibraryBookPublished(bookId) {
       let bookPath = /databases/$(database)/documents/ayat_library_books/$(bookId);
       return bookId is string
@@ -604,7 +628,40 @@ service cloud.firestore {
         && bookId != '.'
         && bookId != '..'
         && exists(bookPath)
-        && get(bookPath).data.published == true;
+        && get(bookPath).data.published == true
+        && (!('scope' in get(bookPath).data) || get(bookPath).data.scope == 'academy');
+    }
+
+    // Check whether the parent book is an unpublished visitor_private book owned by the caller
+    function isOwnedPrivateVisitorBook(bookId) {
+      let bookPath = /databases/$(database)/documents/ayat_library_books/$(bookId);
+      return bookId is string
+        && bookId.size() >= 1
+        && bookId.size() <= 128
+        && bookId.matches('^[^/]+$')
+        && bookId != '.'
+        && bookId != '..'
+        && exists(bookPath)
+        && 'scope' in get(bookPath).data
+        && get(bookPath).data.scope == 'visitor_private'
+        && 'published' in get(bookPath).data
+        && get(bookPath).data.published == false
+        && 'ownerEmail' in get(bookPath).data
+        && get(bookPath).data.ownerEmail is string
+        && isUserEmail(get(bookPath).data.ownerEmail);
+    }
+
+    // Strict validator for visitor private PDF chunk create on ayat_library_chunks/{chunkId}
+    function isValidVisitorLibraryChunkCreate(chunkId, data) {
+      return isValidLibraryChunk(chunkId, data)
+        && data.published == false
+        && (!('scope' in data) || data.scope == 'visitor_private')
+        && (!('ownerEmail' in data)
+            || (data.ownerEmail is string
+                && data.ownerEmail.size() >= 1
+                && data.ownerEmail.size() <= 160
+                && isUserEmail(data.ownerEmail)))
+        && isOwnedPrivateVisitorBook(data.bookId);
     }
 
     // ===============================================================
@@ -676,8 +733,14 @@ service cloud.firestore {
 
     // 6. Digital Library books catalog & metadata
     match /ayat_library_books/{bookId} {
-      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.published == true);
-      allow create, update: if isAdmin() && isValidLibraryBook(bookId, request.resource.data);
+      allow get: if isAdmin()
+        || (isAuthenticated()
+            && resource.data.published == true
+            && (!('scope' in resource.data) || resource.data.scope == 'academy'));
+      allow list: if isAdmin() || (isAuthenticated() && resource.data.published == true);
+      allow create: if (isAdmin() && isValidLibraryBook(bookId, request.resource.data))
+        || (isAuthenticated() && isValidVisitorLibraryBookCreate(bookId, request.resource.data));
+      allow update: if isAdmin() && isValidLibraryBook(bookId, request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -685,9 +748,10 @@ service cloud.firestore {
     match /ayat_library_chunks/{chunkId} {
       allow get: if isAdmin()
         || (isAuthenticated() && isLibraryBookPublished(resource.data.bookId));
-      allow list: if isAdmin()
-        || (isAuthenticated() && resource.data.published == true);
-      allow create, update: if isAdmin() && isValidLibraryChunk(chunkId, request.resource.data);
+      allow list: if isAdmin() || (isAuthenticated() && resource.data.published == true);
+      allow create: if (isAdmin() && isValidLibraryChunk(chunkId, request.resource.data))
+        || (isAuthenticated() && isValidVisitorLibraryChunkCreate(chunkId, request.resource.data));
+      allow update: if isAdmin() && isValidLibraryChunk(chunkId, request.resource.data);
       allow delete: if isAdmin();
     }
 

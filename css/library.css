@@ -320,15 +320,20 @@
 ========================================================= */
 
 .lib-reader-shell {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   background: #fdf9fb;
   border: 2.5px solid #fbcfe8;
   border-radius: 26px;
   box-shadow: 0 18px 44px rgba(131, 24, 67, 0.16);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 110px);
-  min-height: 540px;
+  height: calc(100dvh - 150px);
+  min-height: 460px;
+  max-height: calc(100dvh - 96px);
   overflow: hidden;
+  contain: layout style;
 }
 
 .lib-reader-topbar {
@@ -397,16 +402,19 @@
 .lib-reader-body {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: #f3eff2;
 }
 
-/* Sidebar Table of Contents (RTL right panel) */
+/* Sidebar Table of Contents (RTL right panel — always pinned during zoom!) */
 .lib-sidebar {
-  width: 290px;
-  flex: 0 0 auto;
+  width: 280px;
+  flex: 0 0 280px;
   background: #fffdfd;
   border-left: 2px solid #fbcfe8;
   display: flex;
@@ -415,13 +423,15 @@
   overflow: hidden;
   opacity: 1;
   transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+              flex-basis 0.34s cubic-bezier(0.22, 1, 0.36, 1),
               opacity 0.24s ease,
               border-left-width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 15;
+  z-index: 20;
 }
 
 .lib-reader-body.is-sidebar-collapsed .lib-sidebar {
   width: 0;
+  flex: 0 0 0px;
   opacity: 0;
   border-left-width: 0;
   pointer-events: none;
@@ -530,7 +540,7 @@
 .lib-sidebar-edge-arrow {
   position: absolute;
   top: 50%;
-  right: 274px;
+  right: 264px;
   transform: translateY(-50%);
   width: 30px;
   height: 58px;
@@ -562,18 +572,134 @@
   right: 6px;
 }
 
-/* Main PDF Stage */
-.lib-reader-stage {
-  flex: 1;
+/* Integrated Mushaf Reciters & Qiraat Studio Dock */
+.lib-quran-studio {
+  background: linear-gradient(135deg, #f5f3ff, #eef9ff);
+  border-bottom: 2px solid #bae6fd;
+  padding: 8px 14px;
+  display: grid;
+  gap: 8px;
+  flex: 0 0 auto;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.lib-quran-studio.is-compact-hidden {
+  display: none;
+}
+
+.lib-q-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.lib-q-field {
+  display: grid;
+  gap: 2px;
+  min-width: 115px;
+}
+
+.lib-q-field label {
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #0369a1;
+}
+
+.lib-q-inp,
+.lib-q-sel {
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #bae6fd;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.lib-q-mode-pill {
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1.8px solid #bae6fd;
+  background: #ffffff;
+  color: #0369a1;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.lib-q-mode-pill.is-active {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  border-color: #0369a1;
+  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+}
+
+/* Selected Ayah Range Strip with Translucent Baby Blue Active Highlight */
+.lib-quran-ayah-ribbon {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid #bae6fd;
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
+  font-size: 1.24rem;
+  line-height: 2.05;
+  color: #0f172a;
+  text-align: justify;
+  max-height: 155px;
+  overflow-y: auto;
+  flex: 0 0 auto;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.12);
+}
+
+.lib-ayah-span {
+  display: inline;
+  padding: 3px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.lib-ayah-span:hover {
+  background: rgba(137, 207, 240, 0.22);
+}
+
+.lib-ayah-span.is-baby-blue-active {
+  background: rgba(137, 207, 240, 0.45);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65);
+  color: #0c4a6e;
+}
+
+.lib-reader-main-col {
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
-  overflow: auto;
-  padding: 20px;
+  min-height: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
+  overflow: hidden;
+  padding: 10px 14px 14px;
   background: #ede9ed;
-  transition: all 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Main PDF Stage — isolated scroll container so zooming keeps sidebar & platform fixed! */
+.lib-reader-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  text-align: center;
+  background: #ede9ed;
+  position: relative;
 }
 
 .lib-canvas-card {
@@ -581,15 +707,27 @@
   border-radius: 14px;
   box-shadow: 0 12px 34px rgba(15, 23, 42, 0.16);
   padding: 4px;
+  margin: 0 auto;
+  position: relative;
   display: inline-flex;
   justify-content: center;
   align-items: center;
+  flex: 0 0 auto;
   max-width: none;
 }
 
 .lib-canvas-card canvas {
   display: block;
   border-radius: 10px;
+}
+
+.lib-pdf-hl-overlay {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  pointer-events: none;
+  border-radius: 10px;
+  z-index: 5;
 }
 
 .lib-reader-loading {
@@ -696,14 +834,15 @@ body.ayat-visitor-locked .lib-admin-only {
 
 @media (max-width: 768px) {
   .lib-reader-shell {
-    height: calc(100vh - 96px);
-    min-height: 460px;
+    height: calc(100dvh - 110px);
+    min-height: 440px;
   }
   .lib-sidebar {
-    width: 220px;
+    width: 215px;
+    flex: 0 0 215px;
   }
   .lib-sidebar-edge-arrow {
-    right: 205px;
+    right: 200px;
     width: 28px;
     height: 50px;
   }

@@ -126,6 +126,31 @@
     return _audioEl;
   }
 
+  function mapReciterToAyahEdition(reciterName, riwayaId) {
+    const rw = Number(riwayaId || 1);
+    const nm = String(reciterName || '');
+    // AlQuran Cloud / Islamic Network ayah editions are mostly Hafs (rw=1) or specific Warsh/Khalaf;
+    // match well-known Sheikhs cleanly when reading in Hafs or Mujawwad!
+    if (rw !== 1 && rw !== 21 && rw !== 22) return '';
+    if (nm.includes('العفاسي')) return 'ar.alafasy';
+    if (nm.includes('الحصري')) return rw === 22 ? 'ar.husarymujawwad' : 'ar.husary';
+    if (nm.includes('المنشاوي')) return rw === 22 ? 'ar.minshawimujawwad' : 'ar.minshawi';
+    if (nm.includes('عبدالباسط')) return rw === 22 ? 'ar.abdulbasitmujawwad' : 'ar.abdulsamad';
+    if (nm.includes('السديس')) return 'ar.abdurrahmaansudais';
+    if (nm.includes('الشريم')) return 'ar.saoodshuraym';
+    if (nm.includes('المعيقلي')) return 'ar.mahermuaiqly';
+    if (nm.includes('الحذيفي')) return 'ar.hudhaify';
+    if (nm.includes('الشاطري')) return 'ar.shaatree';
+    if (nm.includes('العجمي')) return 'ar.ahmedajamy';
+    if (nm.includes('بصفر')) return 'ar.abdullahbasfar';
+    if (nm.includes('الأخضر')) return 'ar.ibrahimakhbar';
+    if (nm.includes('أيوب')) return 'ar.muhammadayyoub';
+    if (nm.includes('جبريل')) return 'ar.muhammadjibreel';
+    if (nm.includes('هاني الرفاعي')) return 'ar.hanirifai';
+    if (nm.includes('سويد')) return 'ar.aymanswoaid';
+    return '';
+  }
+
   function buildSurahAudioUrl(server, surahNum) {
     const base = String(server || '').endsWith('/') ? String(server) : String(server || '') + '/';
     return base + String(Math.max(1, Math.min(114, Number(surahNum) || 1))).padStart(3, '0') + '.mp3';
@@ -389,11 +414,14 @@
   loadPrefs();
 
   global.AyatReciters = {
+    SURAH_COUNTS,
+    SURAH_NAMES_AR,
     getCatalog,
     getFilteredReciters,
     getGlobalAyahNumber,
     buildSurahAudioUrl,
     buildAyahAudioUrl,
+    mapReciterToAyahEdition,
     getActiveAyahEdition,
     mountPlayerWidget,
     openModal,

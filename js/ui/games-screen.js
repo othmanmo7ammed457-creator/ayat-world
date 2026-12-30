@@ -1,7 +1,7 @@
 /**
  * Games Section Controller (قسم الألعاب 🎮)
- * Standalone modular Games Hub hosting interactive 3D games such as
- * «اسمع واختار الحرف 3D» without altering or depending on any removed Child Hub views.
+ * Standalone modular Games Hub hosting interactive 3D games including
+ * «مغامرة سيارة الحروف 3D 🚗🌳» without altering or depending on any removed Child Hub views.
  */
 (function (global) {
   'use strict';
@@ -19,10 +19,10 @@
         <div class="games-sec-hero">
           <div>
             <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية 3D</h1>
-            <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد مبهجة لتعليم الحروف والأصوات للأطفال بأسلوب اللعب والتشجيع</p>
+            <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد مبهجة لتعليم أصوات الحروف العربية بالحركات والسكون والتنوين بأسلوب اللعب والقيادة</p>
           </div>
           <div class="games-selector-strip">
-            <button type="button" id="games-pick-listen-letter" class="games-catalog-pill">🎧 اسمع واختار الحرف 3D</button>
+            <button type="button" id="games-pick-car-letters" class="games-catalog-pill">🚗 مغامرة سيارة الحروف 3D</button>
           </div>
         </div>
 
@@ -30,7 +30,7 @@
       </div>
     `;
 
-    document.getElementById('games-pick-listen-letter')?.addEventListener('click', () => {
+    document.getElementById('games-pick-car-letters')?.addEventListener('click', () => {
       if (global.AyatListenLetterGame) {
         global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
       }

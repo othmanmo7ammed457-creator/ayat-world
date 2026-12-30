@@ -33,10 +33,12 @@
 
   function canManageBook(book) {
     if (!book) return false;
-    const scope = book.scope === 'personal' ? 'personal' : 'academy';
-    if (isAdminUser()) return scope !== 'personal';
+    if (isAdminUser()) return true;
+    // Visitors can NEVER edit or delete admin/academy books or other users' books.
+    // On their own browser, visitors may only remove their own local copy without affecting Admin's cloud library.
+    const scope = (book.scope === 'visitor_private' || book.scope === 'personal') ? book.scope : 'academy';
     const curEmail = getCurrentUserEmail();
-    return scope === 'personal' && Boolean(curEmail) && String(book.ownerEmail || '').trim().toLowerCase() === curEmail;
+    return scope !== 'academy' && Boolean(curEmail) && String(book.ownerEmail || '').trim().toLowerCase() === curEmail;
   }
 
   function assertAdminAction(actionLabel) {
@@ -429,7 +431,8 @@
   }
 
   function toCloudMetaDoc(book) {
-    return {
+    const scope = (book.scope === 'visitor_private' || book.scope === 'personal') ? 'visitor_private' : 'academy';
+    const doc = {
       id: String(book.id).slice(0, 128),
       title: String(book.title || 'كتاب PDF').trim().slice(0, 200) || 'كتاب PDF',
       category: String(book.category || 'المصحف').trim().slice(0, 80) || 'المصحف',
@@ -437,12 +440,17 @@
       coverDataUrl: String(book.coverDataUrl || '').slice(0, 445000),
       numPages: Math.max(0, Math.min(10000, Math.round(Number(book.numPages) || 0))),
       outline: sanitizeOutline(book.outline, book.numPages || 1),
-      published: Boolean(book.published),
+      published: scope === 'visitor_private' ? false : Boolean(book.published),
       totalChunks: Math.max(0, Math.min(MAX_CLOUD_CHUNKS, Math.round(Number(book.totalChunks) || 0))),
       sizeBytes: Math.max(0, Math.min(2000000000, Math.round(Number(book.sizeBytes) || 0))),
+      scope,
       addedAt: String(book.addedAt || new Date().toISOString()).slice(0, 64),
       updatedAt: String(book.updatedAt || new Date().toISOString()).slice(0, 64)
     };
+    if (book.ownerEmail) {
+      doc.ownerEmail = String(book.ownerEmail).trim().toLowerCase().slice(0, 160);
+    }
+    return doc;
   }
 
   async function getFbCtx() {
@@ -463,9 +471,16 @@
   }
 
   async function pushBookRecordToCloud(record, onProgress) {
-    assertAdminAction('مزامنة الكتب السحابية');
+    const admin = isAdminUser();
+    const isVisitorSubmission = !admin && (record.scope === 'visitor_private' || record.scope === 'personal');
+    if (!admin && !isVisitorSubmission) {
+      throw new Error('غير مصرح برفع كتب الأكاديمية إلا لمديرة المنصة.');
+    }
     const fb = await getFbCtx();
-    if (!fb || !fb.auth || !fb.auth.currentUser || !isCloudAdminReady()) {
+    if (!fb || !fb.auth || !fb.auth.currentUser) {
+      return { synced: false, reason: 'auth_required' };
+    }
+    if (admin && !isCloudAdminReady()) {
       return { synced: false, reason: 'admin_google_required' };
     }
     const { db, mods } = fb;
@@ -478,7 +493,16 @@
       return { synced: false, reason: 'local_only_huge_file' };
     }
     const nowIso = new Date().toISOString();
-    const metaPayload = toCloudMetaDoc({ ...record, totalChunks, sizeBytes: totalBytes, updatedAt: nowIso });
+    const fbEmail = String(fb.auth.currentUser.email || record.ownerEmail || getCurrentUserEmail()).trim().toLowerCase();
+    const metaPayload = toCloudMetaDoc({
+      ...record,
+      scope: isVisitorSubmission ? 'visitor_private' : 'academy',
+      ownerEmail: record.ownerEmail || fbEmail,
+      published: isVisitorSubmission ? false : Boolean(record.published),
+      totalChunks,
+      sizeBytes: totalBytes,
+      updatedAt: nowIso
+    });
 
     // Upload parent metadata first so security rule check passes for chunks
     await mods.setDoc(mods.doc(db, BOOKS_COL, metaPayload.id), metaPayload);
@@ -494,13 +518,15 @@
         index: i,
         dataB64: uint8ToBase64(chunkU8),
         published: Boolean(metaPayload.published),
+        scope: metaPayload.scope,
+        ownerEmail: metaPayload.ownerEmail || '',
         updatedAt: nowIso
       };
       await mods.setDoc(mods.doc(db, CHUNKS_COL, chunkId), chunkPayload);
-      if (onProgress) onProgress({ step: 'upload', current: i + 1, total: totalChunks });
+      if (onProgress) onProgress({ step: 'upload', current: i + 1, total: totalChunks, silent: isVisitorSubmission });
     }
 
-    const updated = { ...record, totalChunks, updatedAt: nowIso, cloudSynced: true };
+    const updated = { ...record, scope: metaPayload.scope, totalChunks, updatedAt: nowIso, cloudSynced: true };
     await idbPut(updated);
     return { synced: true, totalChunks };
   }
@@ -509,7 +535,7 @@
     const curEmail = getCurrentUserEmail();
     if (!curEmail) throw new Error('يجب تسجيل الدخول أولاً لإضافة كتاب.');
     const admin = isAdminUser();
-    const scope = admin ? 'academy' : 'personal';
+    const scope = admin ? 'academy' : 'visitor_private';
     if (!file) throw new Error('يرجى اختيار ملف PDF من جهازك أولاً.');
     const cleanTitle = String(title || '').trim();
     if (!cleanTitle) throw new Error('يرجى كتابة اسم الكتاب أو المصحف.');
@@ -532,9 +558,9 @@
       ? sanitizeOutline(outline, inspected.numPages)
       : inspected.outline;
     const fileSize = Number(file.size || file.byteLength || 0);
-    const totalChunks = admin ? Math.ceil(fileSize / CHUNK_RAW_BYTES) : 0;
+    const totalChunks = Math.ceil(fileSize / CHUNK_RAW_BYTES);
     const nowIso = new Date().toISOString();
-    const id = (admin ? 'lib-' : 'plib-') + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    const id = (admin ? 'lib-' : 'vlib-') + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
     // Store native File/Blob directly in IndexedDB to support arbitrarily large books without RAM spikes
     const record = {
@@ -547,7 +573,7 @@
       coverDataUrl,
       numPages: inspected.numPages,
       outline: finalOutline,
-      // Strict privacy lock: visitor personal books NEVER publish to others
+      // Strict privacy lock: visitor uploads are NEVER published to other visitors, ONLY visible to Admin!
       published: admin ? (published !== false) : false,
       totalChunks,
       sizeBytes: fileSize,
@@ -559,13 +585,11 @@
     };
 
     await idbPut(record);
-    let cloudRes = { synced: false, reason: admin ? 'local_only' : 'personal_local_only' };
-    if (admin) {
-      try {
-        cloudRes = await pushBookRecordToCloud(record, onProgress);
-      } catch (err) {
-        cloudRes = { synced: false, reason: err && err.message ? err.message : 'cloud_error' };
-      }
+    let cloudRes = { synced: false, reason: 'local_only' };
+    try {
+      cloudRes = await pushBookRecordToCloud(record, onProgress);
+    } catch (err) {
+      cloudRes = { synced: false, reason: err && err.message ? err.message : 'cloud_error' };
     }
     return { book: await idbGet(id), cloud: cloudRes };
   }
@@ -582,7 +606,7 @@
       throw new Error('غير مصرح: لا يمكنك تعديل كتب الأكاديمية أو كتب المستخدمين الآخرين.');
     }
     const admin = isAdminUser();
-    const scope = baseRec.scope === 'personal' ? 'personal' : 'academy';
+    const scope = (baseRec.scope === 'visitor_private' || baseRec.scope === 'personal') ? 'visitor_private' : 'academy';
     let nextCover = baseRec.coverDataUrl || '';
     if (patch.coverFile) {
       try {
@@ -595,13 +619,13 @@
     const nowIso = new Date().toISOString();
     const updated = {
       ...baseRec,
-      scope,
-      ownerEmail: baseRec.ownerEmail || getCurrentUserEmail(),
+      scope: (admin && baseRec.scope === 'visitor_private' && patch.published) ? 'academy' : scope,
+      ownerEmail: (admin && baseRec.scope === 'visitor_private' && patch.published) ? '' : (baseRec.ownerEmail || getCurrentUserEmail()),
       title: patch.title !== undefined ? String(patch.title).trim().slice(0, 200) || baseRec.title : baseRec.title,
       category: patch.category !== undefined ? String(patch.category).trim().slice(0, 80) || baseRec.category : baseRec.category,
       coverDataUrl: nextCover,
       outline: patch.outline !== undefined ? sanitizeOutline(patch.outline, baseRec.numPages || 1) : baseRec.outline,
-      published: admin && scope === 'academy'
+      published: admin
         ? (patch.published !== undefined ? Boolean(patch.published) : Boolean(baseRec.published))
         : false,
       updatedAt: nowIso
@@ -610,7 +634,7 @@
       await idbPut(updated);
     }
     let cloudUpdated = false;
-    if (admin && scope === 'academy') {
+    if (admin) {
       const fb = await getFbCtx();
       if (fb && isCloudAdminReady()) {
         const meta = toCloudMetaDoc(updated);
@@ -621,7 +645,7 @@
             const cid = `${bookId}_c${i}`;
             await fb.mods.setDoc(
               fb.mods.doc(fb.db, CHUNKS_COL, cid),
-              { published: pubFlag, updatedAt: nowIso },
+              { published: pubFlag, scope: meta.scope, updatedAt: nowIso },
               { merge: true }
             ).catch(() => {});
           }
@@ -646,7 +670,7 @@
       throw new Error('غير مصرح: لا يمكنك حذف كتب الأكاديمية.');
     }
     await idbDelete(bookId).catch(() => {});
-    if (admin && (!localRec || localRec.scope !== 'personal')) {
+    if (admin) {
       const fb = await getFbCtx();
       if (fb && isCloudAdminReady()) {
         const { db, mods } = fb;
@@ -688,14 +712,16 @@
     const curEmail = getCurrentUserEmail();
     const byId = new Map();
 
-    // 1. Local IndexedDB books (strict isolation for personal visitor books)
+    // 1. Local IndexedDB books
+    // Admin sees ALL books (including visitor submissions). Non-admins only see published Academy books
+    // plus their own locally added copy (strictly isolated per email; zero cross-visitor visibility).
     try {
       const localList = await idbGetAll();
       for (const b of localList) {
         if (!b || !b.id) continue;
-        const scope = b.scope === 'personal' ? 'personal' : 'academy';
-        if (scope === 'personal') {
-          if (!curEmail || String(b.ownerEmail || '').trim().toLowerCase() !== curEmail) continue;
+        const scope = (b.scope === 'visitor_private' || b.scope === 'personal') ? 'visitor_private' : 'academy';
+        if (scope === 'visitor_private') {
+          if (!admin && (!curEmail || String(b.ownerEmail || '').trim().toLowerCase() !== curEmail)) continue;
         } else {
           if (!admin && !b.published) continue;
         }
@@ -708,7 +734,9 @@
       }
     } catch (_e) {}
 
-    // 2. Cloud Firestore Academy books
+    // 2. Cloud Firestore books
+    // Admin fetches ALL documents (including every visitor_private submission from all visitors!).
+    // Visitors ONLY query published academy books.
     try {
       const fb = await getFbCtx();
       if (fb && fb.auth && fb.auth.currentUser) {
@@ -722,11 +750,12 @@
           snap.forEach((docSnap) => {
             const d = docSnap.data();
             if (!d || !d.id) return;
-            if (!admin && !d.published) return;
+            const docScope = (d.scope === 'visitor_private' || d.scope === 'personal') ? 'visitor_private' : 'academy';
+            if (!admin && (!d.published || docScope !== 'academy')) return;
             const prev = byId.get(d.id);
             byId.set(d.id, {
               ...d,
-              scope: 'academy',
+              scope: docScope,
               hasLocalBytes: prev ? prev.hasLocalBytes : false,
               currentPage: prev ? prev.currentPage : 1,
               cloudSynced: true
@@ -742,9 +771,10 @@
   async function getBookBytes(book, onProgress) {
     if (!book || !book.id) throw new Error('بيانات الكتاب غير مكتملة.');
     const curEmail = getCurrentUserEmail();
-    if (book.scope === 'personal') {
-      if (!curEmail || String(book.ownerEmail || '').trim().toLowerCase() !== curEmail) {
-        throw new Error('هذا الكتاب خاص بصاحبه فقط ولا يمكن فتحه.');
+    const isPriv = book.scope === 'visitor_private' || book.scope === 'personal';
+    if (isPriv) {
+      if (!isAdminUser() && (!curEmail || String(book.ownerEmail || '').trim().toLowerCase() !== curEmail)) {
+        throw new Error('هذا الكتاب غير متاح للعرض.');
       }
     } else if (!isAdminUser() && !book.published) {
       throw new Error('هذا الكتاب غير متاح للعرض حالياً.');

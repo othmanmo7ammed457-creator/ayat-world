@@ -544,7 +544,18 @@
 
   global.WBMath = {
     configure(fn) { _drawStrokeFn = fn; },
-    toggleCalculator() { _state.calcOpen = !_state.calcOpen; renderAll(); },
+    toggleCalculator() {
+      if (global.WBMathMaster && typeof global.WBMathMaster.toggle === 'function') {
+        global.WBMathMaster.toggle();
+        return;
+      }
+      _state.calcOpen = !_state.calcOpen;
+      renderAll();
+    },
+    toggleQuickCalculator() {
+      _state.calcOpen = !_state.calcOpen;
+      renderAll();
+    },
     toggleRuler() { _state.rulerOpen = !_state.rulerOpen; renderAll(); },
     toggleProtractor() { _state.protractorOpen = !_state.protractorOpen; renderAll(); },
     toggleCompass() { _state.compassOpen = !_state.compassOpen; renderAll(); },

@@ -321,6 +321,7 @@
       return `
         <div style="display:grid;gap:7px;margin-bottom:12px;">
           <button type="button" class="wb-btn-plush wb-btn-plush--pink" id="wb-math-calc">${t('mathCalcBtn')}</button>
+          <button type="button" class="wb-btn-plush" id="wb-math-quick-calc">${t('mathQuickCalcBtn')}</button>
           <button type="button" class="wb-btn-plush wb-btn-plush--sky" id="wb-math-ruler">${t('mathRulerBtn')}</button>
           <button type="button" class="wb-btn-plush" id="wb-math-protractor">${t('mathProtractorBtn')}</button>
           <button type="button" class="wb-btn-plush" id="wb-math-compass">${t('mathCompassBtn')}</button>
@@ -580,6 +581,7 @@
 
     if (groupId === 'math') {
       document.getElementById('wb-math-calc')?.addEventListener('click', () => { global.WBMath.toggleCalculator(); closePopover(); });
+      document.getElementById('wb-math-quick-calc')?.addEventListener('click', () => { global.WBMath.toggleQuickCalculator(); closePopover(); });
       document.getElementById('wb-math-ruler')?.addEventListener('click', () => { global.WBMath.toggleRuler(); closePopover(); });
       document.getElementById('wb-math-protractor')?.addEventListener('click', () => { global.WBMath.toggleProtractor(); closePopover(); });
       document.getElementById('wb-math-compass')?.addEventListener('click', () => { global.WBMath.toggleCompass(); closePopover(); });
