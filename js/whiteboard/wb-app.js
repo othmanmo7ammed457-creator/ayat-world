@@ -566,7 +566,10 @@
         st.rewardsEnabled = e.target.checked;
         global.WBStorage.scheduleSave();
       });
-      document.getElementById('wb-clap-btn')?.addEventListener('click', () => global.WBRewards.triggerClap());
+      document.getElementById('wb-clap-btn')?.addEventListener('click', () => {
+        closePopover();
+        global.WBRewards.triggerClap();
+      });
       document.getElementById('wb-butterfly-once')?.addEventListener('click', () => global.WBRewards.startButterflies(false));
       document.getElementById('wb-butterfly-loop')?.addEventListener('click', () => global.WBRewards.startButterflies(true));
       document.getElementById('wb-butterfly-stop')?.addEventListener('click', () => global.WBRewards.stopButterflies());

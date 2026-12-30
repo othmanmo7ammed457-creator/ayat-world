@@ -298,7 +298,9 @@
         actionsEl.innerHTML = '';
         bannerSlot.innerHTML = '';
       }
-      modalHost.innerHTML = '';
+      if (!curEmail || document.getElementById('lib-book-pub-chk')) {
+        modalHost.innerHTML = '';
+      }
       return;
     }
 
