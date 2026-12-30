@@ -612,6 +612,42 @@
   flex-wrap: wrap;
 }
 
+.lib-cat-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 9px;
+}
+
+.lib-cat-choice-btn {
+  border: 2.5px solid #fbcfe8;
+  background: #fff9fc;
+  color: #831843;
+  border-radius: 16px;
+  padding: 11px 8px;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.18s ease;
+  box-shadow: 0 4px 10px rgba(219, 29, 116, 0.06);
+}
+
+.lib-cat-choice-btn:hover {
+  border-color: #ec4899;
+  transform: translateY(-2px);
+}
+
+.lib-cat-choice-btn.is-selected {
+  background: linear-gradient(180deg, #ff3d94, #db1d74);
+  color: #ffffff;
+  border-color: #9d174d;
+  box-shadow: 0 6px 16px rgba(219, 29, 116, 0.3);
+}
+
 .lib-cover-thumb {
   width: 74px;
   height: 98px;

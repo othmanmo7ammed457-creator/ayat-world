@@ -9,14 +9,19 @@
   'use strict';
 
   const LS_SIDEBAR_COLLAPSED = 'ayat_library_sidebar_collapsed_v1';
-  const CATEGORIES = [
-    'الكل',
-    'المصاحف والتجويد',
-    'نور البيان والتأسيس',
-    'القصص والأذكار',
-    'المناهج التعليمية',
-    'كتب متنوعة'
+  const CATEGORY_DEFS = [
+    { id: 'الكل', label: 'الكل', aliases: [] },
+    { id: 'المصحف', label: '📖 المصحف', aliases: ['المصحف', 'المصاحف والتجويد'] },
+    { id: 'نور البيان', label: '🌟 نور البيان', aliases: ['نور البيان', 'نور البيان والتأسيس'] },
+    { id: 'القصص', label: '📚 القصص', aliases: ['القصص', 'القصص والأذكار'] },
+    { id: 'كتب متنوعة', label: '📘 مناهج وكتب أخرى', aliases: ['كتب متنوعة', 'المناهج التعليمية'] }
   ];
+
+  function normalizeCategoryId(rawCat) {
+    const val = String(rawCat || '').trim();
+    const match = CATEGORY_DEFS.find((c) => c.id === val || (c.aliases && c.aliases.includes(val)));
+    return match && match.id !== 'الكل' ? match.id : 'المصحف';
+  }
 
   let _books = [];
   let _activeCategory = 'الكل';
@@ -324,8 +329,8 @@
   function renderCategoryPills() {
     const pillsEl = document.getElementById('lib-category-pills');
     if (!pillsEl) return;
-    pillsEl.innerHTML = CATEGORIES.map((cat) => `
-      <button type="button" class="lib-pill-btn ${cat === _activeCategory ? 'is-active' : ''}" data-lib-cat="${escHtml(cat)}">${escHtml(cat)}</button>
+    pillsEl.innerHTML = CATEGORY_DEFS.map((cat) => `
+      <button type="button" class="lib-pill-btn ${cat.id === _activeCategory ? 'is-active' : ''}" data-lib-cat="${escHtml(cat.id)}">${escHtml(cat.label)}</button>
     `).join('');
     pillsEl.querySelectorAll('[data-lib-cat]').forEach((b) => {
       b.onclick = () => {
@@ -343,9 +348,10 @@
 
     const visible = _books.filter((b) => {
       if (!admin && !b.published) return false;
-      if (_activeCategory !== 'الكل' && b.category !== _activeCategory) return false;
+      const normalizedCat = normalizeCategoryId(b.category);
+      if (_activeCategory !== 'الكل' && normalizedCat !== _activeCategory) return false;
       if (_searchQuery) {
-        const hay = `${b.title || ''} ${b.category || ''} ${b.fileName || ''}`.toLowerCase();
+        const hay = `${b.title || ''} ${normalizedCat} ${b.fileName || ''}`.toLowerCase();
         if (!hay.includes(_searchQuery)) return false;
       }
       return true;
@@ -368,7 +374,7 @@
 
     grid.innerHTML = visible.map((b) => {
       const safeTitle = escHtml(b.title);
-      const safeCat = escHtml(b.category || 'المصاحف والتجويد');
+      const safeCat = escHtml(normalizeCategoryId(b.category));
       const pagesTxt = `${b.numPages || 1} صفحة`;
       const coverHtml = b.coverDataUrl
         ? `<img src="${b.coverDataUrl}" alt="${safeTitle}" class="lib-book-cover-img" loading="lazy" />`
@@ -483,9 +489,20 @@
     const host = document.getElementById('lib-admin-modal-host');
     if (!host) return;
 
-    const catOptions = CATEGORIES.filter((c) => c !== 'الكل')
-      .map((c) => `<option value="${escHtml(c)}" ${(existingBook && existingBook.category === c) ? 'selected' : ''}>${escHtml(c)}</option>`)
-      .join('');
+    const modalCats = CATEGORY_DEFS.filter((c) => c.id !== 'الكل');
+    let chosenCategory = existingBook ? normalizeCategoryId(existingBook.category) : '';
+    const catButtonsHtml = modalCats.map((c) => {
+      const emoji = c.label.split(' ')[0];
+      const textOnly = c.id;
+      return `
+        <button type="button"
+          class="lib-cat-choice-btn ${chosenCategory === c.id ? 'is-selected' : ''}"
+          data-lib-pick-cat="${escHtml(c.id)}">
+          <span style="font-size:1.45rem;">${emoji}</span>
+          <span>${escHtml(textOnly)}</span>
+        </button>
+      `;
+    }).join('');
 
     host.innerHTML = `
       <div id="lib-book-modal" class="modal-backdrop">
@@ -513,8 +530,9 @@
             </div>
 
             <div>
-              <label class="lib-field-label" for="lib-book-cat-inp">🏷️ القسم</label>
-              <select id="lib-book-cat-inp" class="lib-input">${catOptions}</select>
+              <label class="lib-field-label">🏷️ أين تريدين إضافة الكتاب؟ اختاري القسم *</label>
+              <div class="lib-cat-choice-grid" id="lib-cat-choice-grid">${catButtonsHtml}</div>
+              <input type="hidden" id="lib-book-cat-inp" value="${escHtml(chosenCategory)}" />
             </div>
 
             <div>
@@ -562,6 +580,20 @@
     };
     document.getElementById('lib-modal-close-btn').onclick = close;
     document.getElementById('lib-modal-cancel-btn').onclick = close;
+
+    const catGrid = document.getElementById('lib-cat-choice-grid');
+    if (catGrid) {
+      catGrid.querySelectorAll('[data-lib-pick-cat]').forEach((btn) => {
+        btn.onclick = () => {
+          chosenCategory = btn.getAttribute('data-lib-pick-cat') || '';
+          const hiddenInp = document.getElementById('lib-book-cat-inp');
+          if (hiddenInp) hiddenInp.value = chosenCategory;
+          catGrid.querySelectorAll('[data-lib-pick-cat]').forEach((b) => {
+            b.classList.toggle('is-selected', b === btn);
+          });
+        };
+      });
+    }
 
     const pdfInp = document.getElementById('lib-pdf-file-inp');
     if (pdfInp) {
@@ -621,7 +653,11 @@
       const submitBtn = document.getElementById('lib-modal-submit-btn');
       const prog = document.getElementById('lib-modal-progress');
       const title = document.getElementById('lib-book-title-inp').value.trim();
-      const category = document.getElementById('lib-book-cat-inp').value;
+      const category = String(document.getElementById('lib-book-cat-inp').value || chosenCategory || '').trim();
+      if (!category) {
+        if (prog) prog.textContent = '⚠️ من فضلكِ اختاري القسم الذي ينزل فيه الكتاب (المصحف أو نور البيان أو القصص).';
+        return;
+      }
       const published = document.getElementById('lib-book-pub-chk').checked;
       const outline = parseOutlineText(
         document.getElementById('lib-book-outline-inp').value,
