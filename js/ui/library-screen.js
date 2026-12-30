@@ -581,12 +581,15 @@
             </div>
 
             <div>
-              <label class="lib-field-label">🖼️ صورة الغلاف</label>
+              <label class="lib-field-label">🖼️ صورة الغلاف (اختياري)</label>
               <div class="lib-cover-preview-row">
                 <img id="lib-cover-preview-img" class="lib-cover-thumb" src="${_inspectedDraft.coverDataUrl || ''}" alt="معاينة الغلاف" />
                 <div style="flex:1;min-width:190px;display:grid;gap:6px;">
-                  <input type="file" id="lib-cover-file-inp" accept="image/*" class="lib-input" />
-                  <small style="color:#6b7280;font-weight:700;">يمكنكِ رفع صورة غلاف خاصة أو ترك الغلاف التلقائي الملتقط من أول صفحة.</small>
+                  <input type="file" id="lib-cover-file-inp" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.jfif,image/*,.pdf" class="lib-input" />
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                    <button type="button" id="lib-cover-reset-btn" class="lib-mini-btn" style="flex:0 0 auto;padding:4px 10px;">🔄 استخدام أول صفحة من المصحف كغلاف</button>
+                  </div>
+                  <div id="lib-cover-msg" style="font-size:0.78rem;color:#6b7280;font-weight:700;">يمكنكِ رفع صورة غلاف (JPG / PNG / WebP) أو الاعتماد تلقائياً على أول صفحة من ملف PDF.</div>
                 </div>
               </div>
             </div>
@@ -683,18 +686,52 @@
     }
 
     const coverInp = document.getElementById('lib-cover-file-inp');
+    const coverMsg = document.getElementById('lib-cover-msg');
+    const coverResetBtn = document.getElementById('lib-cover-reset-btn');
+    if (coverResetBtn) {
+      coverResetBtn.onclick = () => {
+        if (_inspectedDraft) {
+          _inspectedDraft.coverFile = null;
+          _inspectedDraft.coverDataUrl = _inspectedDraft.autoCoverDataUrl || '';
+          const prevImg = document.getElementById('lib-cover-preview-img');
+          if (prevImg) prevImg.src = _inspectedDraft.coverDataUrl || '';
+        }
+        if (coverInp) coverInp.value = '';
+        if (coverMsg) {
+          coverMsg.style.color = '#065f46';
+          coverMsg.textContent = '✅ تم الرجوع إلى الغلاف التلقائي من أول صفحة.';
+        }
+      };
+    }
     if (coverInp) {
       coverInp.onchange = async () => {
         const cf = coverInp.files && coverInp.files[0];
         if (!cf) return;
-        _inspectedDraft.coverFile = cf;
+        if (coverMsg) {
+          coverMsg.style.color = '#be185d';
+          coverMsg.textContent = '⏳ جاري تجهيز ومعاينة الغلاف...';
+        }
         try {
           const preview = await global.AyatDigitalLibrary.compressCoverImageFile(cf);
+          _inspectedDraft.coverFile = cf;
           _inspectedDraft.coverDataUrl = preview;
           const prevImg = document.getElementById('lib-cover-preview-img');
           if (prevImg) prevImg.src = preview;
+          if (coverMsg) {
+            coverMsg.style.color = '#065f46';
+            coverMsg.textContent = '✅ تم اعتماد صورة الغلاف المختارة بنجاح.';
+          }
         } catch (err) {
-          alert(err && err.message ? err.message : 'تعذر تحميل صورة الغلاف.');
+          // Clear broken cover file so it NEVER blocks saving the book!
+          _inspectedDraft.coverFile = null;
+          _inspectedDraft.coverDataUrl = _inspectedDraft.autoCoverDataUrl || '';
+          coverInp.value = '';
+          const prevImg = document.getElementById('lib-cover-preview-img');
+          if (prevImg && _inspectedDraft.coverDataUrl) prevImg.src = _inspectedDraft.coverDataUrl;
+          if (coverMsg) {
+            coverMsg.style.color = '#b45309';
+            coverMsg.textContent = `⚠️ ${err && err.message ? err.message : 'تعذر قراءة الصورة'} — سيتم استخدام الغلاف التلقائي حتى يتم الحفظ.`;
+          }
         }
       };
     }

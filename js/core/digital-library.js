@@ -261,41 +261,94 @@
     }
   }
 
-  async function compressCoverImageFile(file) {
-    if (!file) return '';
+  async function drawBitmapOrImgToJpegDataUrl(source, wRaw, hRaw) {
+    const maxW = 480;
+    const maxH = 640;
+    const srcW = Math.max(1, Number(wRaw) || 480);
+    const srcH = Math.max(1, Number(hRaw) || 640);
+    const ratio = Math.min(maxW / srcW, maxH / srcH, 1);
+    const w = Math.max(80, Math.round(srcW * ratio));
+    const h = Math.max(80, Math.round(srcH * ratio));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff9fb';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(source, 0, 0, w, h);
+    let out = canvas.toDataURL('image/jpeg', 0.84);
+    if (out.length > 380000) out = canvas.toDataURL('image/jpeg', 0.68);
+    if (out.length > 440000) out = canvas.toDataURL('image/jpeg', 0.5);
+    return out.slice(0, 445000);
+  }
+
+  function loadImageFromSrc(src) {
     return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         try {
-          const maxW = 480;
-          const maxH = 640;
-          const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
-          const w = Math.max(80, Math.round(img.width * ratio));
-          const h = Math.max(80, Math.round(img.height * ratio));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#fff9fb';
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          let out = canvas.toDataURL('image/jpeg', 0.84);
-          if (out.length > 380000) out = canvas.toDataURL('image/jpeg', 0.68);
-          if (out.length > 440000) out = canvas.toDataURL('image/jpeg', 0.5);
-          URL.revokeObjectURL(url);
-          resolve(out.slice(0, 445000));
+          const out = await drawBitmapOrImgToJpegDataUrl(img, img.naturalWidth || img.width || 480, img.naturalHeight || img.height || 640);
+          resolve(out);
         } catch (err) {
-          URL.revokeObjectURL(url);
           reject(err);
         }
       };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('تعذر قراءة ملف صورة الغلاف المختار.'));
-      };
-      img.src = url;
+      img.onerror = () => reject(new Error('Image decode failed'));
+      img.src = src;
     });
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('FileReader failed'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function compressCoverImageFile(file) {
+    if (!file) return '';
+
+    // 0. If the user accidentally selected a PDF file as cover, render page 1 as cover automatically!
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(String(file.name || ''))) {
+      try {
+        const lib = await ensurePdfJs();
+        const ab = await file.arrayBuffer();
+        const pdfDoc = await lib.getDocument({ data: new Uint8Array(ab) }).promise;
+        const pdfCover = await renderFirstPageCover(pdfDoc);
+        try { await pdfDoc.destroy(); } catch (_e) {}
+        if (pdfCover) return pdfCover;
+      } catch (_e) {}
+    }
+
+    // 1. Try native ImageBitmap decoder (supports WebP, BMP, ICO, PNG, JPG, GIF)
+    if (typeof global.createImageBitmap === 'function') {
+      try {
+        const bmp = await global.createImageBitmap(file);
+        const out = await drawBitmapOrImgToJpegDataUrl(bmp, bmp.width, bmp.height);
+        try { if (bmp.close) bmp.close(); } catch (_e) {}
+        return out;
+      } catch (_e) {}
+    }
+
+    // 2. Try FileReader Data URL -> Image
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      if (dataUrl) {
+        return await loadImageFromSrc(dataUrl);
+      }
+    } catch (_e) {}
+
+    // 3. Fallback: Blob ObjectURL -> Image
+    const blobUrl = URL.createObjectURL(file);
+    try {
+      return await loadImageFromSrc(blobUrl);
+    } catch (_e) {
+      throw new Error('تعذر قراءة ملف صورة الغلاف المختار (استخدمي صورة JPG أو PNG أو WebP، أو اتركي الغلاف التلقائي من المصحف).');
+    } finally {
+      try { URL.revokeObjectURL(blobUrl); } catch (_e) {}
+    }
   }
 
   async function inspectPdfBytes(bytes, hintName) {
@@ -428,7 +481,12 @@
     const inspected = await inspectPdfBytes(bytes, cleanTitle || file.name);
     let coverDataUrl = inspected.autoCoverDataUrl || '';
     if (coverFile) {
-      coverDataUrl = await compressCoverImageFile(coverFile);
+      try {
+        const customCover = await compressCoverImageFile(coverFile);
+        if (customCover) coverDataUrl = customCover;
+      } catch (_coverErr) {
+        // Never block saving the book if custom cover fails; fallback smoothly to auto first-page cover
+      }
     }
 
     const finalOutline = Array.isArray(outline) && outline.length
@@ -486,7 +544,10 @@
     const scope = baseRec.scope === 'personal' ? 'personal' : 'academy';
     let nextCover = baseRec.coverDataUrl || '';
     if (patch.coverFile) {
-      nextCover = await compressCoverImageFile(patch.coverFile);
+      try {
+        const customCover = await compressCoverImageFile(patch.coverFile);
+        if (customCover) nextCover = customCover;
+      } catch (_coverErr) {}
     } else if (patch.coverDataUrl !== undefined) {
       nextCover = String(patch.coverDataUrl || '').slice(0, 445000);
     }
