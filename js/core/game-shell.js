@@ -93,7 +93,7 @@
     // تطبيق خلفية عالم Gemini الشاملة خلف طبقة WebGL الشفافة لتكامل بصري تام
     const vp = stageCanvas ? stageCanvas.parentElement : null;
     const baseSceneOpts = Object.assign({ transparentBg: true }, mod && mod.sceneOptions ? mod.sceneOptions : {});
-    const bgUrl = (mod && mod.sceneOptions && mod.sceneOptions.backdropImg) || (cat && cat.thumb) || 'assets/images/world-start-pink.jpg';
+    const bgUrl = (mod && mod.sceneOptions && mod.sceneOptions.backdropImg) || (cat && cat.thumb) || 'assets/images/site-bg-pink.jpg';
     if (vp) {
       vp.style.backgroundImage = `url('${bgUrl}')`;
       vp.style.backgroundSize = 'cover';
