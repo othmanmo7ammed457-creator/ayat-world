@@ -4,6 +4,15 @@
 (function (global) {
   'use strict';
 
+  function escTp(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function openTeacherPanel() {
     global.RNStartScreen.disposeStartScene();
     if (global.RNChildHub && global.RNChildHub.disposeHubScene) global.RNChildHub.disposeHubScene();
@@ -23,7 +32,7 @@
     // 1. قائمة اختيار الطفل وتعديل بياناته
     const childSel = document.getElementById('tp-child-select');
     if (childSel) {
-      childSel.innerHTML = st.children.map((c) => `<option value="${c.id}" ${c.id === child.id ? 'selected' : ''}>${c.nickname} (${c.stars} نجمة)</option>`).join('');
+      childSel.innerHTML = st.children.map((c) => `<option value="${escTp(c.id)}" ${c.id === child.id ? 'selected' : ''}>${escTp(c.nickname)} (${Number(c.stars) || 0} نجمة)</option>`).join('');
     }
     const editNick = document.getElementById('tp-edit-nickname');
     if (editNick) editNick.value = child.nickname;
@@ -33,7 +42,7 @@
     // 2. اختيار السورة والآيات واللعبة
     const surahSel = document.getElementById('tp-surah-select');
     if (surahSel && surahsMeta.length) {
-      surahSel.innerHTML = surahsMeta.map((s) => `<option value="${s.number}" ${s.number === Number(cfg.selectedSurah) ? 'selected' : ''}>${s.number}. ${s.name} (${s.ayahCount} آية — ${s.revelationType})</option>`).join('');
+      surahSel.innerHTML = surahsMeta.map((s) => `<option value="${Number(s.number)}" ${s.number === Number(cfg.selectedSurah) ? 'selected' : ''}>${Number(s.number)}. ${escTp(s.name)} (${Number(s.ayahCount)} آية — ${escTp(s.revelationType)})</option>`).join('');
     }
     const activeMeta = global.RNQuran.getSurahMeta(cfg.selectedSurah) || { ayahCount: 7, name: 'سُورَةُ ٱلْفَاتِحَةِ' };
     const fromEl = document.getElementById('tp-ayah-from');
@@ -58,7 +67,7 @@
     const gameSel = document.getElementById('tp-game-select');
     if (gameSel) {
       gameSel.innerHTML = catalog.length
-        ? catalog.map((g) => `<option value="${g.id}" ${g.id === Number(cfg.selectedGameId) ? 'selected' : ''}>${g.id}. ${g.title} (${g.world})</option>`).join('')
+        ? catalog.map((g) => `<option value="${Number(g.id)}" ${g.id === Number(cfg.selectedGameId) ? 'selected' : ''}>${Number(g.id)}. ${escTp(g.title)} (${escTp(g.world)})</option>`).join('')
         : '<option value="0">لا توجد ألعاب حالياً — وضع التسميع والمراجعة المباشر</option>';
     }
 
@@ -89,14 +98,14 @@
     if (kpiWrap) {
       kpiWrap.innerHTML = `
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-          <img src="${sum.hero.avatarImg}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #F59E0B;" alt="${child.nickname}" />
+          <img src="${escTp(sum.hero.avatarImg)}" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid #F59E0B;" alt="${escTp(child.nickname)}" />
           <div>
-            <div style="font-weight:900;font-size:1.1rem;">${child.nickname} — ${sum.rank.title}</div>
-            <div style="font-size:0.86rem;color:#47637D;">النجوم: ${child.stars} • الألعاب المنجزة: ${sum.completedGamesCount}/20 • المستوى الكلي: ${sum.overallScorePct}%</div>
+            <div style="font-weight:900;font-size:1.1rem;">${escTp(child.nickname)} — ${escTp(sum.rank.title)}</div>
+            <div style="font-size:0.86rem;color:#47637D;">النجوم: ${Number(child.stars) || 0} • الألعاب المنجزة: ${Number(sum.completedGamesCount) || 0}/20 • المستوى الكلي: ${Number(sum.overallScorePct) || 0}%</div>
           </div>
         </div>
-        <div class="trend-chip ${sum.trend.badgeClass}" style="display:inline-block;margin-bottom:10px;">
-          حالة التتبع الشهري: ${sum.trend.summaryText}
+        <div class="trend-chip ${escTp(sum.trend.badgeClass)}" style="display:inline-block;margin-bottom:10px;">
+          حالة التتبع الشهري: ${escTp(sum.trend.summaryText)}
         </div>
       `;
     }
@@ -110,9 +119,9 @@
       } else {
         barsEl.innerHTML = months.map((m) => `
           <div class="month-col">
-            <div class="month-score-lbl">${m.avgScore}%</div>
-            <div class="month-bar" style="height:${Math.max(14, Math.round(m.avgScore * 1.05))}px;" title="الجلسات: ${m.count} • النجوم: ${m.stars}"></div>
-            <div class="month-name-lbl">${m.label}</div>
+            <div class="month-score-lbl">${Number(m.avgScore) || 0}%</div>
+            <div class="month-bar" style="height:${Math.max(14, Math.round((Number(m.avgScore) || 0) * 1.05))}px;" title="الجلسات: ${Number(m.count) || 0} • النجوم: ${Number(m.stars) || 0}"></div>
+            <div class="month-name-lbl">${escTp(m.label)}</div>
           </div>
         `).join('');
       }
@@ -123,17 +132,17 @@
     if (surahsBox) {
       const masteredNames = child.masteredSurahs.map((num) => {
         const m = global.RNQuran.getSurahMeta(num);
-        return `<span class="stat-chip" style="background:#DCFCE7;border-color:#86EFAC;">✅ ${m ? m.name : 'سورة ' + num}</span>`;
+        return `<span class="stat-chip" style="background:#DCFCE7;border-color:#86EFAC;">✅ ${escTp(m ? m.name : 'سورة ' + num)}</span>`;
       }).join(' ') || '<span style="color:#64748B;">لم تُعتمد سورة متقنة بعد.</span>';
 
       const workingNames = child.workingSurahs.map((num) => {
         const m = global.RNQuran.getSurahMeta(num);
-        return `<span class="stat-chip">📖 ${m ? m.name : 'سورة ' + num}</span>`;
+        return `<span class="stat-chip">📖 ${escTp(m ? m.name : 'سورة ' + num)}</span>`;
       }).join(' ');
 
       const reviewItems = (child.reviewQueue || []).map((r, i) => `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;margin-top:6px;">
-          <span style="font-size:0.86rem;"><strong>${r.surahName}</strong> (آية ${r.ayahFrom}–${r.ayahTo}) — ${r.note || 'مراجعة'}</span>
+          <span style="font-size:0.86rem;"><strong>${escTp(r.surahName)}</strong> (آية ${Number(r.ayahFrom) || 1}–${Number(r.ayahTo) || 1}) — ${escTp(r.note || 'مراجعة')}</span>
           <button type="button" class="btn-3d btn-sm btn-3d--sky" data-start-review="${i}">بدء المراجعة</button>
         </div>
       `).join('') || '<div style="font-size:0.86rem;color:#16A34A;margin-top:6px;">لا توجد مقاطع معلّقة للمراجعة حالياً.</div>';
@@ -172,12 +181,12 @@
         const canReplay = Boolean(g);
         return `
           <tr>
-            <td>${String(s.dateISO).slice(0, 10)}</td>
-            <td>${gTitle}</td>
-            <td>${m ? m.shortName : 'سورة ' + s.surahNumber} (${s.ayahFrom}–${s.ayahTo})</td>
-            <td><strong>${s.scorePct}%</strong> (⭐${s.starsEarned})</td>
+            <td>${escTp(String(s.dateISO).slice(0, 10))}</td>
+            <td>${escTp(gTitle)}</td>
+            <td>${escTp(m ? m.shortName : 'سورة ' + s.surahNumber)} (${Number(s.ayahFrom) || 1}–${Number(s.ayahTo) || 1})</td>
+            <td><strong>${Number(s.scorePct) || 0}%</strong> (⭐${Number(s.starsEarned) || 0})</td>
             <td>${vLabel}</td>
-            <td>${canReplay ? `<button type="button" class="btn-3d btn-sm btn-3d--soft" data-replay-game="${s.gameId}" data-replay-surah="${s.surahNumber}" data-replay-from="${s.ayahFrom}" data-replay-to="${s.ayahTo}">إعادة</button>` : '<span style="color:#64748B;font-size:0.8rem;">تقييم معلم</span>'}</td>
+            <td>${canReplay ? `<button type="button" class="btn-3d btn-sm btn-3d--soft" data-replay-game="${Number(s.gameId) || 0}" data-replay-surah="${Number(s.surahNumber) || 1}" data-replay-from="${Number(s.ayahFrom) || 1}" data-replay-to="${Number(s.ayahTo) || 1}">إعادة</button>` : '<span style="color:#64748B;font-size:0.8rem;">تقييم معلم</span>'}</td>
           </tr>
         `;
       }).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748B;">لا توجد جلسات مسجلة بعد.</td></tr>';

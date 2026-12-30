@@ -60,10 +60,17 @@
       btn.className = 'wb-dock-item' + (_openGroup === g.id ? ' is-active' : '');
       btn.dataset.group = g.id;
       btn.innerHTML = `
-        <img class="wb-dock-icon" src="${g.img}" alt="${t(g.labelKey)}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
+        <img class="wb-dock-icon" src="${g.img}" alt="${t(g.labelKey)}" />
         <span style="display:none;font-size:1.7rem;">${g.fallback}</span>
         <span class="wb-dock-label">${t(g.labelKey)}</span>
       `;
+      const dockIconImg = btn.querySelector('img.wb-dock-icon');
+      if (dockIconImg) {
+        dockIconImg.addEventListener('error', () => {
+          dockIconImg.style.display = 'none';
+          if (dockIconImg.nextElementSibling) dockIconImg.nextElementSibling.style.display = 'inline-block';
+        });
+      }
       btn.addEventListener('click', () => {
         if (g.id === 'wheel') {
           closePopover();
@@ -283,7 +290,7 @@
         <div class="wb-sticky-picker-grid">
           ${global.WBObjects.STICKY_SHAPES.map((s) => `
             <button type="button" class="wb-sticky-choice" data-addnote="${s.id}">
-              <img src="${s.img}" alt="${s.ar}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+              <img src="${s.img}" alt="${s.ar}" />
               <span style="display:none;font-size:1.7rem;">${s.emoji}</span>
               <span>${lang === 'en' ? s.en : s.ar}</span>
             </button>
@@ -556,6 +563,12 @@
     }
 
     if (groupId === 'notes') {
+      document.querySelectorAll('.wb-sticky-choice img').forEach((im) => {
+        im.addEventListener('error', () => {
+          im.style.display = 'none';
+          if (im.nextElementSibling) im.nextElementSibling.style.display = 'block';
+        });
+      });
       document.querySelectorAll('[data-addnote]').forEach((b) => b.addEventListener('click', () => {
         global.WBObjects.addStickyNote(b.getAttribute('data-addnote'));
         closePopover();

@@ -1336,8 +1336,12 @@
       const pagesTxt = `${b.numPages || 1} صفحة`;
       const isVisitorBook = b.scope === 'visitor_private' || b.scope === 'personal';
       const canManageThis = canManageBook(b);
-      const coverHtml = b.coverDataUrl
-        ? `<img src="${b.coverDataUrl}" alt="${safeTitle}" class="lib-book-cover-img" loading="lazy" />`
+      const rawCover = String(b.coverDataUrl || '').trim();
+      const safeCoverUrl = (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(rawCover) || /^https?:\/\//i.test(rawCover) || /^[a-z0-9_./-]+$/i.test(rawCover))
+        ? rawCover
+        : '';
+      const coverHtml = safeCoverUrl
+        ? `<img src="${escHtml(safeCoverUrl)}" alt="${safeTitle}" class="lib-book-cover-img" loading="lazy" />`
         : `<div class="lib-book-cover-fallback"><div style="font-size:2.4rem;">📖</div><div>${safeTitle}</div></div>`;
 
       const statusBadge = isVisitorBook
@@ -2056,6 +2060,10 @@
     }
     const jumpInp = document.getElementById('lib-page-jump-input');
     if (jumpInp) jumpInp.value = String(clamped);
+    const prevBtn = document.getElementById('lib-prev-page-btn');
+    const nextBtn = document.getElementById('lib-next-page-btn');
+    if (prevBtn) prevBtn.disabled = clamped <= 1;
+    if (nextBtn) nextBtn.disabled = clamped >= _pdfDoc.numPages;
 
     applySidebarCollapsedState(readSidebarCollapsed());
     assignActiveSlotDomIds(_currentPage);
@@ -2063,7 +2071,7 @@
 
     const targetSlot = document.querySelector(`.lib-page-slot[data-page="${clamped}"]`);
     if (targetSlot) {
-      _programmaticScrollUntil = Date.now() + 50;
+      _programmaticScrollUntil = Date.now() + 75;
       targetSlot.scrollIntoView({ block: 'start', behavior: 'auto' });
     }
     await ensureVisiblePagesRendered(_currentPage, false);

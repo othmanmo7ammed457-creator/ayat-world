@@ -337,6 +337,15 @@
     });
   }
 
+  function escRec(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderWidgetInto(container) {
     loadPrefs();
     const cat = getCatalog();
@@ -368,24 +377,24 @@
               <label style="font-weight:800;color:#475569;display:block;margin-bottom:2px;">📜 القراءة / الرواية:</label>
               <select data-ar-rw="1" style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;font-size:12px;">
                 <option value="all" ${_selectedRiwaya === 'all' ? 'selected' : ''}>الكل (جميع القراءات والروايات)</option>
-                ${cat.riwayat.map((rw) => `<option value="${rw.id}" ${String(_selectedRiwaya) === String(rw.id) ? 'selected' : ''}>${rw.name}</option>`).join('')}
+                ${cat.riwayat.map((rw) => `<option value="${escRec(rw.id)}" ${String(_selectedRiwaya) === String(rw.id) ? 'selected' : ''}>${escRec(rw.name)}</option>`).join('')}
               </select>
             </div>
             <div>
               <label style="font-weight:800;color:#475569;display:block;margin-bottom:2px;">🔍 بحث باسم القارئ:</label>
-              <input data-ar-search="1" type="text" value="${_searchTerm.replace(/"/g, '&quot;')}" placeholder="مثال: الحصري، المنشاوي، ورش..." style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-size:12px;box-sizing:border-box;" />
+              <input data-ar-search="1" type="text" value="${escRec(_searchTerm)}" placeholder="مثال: الحصري، المنشاوي، ورش..." style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-size:12px;box-sizing:border-box;" />
             </div>
             <div>
               <label style="font-weight:800;color:#475569;display:block;margin-bottom:2px;">🎙️ القارئ والمصحف (${filtered.length}):</label>
               <select data-ar-reciter="1" style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;font-size:12px;">
-                ${filtered.map((r) => r.moshafs.map((m, mi) => `<option value="${r.id}:${mi}" ${r.id === _selectedReciterId && mi === _selectedMoshafIdx ? 'selected' : ''}>${r.name} — ${m.name}</option>`).join('')).join('') || '<option value="">لا نتائج مطابقة</option>'}
+                ${filtered.map((r) => r.moshafs.map((m, mi) => `<option value="${Number(r.id)}:${mi}" ${r.id === _selectedReciterId && mi === _selectedMoshafIdx ? 'selected' : ''}>${escRec(r.name)} — ${escRec(m.name)}</option>`).join('')).join('') || '<option value="">لا نتائج مطابقة</option>'}
               </select>
             </div>
           ` : `
             <div>
               <label style="font-weight:800;color:#475569;display:block;margin-bottom:2px;">🎙️ قارئ الآية بالآية:</label>
               <select data-ar-ayahed="1" style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;font-size:12px;">
-                ${cat.ayahEditions.map((ed) => `<option value="${ed.id}" ${_selectedAyahEdition === ed.id ? 'selected' : ''}>${ed.name}</option>`).join('')}
+                ${cat.ayahEditions.map((ed) => `<option value="${escRec(ed.id)}" ${_selectedAyahEdition === ed.id ? 'selected' : ''}>${escRec(ed.name)}</option>`).join('')}
               </select>
             </div>
           `}
@@ -393,7 +402,7 @@
             <div style="flex:1;">
               <label style="font-weight:800;color:#475569;display:block;margin-bottom:2px;">📖 السورة:</label>
               <select data-ar-surah="1" style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:700;font-size:12px;">
-                ${SURAH_NAMES_AR.map((nm, idx) => `<option value="${idx + 1}" ${_currentSurah === idx + 1 ? 'selected' : ''}>${idx + 1}. ${nm}</option>`).join('')}
+                ${SURAH_NAMES_AR.map((nm, idx) => `<option value="${idx + 1}" ${_currentSurah === idx + 1 ? 'selected' : ''}>${idx + 1}. ${escRec(nm)}</option>`).join('')}
               </select>
             </div>
             ${_selectedMode === 'ayah' ? `
@@ -408,7 +417,7 @@
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
           <button type="button" data-ar-play="1" style="padding:6px 14px;border-radius:10px;border:none;background:#0f766e;color:#fff;font-weight:900;cursor:pointer;">▶️ تشغيل التلاوة</button>
           <button type="button" data-ar-stop="1" style="padding:6px 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;">⏹️ إيقاف</button>
-          <span data-ar-status="1" style="font-weight:700;color:#475569;font-size:11.5px;">${activePair && _selectedMode === 'surah' ? `${activePair.reciter.name} (${activePair.moshaf.name}) — سورة ${SURAH_NAMES_AR[_currentSurah - 1]}` : `الآية ${_currentAyah} من سورة ${SURAH_NAMES_AR[_currentSurah - 1]}`}</span>
+          <span data-ar-status="1" style="font-weight:700;color:#475569;font-size:11.5px;">${activePair && _selectedMode === 'surah' ? `${escRec(activePair.reciter.name)} (${escRec(activePair.moshaf.name)}) — سورة ${escRec(SURAH_NAMES_AR[_currentSurah - 1])}` : `الآية ${_currentAyah} من سورة ${escRec(SURAH_NAMES_AR[_currentSurah - 1])}`}</span>
         </div>
       </div>
     `;

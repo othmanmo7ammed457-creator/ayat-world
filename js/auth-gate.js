@@ -18,6 +18,59 @@
   const LS_UPDATES = 'ayat_platform_updates_v1';
   const LS_SEEN_UPD = 'ayat_seen_platform_update_v1';
   const LS_OWNER_LOCK = 'ayat_owner_lock_enabled_v1';
+  const LS_RATE_LIMIT = 'ayat_auth_rl_v1';
+  const SS_META_SYNC_TS = 'ayat_meta_sync_ts_v1';
+  const SS_UPD_SYNC_TS = 'ayat_upd_sync_ts_v1';
+  const RL_MAX_ATTEMPTS = 5;
+  const RL_WINDOW_MS = 15 * 60 * 1000;
+  const META_SYNC_TTL_MS = 180 * 1000; // 3 minutes cache to cut Firestore reads at 1M+ visitors
+  const WATCHER_LOCAL_MS = 60 * 1000; // 1 min local expiry check (0 network reads)
+  const WATCHER_CLOUD_MIN_MS = 300 * 1000; // 5-6 min cloud poll with jitter
+
+  function escAg(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function assertAuthRateLimit(bucket) {
+    const key = String(bucket || 'login');
+    const rec = readJson(LS_RATE_LIMIT, {})[key];
+    const now = Date.now();
+    if (rec && rec.lockedUntil && rec.lockedUntil > now) {
+      const secs = Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000));
+      throw new Error(`⏳ تم حظر المحاولات مؤقتاً لحماية المنصة — يرجى الانتظار ${secs} ثانية ثم المحاولة مجدداً.`);
+    }
+  }
+
+  function recordAuthFailure(bucket) {
+    const key = String(bucket || 'login');
+    const now = Date.now();
+    const map = readJson(LS_RATE_LIMIT, {});
+    const prev = map[key];
+    const fresh = !prev || (now - (prev.firstAt || 0) > RL_WINDOW_MS && (!prev.lockedUntil || prev.lockedUntil <= now));
+    const count = fresh ? 1 : (Number(prev.count) || 0) + 1;
+    let lockedUntil = 0;
+    if (count >= RL_MAX_ATTEMPTS) {
+      const mult = Math.min(8, Math.pow(2, count - RL_MAX_ATTEMPTS));
+      lockedUntil = now + 60000 * mult;
+    }
+    map[key] = { count, firstAt: fresh ? now : prev.firstAt, lockedUntil };
+    writeJson(LS_RATE_LIMIT, map);
+    return map[key];
+  }
+
+  function clearAuthFailures(bucket) {
+    const key = String(bucket || 'login');
+    const map = readJson(LS_RATE_LIMIT, {});
+    if (map[key]) {
+      delete map[key];
+      writeJson(LS_RATE_LIMIT, map);
+    }
+  }
 
   /** Normalize phone number digits; converts Egyptian 01x 11-digit numbers to international 201x format. */
   function formatWaDigits(raw) {
@@ -78,6 +131,12 @@
   }
 
   function enterOwnerDirectly() {
+    if (!isOwnerUrlHint()) {
+      throw new Error('غير مصرح بالدخول المباشر إلا عبر بوابة المالكة الرسمية (owner.html).');
+    }
+    if (isOwnerPasswordRequired()) {
+      throw new Error('بوابة المالكة محمية بكلمة سر حالياً — يرجى إدخال مفتاح المالكة.');
+    }
     const ownerEmail = 'owner@ayat-world.local';
     const users = getUsersMap();
     const now = Date.now();
@@ -363,13 +422,21 @@
     }
   }
 
-  async function refreshCurrentUserFromCloud() {
+  async function refreshCurrentUserFromCloud(forceMeta = false) {
     if (!_fbDb || !_fbMods) return null;
     const { doc, getDoc } = _fbMods;
     const cur = getCurrentUserSync();
-    const settingsSnap = await getDoc(doc(_fbDb, 'ayat_meta', 'settings')).catch(() => null);
-    if (settingsSnap && settingsSnap.exists()) {
-      saveSettingsLocal(settingsSnap.data(), true);
+    let shouldFetchSettings = Boolean(forceMeta);
+    try {
+      const lastTs = Number(global.sessionStorage.getItem(SS_META_SYNC_TS) || '0');
+      if (!lastTs || (Date.now() - lastTs) >= META_SYNC_TTL_MS) shouldFetchSettings = true;
+    } catch (_e) { shouldFetchSettings = true; }
+    if (shouldFetchSettings) {
+      const settingsSnap = await getDoc(doc(_fbDb, 'ayat_meta', 'settings')).catch(() => null);
+      if (settingsSnap && settingsSnap.exists()) {
+        saveSettingsLocal(settingsSnap.data(), true);
+        try { global.sessionStorage.setItem(SS_META_SYNC_TS, String(Date.now())); } catch (_e) {}
+      }
     }
     if (!cur || !cur.email || cur.role === 'admin') return cur;
     const e = normEmail(cur.email);
@@ -503,8 +570,13 @@
     if (pwd.length < 6) throw new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
     if (waRaw && waDigits.length < 8) throw new Error('يرجى كتابة رقم واتساب صحيح (مثال: 010xxxxxxxx).');
 
+    if (ownerKey) assertAuthRateLimit('owner_key');
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
-    if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
+    if (ownerKey && !keyOk) {
+      recordAuthFailure('owner_key');
+      throw new Error('مفتاح المالكة غير صحيح.');
+    }
+    if (keyOk) clearAuthFailures('owner_key');
     const role = keyOk ? 'admin' : 'subscriber';
 
     await loadFirebaseIfConfigured();
@@ -621,6 +693,8 @@
   }
 
   async function loginEmail({ email, password, whatsapp, ownerKey }) {
+    assertAuthRateLimit('login');
+    if (ownerKey) assertAuthRateLimit('owner_key');
     const e = normEmail(email);
     const pwd = String(password || '');
     const waDigits = formatWaDigits(whatsapp);
@@ -628,7 +702,11 @@
     if (!validEmail(e) || !pwd) throw new Error('أدخلي البريد الإلكتروني وكلمة المرور.');
     if (waRaw && waDigits.length < 8) throw new Error('يرجى كتابة رقم واتساب صحيح (مثال: 010xxxxxxxx).');
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
-    if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
+    if (ownerKey && !keyOk) {
+      recordAuthFailure('owner_key');
+      throw new Error('مفتاح المالكة غير صحيح.');
+    }
+    if (keyOk) clearAuthFailures('owner_key');
 
     await loadFirebaseIfConfigured();
     if (_fbAuth && _fbMods) {
@@ -638,10 +716,12 @@
       } catch (err) {
         const c = String((err && err.code) || '');
         if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') {
+          recordAuthFailure('login');
           throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
         }
         throw err;
       }
+      clearAuthFailures('login');
       const u = await syncCloudUserRecord(e, {
         role: keyOk ? 'admin' : 'subscriber',
         authProvider: 'password',
@@ -660,9 +740,16 @@
 
     const users = getUsersMap();
     const user = users[e];
-    if (!user) throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    if (!user) {
+      recordAuthFailure('login');
+      throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    }
     const pwdHash = await sha256Hex('AYAT-USER-PWD::' + e + '::' + pwd);
-    if (user.passwordHash !== pwdHash) throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    if (user.passwordHash !== pwdHash) {
+      recordAuthFailure('login');
+      throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    }
+    clearAuthFailures('login');
 
     const allow = getAllowMap()[e];
     if (user.role !== 'admin' && (user.status === 'suspended' || (allow && allow.allowed === false))) {
@@ -693,8 +780,13 @@
   }
 
   async function loginWithGoogle({ ownerKey, accountType, whatsapp } = {}) {
+    if (ownerKey) assertAuthRateLimit('owner_key');
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
-    if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
+    if (ownerKey && !keyOk) {
+      recordAuthFailure('owner_key');
+      throw new Error('مفتاح المالكة غير صحيح.');
+    }
+    if (keyOk) clearAuthFailures('owner_key');
     const waDigits = formatWaDigits(whatsapp);
     const waRaw = String(whatsapp || '').trim().slice(0, 36);
     const fb = await loadFirebaseIfConfigured();
@@ -742,12 +834,17 @@
   }
 
   async function redeemActivationCode(codeRaw) {
+    assertAuthRateLimit('redeem_code');
     const u = getCurrentUserSync();
     if (!u) throw new Error('يجب تسجيل الدخول أولاً.');
     const code = String(codeRaw || '').trim().toUpperCase();
     const codes = getCodesMap();
     const cr = codes[code];
-    if (!cr || cr.usedBy) throw new Error('كود التفعيل غير صحيح أو مُستخدم من قبل.');
+    if (!cr || cr.usedBy) {
+      recordAuthFailure('redeem_code');
+      throw new Error('كود التفعيل غير صحيح أو مُستخدم من قبل.');
+    }
+    clearAuthFailures('redeem_code');
     const now = Date.now();
     cr.usedBy = u.email;
     cr.usedAt = now;
@@ -1242,15 +1339,15 @@
       const pkgs = Array.isArray(settings.packages) ? settings.packages : [];
       const pkgsHtml = pkgs.map((p) => `
         <div style="border:1.5px solid #e9d5ff;border-radius:12px;padding:8px 10px;background:#faf5ff;">
-          <div style="font-weight:900;font-size:12px;color:#0f172a;">${p.name}</div>
-          <div style="font-size:13px;font-weight:900;color:#7c3aed;">${p.price} ${p.currency} <span style="font-size:11px;color:#64748b;">(${p.days} يوم)</span></div>
+          <div style="font-weight:900;font-size:12px;color:#0f172a;">${escAg(p.name)}</div>
+          <div style="font-size:13px;font-weight:900;color:#7c3aed;">${Number(p.price) || 0} ${escAg(p.currency)} <span style="font-size:11px;color:#64748b;">(${Number(p.days) || 0} يوم)</span></div>
         </div>
       `).join('');
       wrap.innerHTML = `
         <div id="ayat-gate-card" style="max-width:520px;">
           <div style="text-align:center;font-size:38px;">🔐</div>
-          <h2 style="text-align:center;margin:6px 0 4px;font-size:19px;">انتهاء التجربة / الاشتراك غير مفعّل (${u.name})</h2>
-          <p style="text-align:center;font-size:12.5px;color:#475569;line-height:1.6;">${reasonText}</p>
+          <h2 style="text-align:center;margin:6px 0 4px;font-size:19px;">انتهاء التجربة / الاشتراك غير مفعّل (${escAg(u.name)})</h2>
+          <p style="text-align:center;font-size:12.5px;color:#475569;line-height:1.6;">${escAg(reasonText)}</p>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;">${pkgsHtml}</div>
           <div id="ayat-g-msg" style="display:none;margin:10px 0;padding:8px 10px;border-radius:12px;font-size:12px;font-weight:700;"></div>
           <div style="display:grid;gap:8px;margin-top:10px;">
@@ -1467,7 +1564,7 @@
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
             <div style="width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#00F26A,#16A34A);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;box-shadow:0 4px 0 #0A6E3B;">💬</div>
             <div>
-              <h3 style="margin:0;font-size:17px;color:#065f46;font-weight:900;">مرحباً ${user.name || ''} ✨</h3>
+              <h3 style="margin:0;font-size:17px;color:#065f46;font-weight:900;">مرحباً ${escAg(user.name || '')} ✨</h3>
               <div style="font-size:12px;color:#15803d;font-weight:800;">اكتب رقم الواتساب علشان يوصلك عليه تحديثات المنصة أولاً بأول</div>
             </div>
           </div>
@@ -1625,7 +1722,15 @@
     return { update: upd, webhookSent };
   }
 
-  async function getLatestPlatformUpdate() {
+  async function getLatestPlatformUpdate(forceFresh = false) {
+    const cachedUpd = readJson(LS_UPDATES, null);
+    let cacheFresh = false;
+    try {
+      const ts = Number(global.sessionStorage.getItem(SS_UPD_SYNC_TS) || '0');
+      cacheFresh = Boolean(cachedUpd && ts && (Date.now() - ts) < META_SYNC_TTL_MS);
+    } catch (_e) {}
+    if (!forceFresh && cacheFresh) return cachedUpd;
+
     await loadFirebaseIfConfigured().catch(() => {});
     if (_fbDb && _fbMods) {
       try {
@@ -1633,11 +1738,12 @@
         if (snap && snap.exists()) {
           const d = snap.data();
           writeJson(LS_UPDATES, d);
+          try { global.sessionStorage.setItem(SS_UPD_SYNC_TS, String(Date.now())); } catch (_e) {}
           return d;
         }
       } catch (_e) {}
     }
-    return readJson(LS_UPDATES, null);
+    return cachedUpd;
   }
 
   function getWhatsAppSubscribers() {
@@ -1662,8 +1768,8 @@
         <strong style="font-size:13px;color:#065f46;">📢 تحديث جديد في المنصة</strong>
         <button id="ayat-upd-close" type="button" style="border:none;background:#f1f5f9;border-radius:8px;padding:2px 7px;cursor:pointer;font-weight:900;">✕</button>
       </div>
-      <div style="font-weight:900;font-size:12.5px;color:#0f172a;margin-bottom:3px;">${upd.title}</div>
-      <div style="font-size:12px;color:#475569;line-height:1.5;">${upd.body}</div>
+      <div style="font-weight:900;font-size:12.5px;color:#0f172a;margin-bottom:3px;">${escAg(upd.title)}</div>
+      <div style="font-size:12px;color:#475569;line-height:1.5;">${escAg(upd.body)}</div>
     `;
     document.body.appendChild(toast);
     document.getElementById('ayat-upd-close').onclick = () => {
@@ -1673,13 +1779,18 @@
   }
 
   let _expiryWatcherStarted = false;
+  let _lastCloudWatchAt = Date.now();
   function startExpiryWatcher(onReady) {
     if (_expiryWatcherStarted) return;
     _expiryWatcherStarted = true;
+    const jitterMs = Math.floor(Math.random() * 60000);
     setInterval(async () => {
       const u = getCurrentUserSync();
       if (!u || u.role === 'admin') return;
-      if (_fbDb && _fbMods) {
+      const now = Date.now();
+      const visible = typeof document === 'undefined' || !document.hidden;
+      if (visible && _fbDb && _fbMods && (now - _lastCloudWatchAt) >= (WATCHER_CLOUD_MIN_MS + jitterMs)) {
+        _lastCloudWatchAt = now;
         await refreshCurrentUserFromCloud().catch(() => null);
       }
       const latest = getCurrentUserSync();
@@ -1689,7 +1800,7 @@
           renderAuthOverlay(onReady);
         }
       }
-    }, 15000);
+    }, WATCHER_LOCAL_MS);
   }
 
   async function requireAuth(opts = {}) {

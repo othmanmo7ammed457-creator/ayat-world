@@ -7,16 +7,16 @@ rules_version = '2';
 // Platform: ayat-world (Project: ayat-world-edu-2026)
 //
 // Collection: ayat_users
-// Document ID: {email} (normalized lowercase email string, <= 160 chars)
+// Document ID: {email} (normalized lowercase email string, 3..160 chars)
 // Fields:
 //   - email: string (required, immutable for non-admins, must match {email})
-//   - name: string (required, 1..160 chars)
-//   - accountType: string (required, 'teacher' | 'parent')
-//   - authProvider: string (required, 'password' | 'google' | 'owner-direct'; non-admin create: 'password' | 'google')
+//   - name: string (required, 1..120 chars, single-line safe text, no < >)
+//   - accountType: string (required, 'teacher' | 'parent', immutable for non-admins)
+//   - authProvider: string (required, 'password' | 'google' | 'owner-direct'; immutable for non-admins)
 //   - role: string (required, 'subscriber' | 'admin'; immutable for non-admins, non-admin create must be 'subscriber')
 //   - status: string (required, 'active' | 'pending' | 'suspended'; immutable for non-admins, non-admin create: 'active' | 'pending')
-//   - plan: string (required, 1..160 chars; immutable for non-admins)
-//   - expiresAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
+//   - plan: string (required, 1..120 chars, single-line safe text; immutable for non-admins)
+//   - expiresAt: int (epoch ms 0..4102444800000) | timestamp | null (optional/nullable; immutable for non-admins)
 //   - trialUsed: bool (optional; immutable for non-admins)
 //   - trialStartedAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
 //   - trialEndsAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
@@ -24,112 +24,112 @@ rules_version = '2';
 //   - subscriptionEndsAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
 //   - subscriptionStopped: bool (optional; immutable for non-admins)
 //   - subscriptionStoppedAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
-//   - subscriptionPlanId: string (1..40 chars) | null (optional; immutable for non-admins)
-//   - uid: string (1..128 chars) | null (optional; if non-null for non-admins, must equal request.auth.uid)
-//   - whatsapp: string (<= 40 chars) | null (optional)
-//   - whatsappRaw: string (<= 40 chars) | null (optional)
-//   - whatsappOptIn: bool (optional)
-//   - whatsappUpdatedAt: int (epoch ms >= 0) | timestamp | null (optional/nullable)
-//   - createdAt: int (epoch ms >= 0) | timestamp (required, immutable for non-admins)
-//   - updatedAt: int (epoch ms >= 0) | timestamp (required)
+//   - subscriptionPlanId: string (1..40 chars, safe text) | null (optional; immutable for non-admins)
+//   - uid: string (1..128 chars) | null (optional; immutable once set to non-null for non-admins)
+//   - whatsapp: string (digits only ^[0-9]{0,20}$) | null (optional)
+//   - whatsappRaw: string (^[0-9+()\-\s]{0,36}$) | null (optional)
+//   - whatsappOptIn: bool (optional; if true, whatsapp must be 6..20 digits)
+//   - whatsappUpdatedAt: int (epoch ms) | timestamp | null (optional/nullable; must be recent when modified by non-admin)
+//   - createdAt: int (epoch ms) | timestamp (required, immutable for non-admins)
+//   - updatedAt: int (epoch ms) | timestamp (required, recent on non-admin write)
 //
 // Collection: ayat_allow
-// Document ID: {email} (normalized lowercase email string, <= 160 chars)
+// Document ID: {email} (normalized lowercase email string, 3..160 chars)
 // Fields:
 //   - email: string (required, must match {email}, valid email, <= 160 chars)
 //   - allowed: bool (required)
 //   - days: int (required, 0..3650; 0 means open access)
-//   - label: string (required, 1..160 chars)
-//   - updatedAt: int (epoch ms >= 0) | timestamp (required)
+//   - label: string (required, 1..160 chars, single-line safe text)
+//   - updatedAt: int (epoch ms) | timestamp (required)
 //
 // Collection: ayat_codes
-// Document ID: {code} (activation code string, 4..40 chars, e.g. AYAT-XXXXXX)
+// Document ID: {code} (^[A-Za-z0-9_-]{4,40}$, e.g. AYAT-XXXXXX)
 // Fields:
 //   - code: string (required, must match {code}, 4..40 chars)
 //   - days: int (required, 0..3650)
-//   - label: string (required, 1..120 chars)
-//   - usedBy: string (valid email, <= 160 chars) | null (required)
-//   - createdAt: int (epoch ms >= 0) | timestamp (required)
-//   - usedAt: int (epoch ms >= 0) | timestamp | null (optional)
+//   - label: string (required, 1..120 chars, single-line safe text)
+//   - usedBy: string (valid lowercase email, <= 160 chars) | null (required)
+//   - createdAt: int (epoch ms) | timestamp (required)
+//   - usedAt: int (epoch ms) | timestamp | null (optional; required & recent on non-admin redemption)
 //
 // Collection: ayat_meta
 // Document ID: 'settings' | 'master_board' | 'academy_board' | 'latest_update'
-//   - settings:
+//   - settings (unauthenticated get required by pre-login UI; must NEVER store secrets/webhooks):
 //       - autoTrialEnabled: bool (required)
 //       - trialDays: int (required, 1..365)
 //       - strictWhitelistOnly: bool (required)
-//       - whatsappNumber: string (optional, 0..40 chars)
-//       - whatsappWebhookUrl: string (optional, '' or http(s) URL <= 300 chars)
+//       - whatsappNumber: string (optional, digits ^[0-9]{0,20}$)
+//       - whatsappWebhookUrl: string (optional, must be '' only; private webhooks must never be stored publicly)
 //       - serverApiBase: string (optional, '' or http(s) URL <= 200 chars)
 //       - packages: list of maps (required, 1..6 items; each has id, name, days, price, currency, enabled)
-//       - updatedAt: int (epoch ms >= 0) | timestamp (required)
-//   - master_board:
+//       - updatedAt: int (epoch ms) | timestamp (required)
+//   - master_board (authenticated get, admin write):
 //       - version: int (optional, 1..100)
-//       - updatedAt: int (epoch ms >= 0) | timestamp | null (required)
+//       - updatedAt: int (epoch ms) | timestamp | null (required)
 //       - lang: string (optional, 'ar' | 'en')
 //       - activePageIdx: int (optional, 0..200)
-//       - favoriteColors: list (optional, <= 32 items)
-//       - wheelStudents: list (optional, <= 200 items)
+//       - favoriteColors: list of strings (optional, <= 32 items)
+//       - wheelStudents: list of maps (optional, <= 200 items)
 //       - smartDrawEnabled: bool (optional)
 //       - smoothHandwriting: bool (optional)
 //       - rewardsEnabled: bool (optional)
-//       - pages: list (required, <= 200 items)
-//   - academy_board:
+//       - pages: list of maps (required, <= 200 items)
+//   - academy_board (authenticated get, admin write):
 //       - folders: list (required, 0..50 items)
-//       - activeFolderId: string (required, 0..120 chars)
-//       - boardBg: string (required, 1..120 chars)
+//       - activeFolderId: string (required, 0..120 chars, safe text)
+//       - boardBg: string (required, 1..120 chars, safe text)
 //       - gridOverlay: bool (required)
-//       - activeBgDataUrl: string (required, 0..800000 chars)
+//       - activeBgDataUrl: string (required, 0..800000 chars, no < > or javascript:/data:text/html)
 //       - studentStars: number (required, 0..1000000)
-//       - updatedAt: int (epoch ms >= 0) | timestamp (required)
-//   - latest_update:
-//       - id: string (required, 1..80 chars)
-//       - title: string (required, 1..200 chars)
-//       - body: string (required, 1..1500 chars)
-//       - link: string (optional, 0..300 chars)
-//       - by: string (optional, 0..160 chars)
-//       - at: int (epoch ms >= 0) | timestamp (required)
+//       - updatedAt: int (epoch ms) | timestamp (required)
+//   - latest_update (authenticated get, admin write):
+//       - id: string (required, ^[A-Za-z0-9._-]{1,80}$)
+//       - title: string (required, 1..200 chars, single-line safe text)
+//       - body: string (required, 1..1500 chars, no < >)
+//       - link: string (optional, '' or http(s):// or file:/// <= 300 chars)
+//       - by: string (optional, 0..160 chars, single-line safe text)
+//       - at: int (epoch ms) | timestamp (required)
 //
-// Collection: ayat_audit
-// Document ID: {auditId} (1..80 chars)
+// Collection: ayat_audit (admin-only, immutable append-only log)
+// Document ID: {auditId} (^[A-Za-z0-9._-]{1,80}$)
 // Fields:
-//   - id: string (required, must match {auditId}, 1..80 chars)
-//   - at: int (epoch ms >= 0) | timestamp (required)
-//   - adminEmail: string (required, 1..160 chars)
-//   - targetEmail: string (required, 0..160 chars)
-//   - action: string (required, 1..60 chars)
-//   - actionLabel: string (required, 0..120 chars)
-//   - details: string (required, 0..500 chars)
+//   - id: string (required, must match {auditId})
+//   - at: int (epoch ms) | timestamp (required)
+//   - adminEmail: string (required, 1..160 chars, single-line safe text)
+//   - targetEmail: string (required, 0..160 chars, single-line safe text)
+//   - action: string (required, 1..60 chars, single-line safe text)
+//   - actionLabel: string (required, 0..120 chars, single-line safe text)
+//   - details: string (required, 0..500 chars, no < >)
 //
 // Collection: ayat_library_books
-// Document ID: {bookId} (1..128 chars)
+// Document ID: {bookId} (^[A-Za-z0-9._-]{1,128}$; visitor create must match ^vlib-[A-Za-z0-9_-]{4,120}$)
 // Fields:
-//   - id: string (required, must match {bookId}, 1..128 chars)
-//   - title: string (required, 1..200 chars)
-//   - category: string (required, 1..80 chars)
-//   - fileName: string (required, 1..255 chars)
-//   - coverDataUrl: string (required, 0..450000 chars)
+//   - id: string (required, must match {bookId})
+//   - title: string (required, 1..200 chars, single-line safe text)
+//   - category: string (required, 1..80 chars, single-line safe text)
+//   - fileName: string (required, 1..255 chars, single-line safe text)
+//   - coverDataUrl: string (required, 0..450000 chars; visitor create: '' or raster data:image/(jpeg|jpg|png|webp);base64,...)
 //   - numPages: int (required, 0..10000)
-//   - outline: list (required, <= 500 items)
+//   - outline: list of {title, page, level} maps (required, <= 500 items)
 //   - published: bool (required; must be false when scope == 'visitor_private')
-//   - totalChunks: int (required, 0..3000)
-//   - sizeBytes: int (required, 0..2000000000)
+//   - totalChunks: int (required, 0..3000; visitor create: 1..500)
+//   - sizeBytes: int (required, 0..2000000000; visitor create: 1..350000000, consistent with totalChunks * 696320)
 //   - scope: string (optional for legacy admin books, required on visitor create; 'academy' | 'visitor_private')
-//   - ownerEmail: string (optional for legacy admin books, required on visitor create matching auth email; <= 160 chars)
-//   - addedAt: string (required, 0..64 chars)
-//   - updatedAt: string (required, 0..64 chars)
+//   - ownerEmail: string (optional; required matching auth email on visitor create; cleared/admin-only when published == true)
+//   - addedAt: string (required, ISO UTC timestamp <= 32 chars)
+//   - updatedAt: string (required, ISO UTC timestamp <= 32 chars)
 //
 // Collection: ayat_library_chunks
-// Document ID: {chunkId} (1..160 chars)
+// Document ID: {chunkId} (must match {bookId}_c{index}, ^[A-Za-z0-9._-]{1,160}$)
 // Fields:
-//   - id: string (required, must match {chunkId}, 1..160 chars)
-//   - bookId: string (required, 1..128 chars, parent ayat_library_books/{bookId})
-//   - index: int (required, 0..3000)
+//   - id: string (required, must match {chunkId})
+//   - bookId: string (required, ^[A-Za-z0-9._-]{1,128}$, parent ayat_library_books/{bookId})
+//   - index: int (required, 0..3000; visitor create: 0..499 and < parent totalChunks)
 //   - dataB64: string (required, 1..950000 chars)
 //   - published: bool (required; must be false when scope == 'visitor_private')
-//   - scope: string (optional; 'academy' | 'visitor_private')
-//   - ownerEmail: string (optional; <= 160 chars)
-//   - updatedAt: string (required, 0..64 chars)
+//   - scope: string (optional for legacy admin chunks, required 'visitor_private' on visitor create)
+//   - ownerEmail: string (optional, <= 160 chars; required matching auth & parent book ownerEmail on visitor create)
+//   - updatedAt: string (required, ISO UTC timestamp <= 32 chars)
 //
 // ===============================================================
 
@@ -152,26 +152,59 @@ service cloud.firestore {
         && request.auth.token.email == 'othman.mo7ammed457@gmail.com';
     }
 
+    // Validate email format (must be <= 160 chars)
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 160
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
     // Check if the authenticated user's token email matches a canonical lowercase email doc ID
     function isUserEmail(email) {
       return isAuthenticated()
         && request.auth.token.email is string
         && email is string
+        && email.size() >= 3
+        && email.size() <= 160
         && email == email.lower()
+        && isValidEmail(email)
         && (request.auth.token.email == email || request.auth.token.email.lower() == email);
     }
 
-    // Validate email format
-    function isValidEmail(email) {
-      return email is string
-        && email.size() <= 160
-        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    // Verify UID field on create is absent, null, or matches caller's auth UID
+    function uidUnchanged() {
+      return !('uid' in request.resource.data)
+        || request.resource.data.uid == null
+        || request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure non-null UID cannot be changed or cleared on update by non-admins
+    function uidNotModified() {
+      return ((!('uid' in resource.data) || resource.data.uid == null)
+          && (!('uid' in request.resource.data)
+              || request.resource.data.uid == null
+              || request.resource.data.uid == request.auth.uid))
+        || (('uid' in resource.data && resource.data.uid != null)
+          && ('uid' in request.resource.data
+              && request.resource.data.uid == resource.data.uid));
+    }
+
+    // Block HTML tag delimiters and line breaks in single-line fields
+    function isSafeSingleLineText(str) {
+      return str is string && str.matches('^[^<>\\r\\n]*$');
+    }
+
+    // Block HTML tag delimiters while allowing newlines in multiline body/details fields
+    function isSafeMultilineText(str) {
+      return str is string && str.matches('^[^<>]*$');
     }
 
     // Validate URL format (must start with https:// or http://) with explicit max length
     function isValidUrlWithMaxLen(url, maxLen) {
       return url is string
         && url.size() <= maxLen
+        && isSafeSingleLineText(url)
         && (url.matches("^https://.*") || url.matches("^http://.*"));
     }
 
@@ -180,19 +213,38 @@ service cloud.firestore {
       return isValidUrlWithMaxLen(url, 200);
     }
 
-    // Validate epoch millisecond timestamp (int >= 0) or Firestore Timestamp
-    function isValidTimeValue(val) {
-      return (val is int && val >= 0) || val is timestamp;
+    // Validate announcement link ('' or safe http(s):// or file:/// URL without scripts/tags)
+    function isValidSafeLink(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == ''
+            || (isSafeSingleLineText(url)
+                && (url.matches("^https://.*")
+                    || url.matches("^http://.*")
+                    || url.matches("^file:///.*"))));
     }
 
-    // Validate recent timestamp within +/- 60 minutes of server request.time
+    // Validate ISO 8601 UTC timestamp string produced by JS Date.toISOString()
+    function isValidIsoUtcString(dateStr) {
+      return dateStr is string
+        && dateStr.size() >= 20
+        && dateStr.size() <= 32
+        && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$");
+    }
+
+    // Validate epoch millisecond timestamp (int 0..year 2100) or Firestore Timestamp
+    function isValidTimeValue(val) {
+      return (val is int && val >= 0 && val <= 4102444800000) || val is timestamp;
+    }
+
+    // Validate recent timestamp within +/- 15 minutes of server request.time
     function isRecentTimeValue(val) {
       return (val is int
-          && val >= request.time.toMillis() - 3600000
-          && val <= request.time.toMillis() + 3600000)
+          && val >= request.time.toMillis() - 900000
+          && val <= request.time.toMillis() + 900000)
         || (val is timestamp
-          && val >= request.time - duration.value(60, 'm')
-          && val <= request.time + duration.value(60, 'm'));
+          && val >= request.time - duration.value(15, 'm')
+          && val <= request.time + duration.value(15, 'm'));
     }
 
     // Validate required fields exist on the resulting document
@@ -210,19 +262,13 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    // Validate optional string length when present
-    function isValidOptionalString(data, field, minLen, maxLen) {
+    // Validate optional safe single-line string length when present
+    function isValidOptionalSafeString(data, field, minLen, maxLen) {
       return !(field in data)
         || (data[field] is string
             && data[field].size() >= minLen
-            && data[field].size() <= maxLen);
-    }
-
-    // Validate optional nullable string length when present
-    function isValidOptionalNullableString(data, field, maxLen) {
-      return !(field in data)
-        || data[field] == null
-        || (data[field] is string && data[field].size() <= maxLen);
+            && data[field].size() <= maxLen
+            && isSafeSingleLineText(data[field]));
     }
 
     // Validate optional nullable time field when present
@@ -230,6 +276,31 @@ service cloud.firestore {
       return !(field in data)
         || data[field] == null
         || isValidTimeValue(data[field]);
+    }
+
+    // Inner helpers (only invoke after verifying email is valid canonical lowercase)
+    function checkAllowBlocked(email) {
+      let allowPath = /databases/$(database)/documents/ayat_allow/$(email);
+      return exists(allowPath) && get(allowPath).data.allowed == false;
+    }
+
+    function checkUserSuspended(email) {
+      let userPath = /databases/$(database)/documents/ayat_users/$(email);
+      return exists(userPath) && get(userPath).data.status == 'suspended';
+    }
+
+    // Check if an email is explicitly blocked in ayat_allow/{email}
+    function isEmailBlockedInAllow(email) {
+      return isValidEmail(email)
+        && email == email.lower()
+        && checkAllowBlocked(email);
+    }
+
+    // Check if a user's account in ayat_users/{email} is explicitly suspended
+    function isUserSuspendedInUsers(email) {
+      return isValidEmail(email)
+        && email == email.lower()
+        && checkUserSuspended(email);
     }
 
     // ===============================================================
@@ -255,12 +326,14 @@ service cloud.firestore {
         ])
         && data.email is string
         && data.email == email
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isSafeSingleLineText(data.name)
         && data.accountType in ['teacher', 'parent']
         && data.authProvider in ['password', 'google', 'owner-direct']
         && data.role in ['subscriber', 'admin']
         && data.status in ['active', 'pending', 'suspended']
-        && data.plan is string && data.plan.size() >= 1 && data.plan.size() <= 160
+        && data.plan is string && data.plan.size() >= 1 && data.plan.size() <= 120
+        && isSafeSingleLineText(data.plan)
         && isValidOptionalTimeOrNull(data, 'expiresAt')
         && (!('trialUsed' in data) || data.trialUsed is bool)
         && isValidOptionalTimeOrNull(data, 'trialStartedAt')
@@ -273,27 +346,37 @@ service cloud.firestore {
             || data.subscriptionPlanId == null
             || (data.subscriptionPlanId is string
                 && data.subscriptionPlanId.size() >= 1
-                && data.subscriptionPlanId.size() <= 40))
+                && data.subscriptionPlanId.size() <= 40
+                && isSafeSingleLineText(data.subscriptionPlanId)))
         && (!('uid' in data)
             || data.uid == null
-            || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128))
-        && isValidOptionalNullableString(data, 'whatsapp', 40)
-        && isValidOptionalNullableString(data, 'whatsappRaw', 40)
+            || (data.uid is string
+                && data.uid.size() >= 1
+                && data.uid.size() <= 128
+                && isSafeSingleLineText(data.uid)))
+        && (!('whatsapp' in data)
+            || data.whatsapp == null
+            || (data.whatsapp is string && data.whatsapp.matches('^[0-9]{0,20}$')))
+        && (!('whatsappRaw' in data)
+            || data.whatsappRaw == null
+            || (data.whatsappRaw is string && data.whatsappRaw.matches('^[0-9+()\\-\\s]{0,36}$')))
         && (!('whatsappOptIn' in data) || data.whatsappOptIn is bool)
+        && (!('whatsappOptIn' in data)
+            || data.whatsappOptIn == false
+            || ('whatsapp' in data && data.whatsapp is string && data.whatsapp.matches('^[0-9]{6,20}$')))
         && isValidOptionalTimeOrNull(data, 'whatsappUpdatedAt')
         && isValidTimeValue(data.createdAt)
         && isValidTimeValue(data.updatedAt);
-    }
-
-    function isEmailBlockedInAllow(email) {
-      let allowPath = /databases/$(database)/documents/ayat_allow/$(email);
-      return exists(allowPath) && get(allowPath).data.allowed == false;
     }
 
     function hasValidAllowGrant(email, data) {
       let allowPath = /databases/$(database)/documents/ayat_allow/$(email);
       return exists(allowPath)
         && get(allowPath).data.allowed == true
+        && (!('trialUsed' in data) || data.trialUsed == false)
+        && (!('trialStartedAt' in data) || data.trialStartedAt == null)
+        && (!('trialEndsAt' in data) || data.trialEndsAt == null)
+        && ('subscriptionStartedAt' in data && isRecentTimeValue(data.subscriptionStartedAt))
         && (!('subscriptionStopped' in data) || data.subscriptionStopped == false)
         && (!('subscriptionStoppedAt' in data) || data.subscriptionStoppedAt == null)
         && (
@@ -301,9 +384,10 @@ service cloud.firestore {
             && data.expiresAt == null
             && (!('subscriptionEndsAt' in data) || data.subscriptionEndsAt == null))
           || (get(allowPath).data.days > 0
-              && data.expiresAt is int
-              && data.expiresAt > request.time.toMillis() - 3600000
-              && data.expiresAt <= request.time.toMillis() + get(allowPath).data.days * 86400000 + 3600000
+              && 'expiresAt' in data && data.expiresAt is int
+              && 'subscriptionEndsAt' in data
+              && data.expiresAt > request.time.toMillis() - 900000
+              && data.expiresAt <= request.time.toMillis() + get(allowPath).data.days * 86400000 + 900000
               && data.subscriptionEndsAt == data.expiresAt)
         );
     }
@@ -320,16 +404,16 @@ service cloud.firestore {
     function matchesTrialDaysLimit(expiresAt) {
       let settingsPath = /databases/$(database)/documents/ayat_meta/settings;
       return expiresAt is int
-        && expiresAt > request.time.toMillis() - 3600000
+        && expiresAt > request.time.toMillis() - 900000
         && (
           ((!exists(settingsPath)
               || !('trialDays' in get(settingsPath).data)
               || !(get(settingsPath).data.trialDays is int))
-            && expiresAt <= request.time.toMillis() + 7 * 86400000 + 3600000)
+            && expiresAt <= request.time.toMillis() + 7 * 86400000 + 900000)
           || (exists(settingsPath)
               && 'trialDays' in get(settingsPath).data
               && get(settingsPath).data.trialDays is int
-              && expiresAt <= request.time.toMillis() + get(settingsPath).data.trialDays * 86400000 + 3600000)
+              && expiresAt <= request.time.toMillis() + get(settingsPath).data.trialDays * 86400000 + 900000)
         );
     }
 
@@ -364,7 +448,8 @@ service cloud.firestore {
         && data.role == 'subscriber'
         && data.authProvider in ['password', 'google']
         && (!('subscriptionPlanId' in data) || data.subscriptionPlanId == null)
-        && (!('uid' in data) || data.uid == null || data.uid == request.auth.uid)
+        && uidUnchanged()
+        && (!('whatsappUpdatedAt' in data) || data.whatsappUpdatedAt == null || isRecentTimeValue(data.whatsappUpdatedAt))
         && isRecentTimeValue(data.createdAt)
         && isRecentTimeValue(data.updatedAt)
         && (
@@ -374,15 +459,23 @@ service cloud.firestore {
         );
     }
 
-    // Limited safe profile/metadata update by owner without touching any subscription or privilege fields
+    // Limited safe profile/metadata update by owner without touching privilege, identity, or subscription fields
     function isValidSelfProfileUpdate(data, email) {
       return isUserEmail(email)
+        && resource.data.role == 'subscriber'
         && resource.data.status != 'suspended'
+        && !isEmailBlockedInAllow(email)
         && data.authProvider in ['password', 'google']
-        && (!('uid' in data) || data.uid == null || data.uid == request.auth.uid)
+        && uidNotModified()
         && isRecentTimeValue(data.updatedAt)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['whatsapp', 'whatsappRaw', 'whatsappOptIn', 'whatsappUpdatedAt'])
+            || !('whatsappUpdatedAt' in data)
+            || data.whatsappUpdatedAt == null
+            || isRecentTimeValue(data.whatsappUpdatedAt))
         && areImmutableFieldsUnchanged([
           'email',
+          'accountType',
+          'authProvider',
           'role',
           'status',
           'plan',
@@ -410,18 +503,20 @@ service cloud.firestore {
         && data.allowed is bool
         && data.days is int && data.days >= 0 && data.days <= 3650
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 160
+        && isSafeSingleLineText(data.label)
         && isValidTimeValue(data.updatedAt);
     }
 
     // Validator for ayat_codes/{code}
     function isValidActivationCode(data, code) {
       return code is string
-        && code.size() >= 4 && code.size() <= 40
+        && code.matches('^[A-Za-z0-9_-]{4,40}$')
         && hasOnlyAllowedFields(['code', 'days', 'label', 'usedBy', 'createdAt', 'usedAt'])
         && hasRequiredFields(['code', 'days', 'label', 'usedBy', 'createdAt'])
         && data.code is string && data.code == code
         && data.days is int && data.days >= 0 && data.days <= 3650
         && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && isSafeSingleLineText(data.label)
         && (data.usedBy == null || (isValidEmail(data.usedBy) && data.usedBy == data.usedBy.lower()))
         && isValidTimeValue(data.createdAt)
         && isValidOptionalTimeOrNull(data, 'usedAt');
@@ -432,15 +527,15 @@ service cloud.firestore {
       return pkg is map
         && pkg.keys().hasOnly(['id', 'name', 'days', 'price', 'currency', 'enabled'])
         && pkg.keys().hasAll(['id', 'name', 'days', 'price', 'currency', 'enabled'])
-        && pkg.id is string && pkg.id.size() >= 1 && pkg.id.size() <= 40
-        && pkg.name is string && pkg.name.size() >= 1 && pkg.name.size() <= 100
+        && pkg.id is string && pkg.id.size() >= 1 && pkg.id.size() <= 40 && isSafeSingleLineText(pkg.id)
+        && pkg.name is string && pkg.name.size() >= 1 && pkg.name.size() <= 100 && isSafeSingleLineText(pkg.name)
         && pkg.days is int && pkg.days >= 1 && pkg.days <= 3650
         && pkg.price is number && pkg.price >= 0 && pkg.price <= 1000000
-        && pkg.currency is string && pkg.currency.size() >= 1 && pkg.currency.size() <= 20
+        && pkg.currency is string && pkg.currency.size() >= 1 && pkg.currency.size() <= 20 && isSafeSingleLineText(pkg.currency)
         && pkg.enabled is bool;
     }
 
-    // Validator for ayat_meta/settings
+    // Validator for ayat_meta/settings (publicly readable; strictly forbids webhook URLs or secrets)
     function isValidMetaSettings(data) {
       return hasOnlyAllowedFields([
           'autoTrialEnabled', 'trialDays', 'strictWhitelistOnly',
@@ -452,11 +547,9 @@ service cloud.firestore {
         && data.autoTrialEnabled is bool
         && data.trialDays is int && data.trialDays >= 1 && data.trialDays <= 365
         && data.strictWhitelistOnly is bool
-        && isValidOptionalString(data, 'whatsappNumber', 0, 40)
-        && (!('whatsappWebhookUrl' in data)
-            || (data.whatsappWebhookUrl is string
-                && (data.whatsappWebhookUrl == ''
-                    || isValidUrlWithMaxLen(data.whatsappWebhookUrl, 300))))
+        && (!('whatsappNumber' in data)
+            || (data.whatsappNumber is string && data.whatsappNumber.matches('^[0-9]{0,20}$')))
+        && (!('whatsappWebhookUrl' in data) || data.whatsappWebhookUrl == '')
         && (!('serverApiBase' in data)
             || (data.serverApiBase is string
                 && (data.serverApiBase == '' || isValidUrl(data.serverApiBase))))
@@ -484,12 +577,21 @@ service cloud.firestore {
         && (data.updatedAt == null || isValidTimeValue(data.updatedAt))
         && (!('lang' in data) || data.lang in ['ar', 'en'])
         && (!('activePageIdx' in data) || (data.activePageIdx is int && data.activePageIdx >= 0 && data.activePageIdx <= 200))
-        && (!('favoriteColors' in data) || (data.favoriteColors is list && data.favoriteColors.size() <= 32))
-        && (!('wheelStudents' in data) || (data.wheelStudents is list && data.wheelStudents.size() <= 200))
+        && (!('favoriteColors' in data)
+            || (data.favoriteColors is list
+                && data.favoriteColors.size() <= 32
+                && (data.favoriteColors.size() == 0
+                    || (data.favoriteColors[0] is string && data.favoriteColors[0].size() <= 40))))
+        && (!('wheelStudents' in data)
+            || (data.wheelStudents is list
+                && data.wheelStudents.size() <= 200
+                && (data.wheelStudents.size() == 0 || data.wheelStudents[0] is map)))
         && (!('smartDrawEnabled' in data) || data.smartDrawEnabled is bool)
         && (!('smoothHandwriting' in data) || data.smoothHandwriting is bool)
         && (!('rewardsEnabled' in data) || data.rewardsEnabled is bool)
-        && data.pages is list && data.pages.size() <= 200;
+        && data.pages is list
+        && data.pages.size() <= 200
+        && (data.pages.size() == 0 || data.pages[0] is map);
     }
 
     // Validator for ayat_meta/academy_board
@@ -503,10 +605,13 @@ service cloud.firestore {
           'activeBgDataUrl', 'studentStars', 'updatedAt'
         ])
         && data.folders is list && data.folders.size() <= 50
-        && data.activeFolderId is string && data.activeFolderId.size() <= 120
-        && data.boardBg is string && data.boardBg.size() >= 1 && data.boardBg.size() <= 120
+        && data.activeFolderId is string && data.activeFolderId.size() <= 120 && isSafeSingleLineText(data.activeFolderId)
+        && data.boardBg is string && data.boardBg.size() >= 1 && data.boardBg.size() <= 120 && isSafeSingleLineText(data.boardBg)
         && data.gridOverlay is bool
         && data.activeBgDataUrl is string && data.activeBgDataUrl.size() <= 800000
+        && (data.activeBgDataUrl == ''
+            || (isSafeSingleLineText(data.activeBgDataUrl)
+                && !data.activeBgDataUrl.lower().matches('^\\s*(javascript:|vbscript:|data:text/html).*')))
         && data.studentStars is number && data.studentStars >= 0 && data.studentStars <= 1000000
         && isValidTimeValue(data.updatedAt);
     }
@@ -515,11 +620,11 @@ service cloud.firestore {
     function isValidMetaLatestUpdate(data) {
       return hasOnlyAllowedFields(['id', 'title', 'body', 'link', 'at', 'by'])
         && hasRequiredFields(['id', 'title', 'body', 'at'])
-        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
-        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
-        && isValidOptionalString(data, 'link', 0, 300)
-        && isValidOptionalString(data, 'by', 0, 160)
+        && data.id is string && data.id.matches('^[A-Za-z0-9._-]{1,80}$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200 && isSafeSingleLineText(data.title)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 && isSafeMultilineText(data.body)
+        && (!('link' in data) || isValidSafeLink(data.link, 300))
+        && isValidOptionalSafeString(data, 'by', 0, 160)
         && isValidTimeValue(data.at);
     }
 
@@ -534,7 +639,7 @@ service cloud.firestore {
     // Validator for ayat_audit/{auditId}
     function isValidAuditLog(data, auditId) {
       return auditId is string
-        && auditId.size() >= 1 && auditId.size() <= 80
+        && auditId.matches('^[A-Za-z0-9._-]{1,80}$')
         && hasOnlyAllowedFields([
           'id', 'at', 'adminEmail', 'targetEmail', 'action', 'actionLabel', 'details'
         ])
@@ -543,18 +648,27 @@ service cloud.firestore {
         ])
         && data.id is string && data.id == auditId
         && isValidTimeValue(data.at)
-        && data.adminEmail is string && data.adminEmail.size() >= 1 && data.adminEmail.size() <= 160
-        && data.targetEmail is string && data.targetEmail.size() <= 160
-        && data.action is string && data.action.size() >= 1 && data.action.size() <= 60
-        && data.actionLabel is string && data.actionLabel.size() <= 120
-        && data.details is string && data.details.size() <= 500;
+        && data.adminEmail is string && data.adminEmail.size() >= 1 && data.adminEmail.size() <= 160 && isSafeSingleLineText(data.adminEmail)
+        && data.targetEmail is string && data.targetEmail.size() <= 160 && isSafeSingleLineText(data.targetEmail)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 60 && isSafeSingleLineText(data.action)
+        && data.actionLabel is string && data.actionLabel.size() <= 120 && isSafeSingleLineText(data.actionLabel)
+        && data.details is string && data.details.size() <= 500 && isSafeMultilineText(data.details);
+    }
+
+    // Validator for Digital Library outline entries
+    function isValidOutlineItem(item) {
+      return item is map
+        && item.keys().hasOnly(['title', 'page', 'level'])
+        && item.keys().hasAll(['title', 'page', 'level'])
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 140
+        && item.page is int && item.page >= 1 && item.page <= 10000
+        && item.level is int && item.level >= 0 && item.level <= 3;
     }
 
     // Validator for ayat_library_books/{bookId}
     function isValidLibraryBook(bookId, data) {
       return bookId is string
-        && bookId.size() >= 1 && bookId.size() <= 128
-        && bookId.matches('^[^/]+$') && bookId != '.' && bookId != '..'
+        && bookId.matches('^[A-Za-z0-9._-]{1,128}$')
         && hasOnlyAllowedFields([
           'id', 'title', 'category', 'fileName', 'coverDataUrl',
           'numPages', 'outline', 'published', 'totalChunks',
@@ -565,103 +679,126 @@ service cloud.firestore {
           'numPages', 'outline', 'published', 'totalChunks',
           'sizeBytes', 'addedAt', 'updatedAt'
         ])
-        && data.id is string && data.id == bookId && data.id.size() >= 1 && data.id.size() <= 128
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
-        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
-        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
-        && data.coverDataUrl is string && data.coverDataUrl.size() >= 0 && data.coverDataUrl.size() <= 450000
+        && data.id is string && data.id == bookId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200 && isSafeSingleLineText(data.title)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80 && isSafeSingleLineText(data.category)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 && isSafeSingleLineText(data.fileName)
+        && data.coverDataUrl is string && data.coverDataUrl.size() <= 450000
+        && (data.coverDataUrl == ''
+            || data.coverDataUrl.matches('^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$')
+            || isValidUrlWithMaxLen(data.coverDataUrl, 450))
         && data.numPages is int && data.numPages >= 0 && data.numPages <= 10000
         && data.outline is list && data.outline.size() <= 500
+        && (data.outline.size() < 1 || isValidOutlineItem(data.outline[0]))
+        && (data.outline.size() < 2 || isValidOutlineItem(data.outline[1]))
+        && (data.outline.size() < 3 || isValidOutlineItem(data.outline[2]))
+        && (data.outline.size() < 4 || isValidOutlineItem(data.outline[3]))
+        && (data.outline.size() < 5 || isValidOutlineItem(data.outline[4]))
+        && (data.outline.size() == 0 || isValidOutlineItem(data.outline[data.outline.size() - 1]))
         && data.published is bool
         && data.totalChunks is int && data.totalChunks >= 0 && data.totalChunks <= 3000
         && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2000000000
         && (!('scope' in data) || (data.scope is string && data.scope in ['academy', 'visitor_private']))
-        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160))
+        && (!('ownerEmail' in data)
+            || (data.ownerEmail is string
+                && (data.ownerEmail == '' || (isValidEmail(data.ownerEmail) && data.ownerEmail == data.ownerEmail.lower()))))
+        // Strict privacy & PII invariants: visitor_private books are NEVER published, and published books never expose visitor emails
         && (!('scope' in data) || data.scope != 'visitor_private' || data.published == false)
-        && data.addedAt is string && data.addedAt.size() >= 0 && data.addedAt.size() <= 64
-        && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;
+        && (data.published == false || !('scope' in data) || data.scope == 'academy')
+        && (data.published == false
+            || !('ownerEmail' in data)
+            || data.ownerEmail == ''
+            || data.ownerEmail == 'othman.mo7ammed457@gmail.com')
+        && isValidIsoUtcString(data.addedAt)
+        && isValidIsoUtcString(data.updatedAt);
     }
 
     // Strict validator for visitor private PDF submission create on ayat_library_books/{bookId}
     function isValidVisitorLibraryBookCreate(bookId, data) {
       return isValidLibraryBook(bookId, data)
+        && bookId.matches('^vlib-[A-Za-z0-9_-]{4,120}$')
         && 'scope' in data
         && data.scope == 'visitor_private'
         && data.published == false
+        && (data.coverDataUrl == ''
+            || data.coverDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        && data.totalChunks >= 1 && data.totalChunks <= 500
+        && data.sizeBytes >= 1 && data.sizeBytes <= 350000000
+        && (data.totalChunks - 1) * 696320 < data.sizeBytes
+        && data.sizeBytes <= data.totalChunks * 696320
         && 'ownerEmail' in data
-        && data.ownerEmail is string
-        && data.ownerEmail.size() >= 1
-        && data.ownerEmail.size() <= 160
-        && isUserEmail(data.ownerEmail);
+        && isUserEmail(data.ownerEmail)
+        && !isEmailBlockedInAllow(data.ownerEmail)
+        && !isUserSuspendedInUsers(data.ownerEmail);
     }
 
     // Validator for ayat_library_chunks/{chunkId}
     function isValidLibraryChunk(chunkId, data) {
       return chunkId is string
-        && chunkId.size() >= 1 && chunkId.size() <= 160
+        && chunkId.matches('^[A-Za-z0-9._-]{1,160}$')
         && hasOnlyAllowedFields([
           'id', 'bookId', 'index', 'dataB64', 'published', 'scope', 'ownerEmail', 'updatedAt'
         ])
         && hasRequiredFields([
           'id', 'bookId', 'index', 'dataB64', 'published', 'updatedAt'
         ])
-        && data.id is string && data.id == chunkId && data.id.size() >= 1 && data.id.size() <= 160
-        && data.bookId is string
-        && data.bookId.size() >= 1 && data.bookId.size() <= 128
-        && data.bookId.matches('^[^/]+$') && data.bookId != '.' && data.bookId != '..'
+        && data.id is string && data.id == chunkId
+        && data.bookId is string && data.bookId.matches('^[A-Za-z0-9._-]{1,128}$')
         && data.index is int && data.index >= 0 && data.index <= 3000
+        && chunkId == data.bookId + '_c' + string(data.index)
         && data.dataB64 is string && data.dataB64.size() >= 1 && data.dataB64.size() <= 950000
         && data.published is bool
         && (!('scope' in data) || (data.scope is string && data.scope in ['academy', 'visitor_private']))
-        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160))
+        && (!('ownerEmail' in data)
+            || (data.ownerEmail is string
+                && (data.ownerEmail == '' || (isValidEmail(data.ownerEmail) && data.ownerEmail == data.ownerEmail.lower()))))
         && (!('scope' in data) || data.scope != 'visitor_private' || data.published == false)
-        && data.updatedAt is string && data.updatedAt.size() >= 0 && data.updatedAt.size() <= 64;
+        && (data.published == false || !('scope' in data) || data.scope == 'academy')
+        && isValidIsoUtcString(data.updatedAt);
     }
 
-    // Check whether the parent Digital Library book exists, is published, and belongs to academy scope
-    function isLibraryBookPublished(bookId) {
+    // Inner helper (invoke only after verifying bookId matches safe pattern)
+    function checkPublishedAcademyBook(bookId) {
       let bookPath = /databases/$(database)/documents/ayat_library_books/$(bookId);
-      return bookId is string
-        && bookId.size() >= 1
-        && bookId.size() <= 128
-        && bookId.matches('^[^/]+$')
-        && bookId != '.'
-        && bookId != '..'
-        && exists(bookPath)
+      return exists(bookPath)
         && get(bookPath).data.published == true
         && (!('scope' in get(bookPath).data) || get(bookPath).data.scope == 'academy');
     }
 
-    // Check whether the parent book is an unpublished visitor_private book owned by the caller
-    function isOwnedPrivateVisitorBook(bookId) {
-      let bookPath = /databases/$(database)/documents/ayat_library_books/$(bookId);
+    // Check whether the parent Digital Library book exists, is published, and belongs to academy scope
+    function isLibraryBookPublished(bookId) {
       return bookId is string
-        && bookId.size() >= 1
-        && bookId.size() <= 128
-        && bookId.matches('^[^/]+$')
-        && bookId != '.'
-        && bookId != '..'
-        && exists(bookPath)
+        && bookId.matches('^[A-Za-z0-9._-]{1,128}$')
+        && checkPublishedAcademyBook(bookId);
+    }
+
+    // Inner helper (invoke only after verifying bookId, index, and ownerEmail types/formats)
+    function matchesOwnedPrivateVisitorBook(bookId, index, ownerEmail) {
+      let bookPath = /databases/$(database)/documents/ayat_library_books/$(bookId);
+      return exists(bookPath)
         && 'scope' in get(bookPath).data
         && get(bookPath).data.scope == 'visitor_private'
         && 'published' in get(bookPath).data
         && get(bookPath).data.published == false
         && 'ownerEmail' in get(bookPath).data
-        && get(bookPath).data.ownerEmail is string
-        && isUserEmail(get(bookPath).data.ownerEmail);
+        && isUserEmail(get(bookPath).data.ownerEmail)
+        && ownerEmail == get(bookPath).data.ownerEmail
+        && 'totalChunks' in get(bookPath).data
+        && get(bookPath).data.totalChunks is int
+        && index < get(bookPath).data.totalChunks;
     }
 
     // Strict validator for visitor private PDF chunk create on ayat_library_chunks/{chunkId}
     function isValidVisitorLibraryChunkCreate(chunkId, data) {
       return isValidLibraryChunk(chunkId, data)
+        && data.bookId.matches('^vlib-[A-Za-z0-9_-]{4,120}$')
         && data.published == false
-        && (!('scope' in data) || data.scope == 'visitor_private')
-        && (!('ownerEmail' in data)
-            || (data.ownerEmail is string
-                && data.ownerEmail.size() >= 1
-                && data.ownerEmail.size() <= 160
-                && isUserEmail(data.ownerEmail)))
-        && isOwnedPrivateVisitorBook(data.bookId);
+        && 'scope' in data && data.scope == 'visitor_private'
+        && 'ownerEmail' in data && isUserEmail(data.ownerEmail)
+        && data.index >= 0 && data.index <= 499
+        && matchesOwnedPrivateVisitorBook(data.bookId, data.index, data.ownerEmail)
+        && !isEmailBlockedInAllow(data.ownerEmail)
+        && !isUserSuspendedInUsers(data.ownerEmail);
     }
 
     // ===============================================================
@@ -688,9 +825,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 3. One-time subscription activation codes (list is admin-only to prevent enumeration)
+    // 3. One-time subscription activation codes (list is admin-only; get hides redeemed codes belonging to other users)
     match /ayat_codes/{code} {
-      allow get: if isAuthenticated();
+      allow get: if isAdmin()
+        || (isAuthenticated()
+            && (resource.data.usedBy == null || isUserEmail(resource.data.usedBy)));
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidActivationCode(request.resource.data, code);
       allow update: if isValidActivationCode(request.resource.data, code)
@@ -698,14 +837,15 @@ service cloud.firestore {
           isAdmin()
           || (
             isAuthenticated()
+            && request.auth.token.email is string
+            && isValidEmail(request.auth.token.email.lower())
+            && !isEmailBlockedInAllow(request.auth.token.email.lower())
+            && !isUserSuspendedInUsers(request.auth.token.email.lower())
             && resource.data.usedBy == null
             && request.resource.data.usedBy is string
-            && request.auth.token.email is string
-            && (request.resource.data.usedBy == request.auth.token.email
-                || request.resource.data.usedBy == request.auth.token.email.lower())
-            && (!('usedAt' in request.resource.data)
-                || request.resource.data.usedAt == null
-                || isRecentTimeValue(request.resource.data.usedAt))
+            && isUserEmail(request.resource.data.usedBy)
+            && 'usedAt' in request.resource.data
+            && isRecentTimeValue(request.resource.data.usedAt)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
           )
         );
@@ -723,11 +863,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 5. Administrative audit logs (strictly admin-only)
+    // 5. Administrative audit logs (strictly admin-only, immutable append-only)
     match /ayat_audit/{auditId} {
       allow read: if isAdmin();
       allow create: if isAdmin() && isValidAuditLog(request.resource.data, auditId);
-      allow update: if isAdmin() && isValidAuditLog(request.resource.data, auditId);
+      allow update: if false;
       allow delete: if isAdmin();
     }
 
@@ -737,18 +877,22 @@ service cloud.firestore {
         || (isAuthenticated()
             && resource.data.published == true
             && (!('scope' in resource.data) || resource.data.scope == 'academy'));
-      allow list: if isAdmin() || (isAuthenticated() && resource.data.published == true);
+      allow list: if isAdmin()
+        || (isAuthenticated()
+            && resource.data.published == true
+            && (request.query.limit == null
+                || (request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 200)));
       allow create: if (isAdmin() && isValidLibraryBook(bookId, request.resource.data))
         || (isAuthenticated() && isValidVisitorLibraryBookCreate(bookId, request.resource.data));
       allow update: if isAdmin() && isValidLibraryBook(bookId, request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // 7. Digital Library chunked book payloads
+    // 7. Digital Library chunked book payloads (list is admin-only; non-admins fetch individual chunks via verified published parent book)
     match /ayat_library_chunks/{chunkId} {
       allow get: if isAdmin()
         || (isAuthenticated() && isLibraryBookPublished(resource.data.bookId));
-      allow list: if isAdmin() || (isAuthenticated() && resource.data.published == true);
+      allow list: if isAdmin();
       allow create: if (isAdmin() && isValidLibraryChunk(chunkId, request.resource.data))
         || (isAuthenticated() && isValidVisitorLibraryChunkCreate(chunkId, request.resource.data));
       allow update: if isAdmin() && isValidLibraryChunk(chunkId, request.resource.data);

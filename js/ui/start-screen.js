@@ -216,6 +216,13 @@
     const progressOverview = document.getElementById('start-progress-overview');
     if (!container) return;
 
+    const escSt = (v) => String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
     const st = global.RNStorage.getState();
     const active = global.RNProfiles.getActiveChild();
 
@@ -224,22 +231,22 @@
       const isAct = c.id === active.id;
       const lastAct = c.achievements && c.achievements[0] ? c.achievements[0].title : 'بداية الرحلة';
       return `
-        <button type="button" class="child-profile-card ${isAct ? 'is-active' : ''}" data-select-child="${c.id}">
-          <img class="child-companion-badge" src="${sum.hero.companionImg}" alt="${sum.hero.companionName}" />
+        <button type="button" class="child-profile-card ${isAct ? 'is-active' : ''}" data-select-child="${escSt(c.id)}">
+          <img class="child-companion-badge" src="${escSt(sum.hero.companionImg)}" alt="${escSt(sum.hero.companionName)}" />
           <div class="child-card-head">
-            <img class="child-avatar-ring" src="${sum.hero.avatarImg}" alt="${c.nickname}" />
+            <img class="child-avatar-ring" src="${escSt(sum.hero.avatarImg)}" alt="${escSt(c.nickname)}" />
             <div>
-              <div style="font-weight:900;font-size:1rem;color:#0F2942;">${c.nickname}</div>
-              <div style="font-size:0.82rem;font-weight:800;color:#BE185D;">${sum.rank.title}</div>
+              <div style="font-weight:900;font-size:1rem;color:#0F2942;">${escSt(c.nickname)}</div>
+              <div style="font-size:0.82rem;font-weight:800;color:#BE185D;">${escSt(sum.rank.title)}</div>
             </div>
           </div>
           <div class="child-card-stats">
-            <span class="stat-chip">⭐ ${c.stars} نجمة</span>
-            ${(global.RNGameCatalog || []).length ? `<span class="stat-chip">🎮 ${sum.completedGamesCount}/${global.RNGameCatalog.length}</span>` : `<span class="stat-chip">📖 ${c.masteredSurahs.length} متقنة</span>`}
-            <span class="stat-chip">📊 ${sum.overallScorePct}%</span>
+            <span class="stat-chip">⭐ ${Number(c.stars) || 0} نجمة</span>
+            ${(global.RNGameCatalog || []).length ? `<span class="stat-chip">🎮 ${Number(sum.completedGamesCount) || 0}/${global.RNGameCatalog.length}</span>` : `<span class="stat-chip">📖 ${c.masteredSurahs.length} متقنة</span>`}
+            <span class="stat-chip">📊 ${Number(sum.overallScorePct) || 0}%</span>
           </div>
-          <div class="trend-chip ${sum.trend.badgeClass}">${sum.trend.summaryText}</div>
-          <div style="font-size:0.78rem;color:#47637D;">آخر نشاط: ${lastAct}</div>
+          <div class="trend-chip ${escSt(sum.trend.badgeClass)}">${escSt(sum.trend.summaryText)}</div>
+          <div style="font-size:0.78rem;color:#47637D;">آخر نشاط: ${escSt(lastAct)}</div>
         </button>
       `;
     }).join('');
@@ -260,13 +267,13 @@
       const qData = global.RNQuran.getSurahMeta((active.workingSurahs && active.workingSurahs[0]) || 1);
       progressOverview.innerHTML = `
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <img src="${sum.rank.badgeImg}" alt="${sum.rank.title}" style="width:52px;height:52px;object-fit:contain;" />
+          <img src="${escSt(sum.rank.badgeImg)}" alt="${escSt(sum.rank.title)}" style="width:52px;height:52px;object-fit:contain;" />
           <div style="flex:1;min-width:180px;">
-            <div style="font-weight:900;font-size:1rem;">تقدّم ${active.nickname}: ${sum.overallScorePct}% (${sum.rank.title})</div>
+            <div style="font-weight:900;font-size:1rem;">تقدّم ${escSt(active.nickname)}: ${Number(sum.overallScorePct) || 0}% (${escSt(sum.rank.title)})</div>
             <div style="font-size:0.85rem;color:#47637D;">
-              السور المتقنة بتقييم المعلم: <strong>${active.masteredSurahs.length}</strong> • يعمل على: <strong>${qData ? qData.name : 'سورة الفاتحة'}</strong> • بحاجة لمراجعة: <strong>${active.reviewQueue.length}</strong>
+              السور المتقنة بتقييم المعلم: <strong>${active.masteredSurahs.length}</strong> • يعمل على: <strong>${escSt(qData ? qData.name : 'سورة الفاتحة')}</strong> • بحاجة لمراجعة: <strong>${active.reviewQueue.length}</strong>
             </div>
-            <div class="progress-track"><div class="progress-fill" style="width:${sum.overallScorePct}%;"></div></div>
+            <div class="progress-track"><div class="progress-fill" style="width:${Math.max(0, Math.min(100, Number(sum.overallScorePct) || 0))}%;"></div></div>
           </div>
         </div>
       `;

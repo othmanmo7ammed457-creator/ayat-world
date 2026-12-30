@@ -187,6 +187,9 @@
   }
 
   async function boot() {
+    if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
+      navigator.serviceWorker.register('sw.js?v=20261230t').catch(() => {});
+    }
     await global.RNStorage.initStorage();
     await global.RNQuran.initQuranLibrary();
     await loadLocalSpritesIfNeeded();

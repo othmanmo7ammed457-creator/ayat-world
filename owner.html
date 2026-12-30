@@ -7,9 +7,11 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <script src="js/auth-gate.js?v=20261230e"></script>
+  <script src="js/auth-gate.js?v=20261230t"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
   <style>
     * { box-sizing: border-box; }
@@ -525,14 +527,22 @@
       if (updTitleEl && !updTitleEl.value) updTitleEl.value = (lastUpd && lastUpd.title) || 'تحديث جديد في منصة ayat-world';
       if (updBodyEl && !updBodyEl.value) updBodyEl.value = (lastUpd && lastUpd.body) || 'تمت إضافة تحديثات وتحسينات جديدة في المنصة — يمكنكم الدخول الآن والاستمتاع بها!';
 
+      const escOw = (v) => String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+      const escAttrId = (v) => escOw(String(v == null ? '' : v));
+
       const pkgEd = document.getElementById('ow-packages-editor');
       if (pkgEd) {
         pkgEd.innerHTML = (st.packages || []).map((p) => `
-          <div data-ow-pkg="${p.id}" style="display:grid;grid-template-columns:2fr 70px 80px 60px;gap:6px;">
-            <input data-ow-f="name" class="inp" value="${p.name}" placeholder="اسم الباقة" />
-            <input data-ow-f="days" type="number" class="inp" value="${p.days}" title="الأيام" />
-            <input data-ow-f="price" type="number" class="inp" value="${p.price}" title="السعر" />
-            <input data-ow-f="currency" class="inp" value="${p.currency || 'ج.م'}" title="العملة" />
+          <div data-ow-pkg="${escOw(p.id)}" style="display:grid;grid-template-columns:2fr 70px 80px 60px;gap:6px;">
+            <input data-ow-f="name" class="inp" value="${escOw(p.name)}" placeholder="اسم الباقة" />
+            <input data-ow-f="days" type="number" class="inp" value="${Number(p.days) || 30}" title="الأيام" />
+            <input data-ow-f="price" type="number" class="inp" value="${Number(p.price) || 0}" title="السعر" />
+            <input data-ow-f="currency" class="inp" value="${escOw(p.currency || 'ج.م')}" title="العملة" />
           </div>
         `).join('');
       }
@@ -545,10 +555,10 @@
       const rules = Object.values(allowMap).filter((r) => !searchQ || String(r.email || '').toLowerCase().includes(searchQ));
       allowList.innerHTML = rules.map(r => `
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;">
-          <span><strong dir="ltr">${r.email}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '🟢 المنصة مفتوحة له' : '🔒 المنصة مقفولة عليه'}</span> (${r.label})</span>
+          <span><strong dir="ltr">${escOw(r.email)}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '🟢 المنصة مفتوحة له' : '🔒 المنصة مقفولة عليه'}</span> (${escOw(r.label)})</span>
           <div style="display:flex;gap:5px;">
-            <button type="button" data-ow-open="${r.email}" class="btn btn-teal" style="padding:3px 9px;font-size:11px;">🔓 فتح</button>
-            <button type="button" data-ow-lock="${r.email}" class="btn btn-red" style="padding:3px 9px;font-size:11px;">🔒 قفل</button>
+            <button type="button" data-ow-open="${escOw(r.email)}" class="btn btn-teal" style="padding:3px 9px;font-size:11px;">🔓 فتح</button>
+            <button type="button" data-ow-lock="${escOw(r.email)}" class="btn btn-red" style="padding:3px 9px;font-size:11px;">🔒 قفل</button>
           </div>
         </div>
       `).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد قرارات إيميلات مطابقة.</div>';
@@ -569,44 +579,61 @@
       const selBox = document.getElementById('ow-selected-user-card');
       const selUser = allUsers.find((x) => x.email === _selectedOwEmail);
       if (selBox) {
+        if (!selBox._owDelegated) {
+          selBox._owDelegated = true;
+          selBox.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-ow-fn]');
+            if (!btn) return;
+            const fn = btn.getAttribute('data-ow-fn');
+            const a1 = btn.getAttribute('data-ow-a1') || '';
+            const a2 = btn.getAttribute('data-ow-a2') || '';
+            if (fn === 'owStopSub') owStopSub(a1);
+            else if (fn === 'owReactivateSub') owReactivateSub(a1);
+            else if (fn === 'owSuspendAccount') owSuspendAccount(a1, a2 === 'true');
+            else if (fn === 'owExtendSub') owExtendSub(a1);
+            else if (fn === 'owGrantFree') owGrantFree(a1);
+            else if (fn === 'owActivatePkg') owActivatePkg(a1, a2);
+          });
+        }
         if (!selUser) {
           selBox.classList.add('hidden');
           selBox.innerHTML = '';
         } else {
           selBox.classList.remove('hidden');
           const stLabel = selUser.role === 'admin' ? '👑 مالكة دائمة' : selUser.status === 'active' ? '✅ مفعّل' : selUser.status === 'stopped' ? '⛔ اشتراك موقوف فورا' : selUser.status === 'suspended' ? '🔒 حساب موقوف بالكامل' : '⌛ منتهي الصلاحية';
+          const selWaDigits = String(selUser.whatsapp || '').replace(/\D+/g, '');
           selBox.innerHTML = `
             <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:900;">
-              <span>${selUser.name} (<span dir="ltr">${selUser.email}</span>)</span>
+              <span>${escOw(selUser.name)} (<span dir="ltr">${escOw(selUser.email)}</span>)</span>
               <span>${stLabel}</span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:12px;">
-              <div><strong>1. الاسم:</strong> ${selUser.name}</div>
-              <div><strong>2. البريد:</strong> <span dir="ltr">${selUser.email}</span></div>
+              <div><strong>1. الاسم:</strong> ${escOw(selUser.name)}</div>
+              <div><strong>2. البريد:</strong> <span dir="ltr">${escOw(selUser.email)}</span></div>
               <div><strong>3. نوع الحساب:</strong> ${selUser.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</div>
-              <div><strong>4. رقم الواتساب:</strong> <span dir="ltr">${selUser.whatsapp || selUser.whatsappRaw || 'غير مسجل بعد'}</span> ${selUser.whatsapp ? `<a href="https://wa.me/${selUser.whatsapp}" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:900;text-decoration:none;">💬 مراسلة</a>` : ''}</div>
-              <div><strong>5. بداية التجربة:</strong> ${fmtOwDate(selUser.trialStartedAt)}</div>
-              <div><strong>6. نهاية التجربة:</strong> ${fmtOwDate(selUser.trialEndsAt)}</div>
-              <div><strong>7. الاشتراك الحالي:</strong> ${selUser.plan}</div>
-              <div><strong>8. بداية الاشتراك:</strong> ${fmtOwDate(selUser.subscriptionStartedAt)}</div>
-              <div><strong>9. نهاية الاشتراك:</strong> ${selUser.role === 'admin' ? 'دائم' : fmtOwDate(selUser.subscriptionEndsAt || selUser.expiresAt)}</div>
+              <div><strong>4. رقم الواتساب:</strong> <span dir="ltr">${escOw(selUser.whatsapp || selUser.whatsappRaw || 'غير مسجل بعد')}</span> ${selWaDigits ? `<a href="https://wa.me/${selWaDigits}" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:900;text-decoration:none;">💬 مراسلة</a>` : ''}</div>
+              <div><strong>5. بداية التجربة:</strong> ${escOw(fmtOwDate(selUser.trialStartedAt))}</div>
+              <div><strong>6. نهاية التجربة:</strong> ${escOw(fmtOwDate(selUser.trialEndsAt))}</div>
+              <div><strong>7. الاشتراك الحالي:</strong> ${escOw(selUser.plan)}</div>
+              <div><strong>8. بداية الاشتراك:</strong> ${escOw(fmtOwDate(selUser.subscriptionStartedAt))}</div>
+              <div><strong>9. نهاية الاشتراك:</strong> ${selUser.role === 'admin' ? 'دائم' : escOw(fmtOwDate(selUser.subscriptionEndsAt || selUser.expiresAt))}</div>
               <div><strong>10. حالة الحساب:</strong> ${stLabel}</div>
             </div>
             ${selUser.role === 'admin' ? '' : `
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                <button type="button" onclick="owStopSub('${selUser.email}')" class="btn btn-red" style="padding:6px 10px;font-size:12px;">⛔ إيقاف الاشتراك فورًا</button>
-                <button type="button" onclick="owReactivateSub('${selUser.email}')" class="btn btn-teal" style="padding:6px 10px;font-size:12px;">✅ إعادة تفعيل الاشتراك</button>
-                <button type="button" onclick="owSuspendAccount('${selUser.email}', ${selUser.status !== 'suspended'})" class="btn" style="padding:6px 10px;font-size:12px;">${selUser.status === 'suspended' ? '🔓 إعادة تفعيل الحساب' : '🚫 إيقاف الحساب بالكامل'}</button>
+                <button type="button" data-ow-fn="owStopSub" data-ow-a1="${escAttrId(selUser.email)}" class="btn btn-red" style="padding:6px 10px;font-size:12px;">⛔ إيقاف الاشتراك فورًا</button>
+                <button type="button" data-ow-fn="owReactivateSub" data-ow-a1="${escAttrId(selUser.email)}" class="btn btn-teal" style="padding:6px 10px;font-size:12px;">✅ إعادة تفعيل الاشتراك</button>
+                <button type="button" data-ow-fn="owSuspendAccount" data-ow-a1="${escAttrId(selUser.email)}" data-ow-a2="${selUser.status !== 'suspended'}" class="btn" style="padding:6px 10px;font-size:12px;">${selUser.status === 'suspended' ? '🔓 إعادة تفعيل الحساب' : '🚫 إيقاف الحساب بالكامل'}</button>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;">
                 <input id="ow-ext-amt" type="number" class="inp" value="30" style="width:80px;" />
                 <select id="ow-ext-unit" class="inp" style="width:auto;"><option value="days">أيام</option><option value="months">شهور</option></select>
-                <button type="button" onclick="owExtendSub('${selUser.email}')" class="btn btn-violet" style="padding:6px 10px;">📅 تمديد الاشتراك</button>
+                <button type="button" data-ow-fn="owExtendSub" data-ow-a1="${escAttrId(selUser.email)}" class="btn btn-violet" style="padding:6px 10px;">📅 تمديد الاشتراك</button>
                 <input id="ow-free-days" type="number" class="inp" value="7" style="width:80px;" />
-                <button type="button" onclick="owGrantFree('${selUser.email}')" class="btn btn-teal" style="padding:6px 10px;">🎁 منح فترة مجانية إضافية</button>
+                <button type="button" data-ow-fn="owGrantFree" data-ow-a1="${escAttrId(selUser.email)}" class="btn btn-teal" style="padding:6px 10px;">🎁 منح فترة مجانية إضافية</button>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                ${(st.packages || []).map((p) => `<button type="button" onclick="owActivatePkg('${selUser.email}','${p.id}')" class="btn" style="padding:5px 9px;font-size:11.5px;">💎 ${p.name} (${p.price} ${p.currency})</button>`).join('')}
+                ${(st.packages || []).map((p) => `<button type="button" data-ow-fn="owActivatePkg" data-ow-a1="${escAttrId(selUser.email)}" data-ow-a2="${escAttrId(p.id)}" class="btn" style="padding:5px 9px;font-size:11.5px;">💎 ${escOw(p.name)} (${Number(p.price) || 0} ${escOw(p.currency)})</button>`).join('')}
               </div>
             `}
           `;
@@ -618,10 +645,10 @@
         if (searchQ && searchQ.includes('@') && !filteredUsers.some((x) => x.email.toLowerCase() === searchQ)) {
           quickBox.classList.remove('hidden');
           quickBox.innerHTML = `
-            <span>الإيميل <strong dir="ltr">${searchQ}</strong> لم يدخل على هذا الجهاز بعد — يمكنكِ تحديد حالته مسبقاً:</span>
+            <span>الإيميل <strong dir="ltr">${escOw(searchQ)}</strong> لم يدخل على هذا الجهاز بعد — يمكنكِ تحديد حالته مسبقاً:</span>
             <div style="display:flex;gap:6px;">
-              <button type="button" data-ow-open="${searchQ}" class="btn btn-teal" style="padding:5px 10px;font-size:12px;">🔓 فتح المنصة له</button>
-              <button type="button" data-ow-lock="${searchQ}" class="btn btn-red" style="padding:5px 10px;font-size:12px;">🔒 قفل المنصة عليه</button>
+              <button type="button" data-ow-open="${escOw(searchQ)}" class="btn btn-teal" style="padding:5px 10px;font-size:12px;">🔓 فتح المنصة له</button>
+              <button type="button" data-ow-lock="${escOw(searchQ)}" class="btn btn-red" style="padding:5px 10px;font-size:12px;">🔒 قفل المنصة عليه</button>
             </div>
           `;
         } else {
@@ -630,16 +657,29 @@
         }
       }
 
-      document.getElementById('ow-users-tb').innerHTML = filteredUsers.map(usr => `
+      const usersTbEl = document.getElementById('ow-users-tb');
+      if (usersTbEl && !usersTbEl._owDelegated) {
+        usersTbEl._owDelegated = true;
+        usersTbEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('[data-ow-fn]');
+          if (!btn) return;
+          const fn = btn.getAttribute('data-ow-fn');
+          const a1 = btn.getAttribute('data-ow-a1') || '';
+          if (fn === 'selectOwUser') selectOwUser(a1);
+          else if (fn === 'owStopSub') owStopSub(a1);
+          else if (fn === 'owReactivateSub') owReactivateSub(a1);
+        });
+      }
+      usersTbEl.innerHTML = filteredUsers.map(usr => `
         <tr>
-          <td><strong>${usr.name}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${usr.email}</span> • <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span>${usr.whatsapp ? `<br><span dir="ltr" style="color:#059669;font-weight:800;">📱 ${usr.whatsapp}</span>` : ''}</td>
-          <td>${usr.status === 'active' ? '🟢 مفعّل' : usr.status === 'stopped' ? '⛔ اشتراك موقوف' : usr.status === 'suspended' ? '🔒 حساب موقوف' : usr.status === 'expired' ? '⌛ منتهي الصلاحية' : '⏳ معلق'} — ${usr.plan}</td>
-          <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : usr.daysLeft + ' يوم')}</td>
+          <td><strong>${escOw(usr.name)}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${escOw(usr.email)}</span> • <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span>${usr.whatsapp ? `<br><span dir="ltr" style="color:#059669;font-weight:800;">📱 ${escOw(usr.whatsapp)}</span>` : ''}</td>
+          <td>${usr.status === 'active' ? '🟢 مفعّل' : usr.status === 'stopped' ? '⛔ اشتراك موقوف' : usr.status === 'suspended' ? '🔒 حساب موقوف' : usr.status === 'expired' ? '⌛ منتهي الصلاحية' : '⏳ معلق'} — ${escOw(usr.plan)}</td>
+          <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : Number(usr.daysLeft) + ' يوم')}</td>
           <td>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button type="button" onclick="selectOwUser('${usr.email}')" class="btn btn-violet" style="padding:4px 9px;font-size:11px;">🔎 التفاصيل (10 حقول)</button>
-              ${usr.role !== 'admin' ? `<button type="button" onclick="owStopSub('${usr.email}')" class="btn btn-red" style="padding:4px 9px;font-size:11px;">⛔ إيقاف</button>` : ''}
-              ${usr.role !== 'admin' ? `<button type="button" onclick="owReactivateSub('${usr.email}')" class="btn btn-teal" style="padding:4px 9px;font-size:11px;">✅ تفعيل</button>` : ''}
+              <button type="button" data-ow-fn="selectOwUser" data-ow-a1="${escAttrId(usr.email)}" class="btn btn-violet" style="padding:4px 9px;font-size:11px;">🔎 التفاصيل (10 حقول)</button>
+              ${usr.role !== 'admin' ? `<button type="button" data-ow-fn="owStopSub" data-ow-a1="${escAttrId(usr.email)}" class="btn btn-red" style="padding:4px 9px;font-size:11px;">⛔ إيقاف</button>` : ''}
+              ${usr.role !== 'admin' ? `<button type="button" data-ow-fn="owReactivateSub" data-ow-a1="${escAttrId(usr.email)}" class="btn btn-teal" style="padding:4px 9px;font-size:11px;">✅ تفعيل</button>` : ''}
             </div>
           </td>
         </tr>
@@ -653,14 +693,17 @@
         const msgTitle = String(document.getElementById('ow-upd-title')?.value || 'تحديث جديد في منصة ayat-world').trim();
         const msgBody = String(document.getElementById('ow-upd-body')?.value || '').trim();
         const fullMsg = `${msgTitle}\n${msgBody}\n\n🔗 رابط المنصة: ${base}`;
-        waTb.innerHTML = waSubs.map((s) => `
+        waTb.innerHTML = waSubs.map((s) => {
+          const waNum = String(s.whatsapp || '').replace(/\D+/g, '');
+          return `
           <tr>
-            <td><strong>${s.name}</strong> (${s.accountType === 'parent' ? 'ولي أمر' : 'معلم'})</td>
-            <td dir="ltr" style="font-weight:800;color:#065f46;">${s.whatsapp}</td>
-            <td dir="ltr" style="color:#64748b;">${s.email}</td>
-            <td><a href="https://wa.me/${s.whatsapp}?text=${encodeURIComponent(fullMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-teal" style="padding:4px 10px;font-size:11.5px;">💬 إرسال التحديث الآن</a></td>
+            <td><strong>${escOw(s.name)}</strong> (${s.accountType === 'parent' ? 'ولي أمر' : 'معلم'})</td>
+            <td dir="ltr" style="font-weight:800;color:#065f46;">${escOw(s.whatsapp)}</td>
+            <td dir="ltr" style="color:#64748b;">${escOw(s.email)}</td>
+            <td><a href="https://wa.me/${waNum}?text=${encodeURIComponent(fullMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-teal" style="padding:4px 10px;font-size:11.5px;">💬 إرسال التحديث الآن</a></td>
           </tr>
-        `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا توجد أرقام واتساب مسجلة بعد — سيظهر هنا كل زائر أو معلم أو ولي أمر يسجل برقم الواتساب.</td></tr>';
+        `;
+        }).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا توجد أرقام واتساب مسجلة بعد — سيظهر هنا كل زائر أو معلم أو ولي أمر يسجل برقم الواتساب.</td></tr>';
       }
 
       const auditTb = document.getElementById('ow-audit-tb');
@@ -668,10 +711,10 @@
         const logs = AyatAuthGate.getAuditLogs();
         auditTb.innerHTML = logs.map((l) => `
           <tr>
-            <td>${fmtOwDate(l.at)}</td>
-            <td dir="ltr">${l.targetEmail}</td>
-            <td><strong>${l.actionLabel}</strong></td>
-            <td>${l.details}</td>
+            <td>${escOw(fmtOwDate(l.at))}</td>
+            <td dir="ltr">${escOw(l.targetEmail)}</td>
+            <td><strong>${escOw(l.actionLabel)}</strong></td>
+            <td>${escOw(l.details)}</td>
           </tr>
         `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا توجد عمليات مسجلة بعد.</td></tr>';
       }
@@ -686,8 +729,8 @@
       const codes = Object.values(AyatAuthGate.getCodesMap());
       document.getElementById('ow-codes-list').innerHTML = codes.map(c => `
         <div style="display:flex;justify-content:space-between;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
-          <strong dir="ltr">${c.code}</strong>
-          <span>${c.days} يوم ${c.usedBy ? '— استخدمه: ' + c.usedBy : '— متاح'}</span>
+          <strong dir="ltr">${escOw(c.code)}</strong>
+          <span>${Number(c.days) || 0} يوم ${c.usedBy ? '— استخدمه: ' + escOw(c.usedBy) : '— متاح'}</span>
         </div>
       `).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد أكواد بعد.</div>';
 

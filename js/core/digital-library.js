@@ -15,6 +15,31 @@
   const MAX_OUTLINE_ITEMS = 500;
   const BOOKS_COL = 'ayat_library_books';
   const CHUNKS_COL = 'ayat_library_chunks';
+  const SS_PUB_CACHE = 'ayat_pub_books_cache_v1';
+  const PUB_CACHE_TTL_MS = 180 * 1000; // 3-min catalog cache cuts Firestore reads for 1M+ visitors
+
+  function readPubBooksCache() {
+    try {
+      const raw = global.sessionStorage && global.sessionStorage.getItem(SS_PUB_CACHE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.books)) return null;
+      if ((Date.now() - Number(parsed.at || 0)) >= PUB_CACHE_TTL_MS) return null;
+      return parsed.books;
+    } catch (_e) { return null; }
+  }
+
+  function writePubBooksCache(books) {
+    try {
+      if (!global.sessionStorage) return;
+      const safe = (Array.isArray(books) ? books : []).slice(0, 200).map((b) => ({ ...b, data: undefined }));
+      global.sessionStorage.setItem(SS_PUB_CACHE, JSON.stringify({ at: Date.now(), books: safe }));
+    } catch (_e) {}
+  }
+
+  function invalidatePubBooksCache() {
+    try { if (global.sessionStorage) global.sessionStorage.removeItem(SS_PUB_CACHE); } catch (_e) {}
+  }
 
   function getCurrentUserEmail() {
     const u = global.AyatAuthGate && typeof global.AyatAuthGate.getCurrentUserSync === 'function'
@@ -585,6 +610,7 @@
     };
 
     await idbPut(record);
+    invalidatePubBooksCache();
     let cloudRes = { synced: false, reason: 'local_only' };
     try {
       cloudRes = await pushBookRecordToCloud(record, onProgress);
@@ -633,6 +659,7 @@
     if (updated.data) {
       await idbPut(updated);
     }
+    invalidatePubBooksCache();
     let cloudUpdated = false;
     if (admin) {
       const fb = await getFbCtx();
@@ -670,6 +697,7 @@
       throw new Error('غير مصرح: لا يمكنك حذف كتب الأكاديمية.');
     }
     await idbDelete(bookId).catch(() => {});
+    invalidatePubBooksCache();
     if (admin) {
       const fb = await getFbCtx();
       if (fb && isCloudAdminReady()) {
@@ -735,35 +763,57 @@
     } catch (_e) {}
 
     // 2. Cloud Firestore books
-    // Admin fetches ALL documents (including every visitor_private submission from all visitors!).
-    // Visitors ONLY query published academy books.
-    try {
-      const fb = await getFbCtx();
-      if (fb && fb.auth && fb.auth.currentUser) {
-        const { db, mods } = fb;
-        const colRef = mods.collection(db, BOOKS_COL);
-        const q = admin
-          ? colRef
-          : mods.query(colRef, mods.where('published', '==', true));
-        const snap = await mods.getDocs(q).catch(() => null);
-        if (snap) {
-          snap.forEach((docSnap) => {
-            const d = docSnap.data();
-            if (!d || !d.id) return;
-            const docScope = (d.scope === 'visitor_private' || d.scope === 'personal') ? 'visitor_private' : 'academy';
-            if (!admin && (!d.published || docScope !== 'academy')) return;
-            const prev = byId.get(d.id);
-            byId.set(d.id, {
-              ...d,
-              scope: docScope,
-              hasLocalBytes: prev ? prev.hasLocalBytes : false,
-              currentPage: prev ? prev.currentPage : 1,
-              cloudSynced: true
-            });
-          });
-        }
+    // Admin fetches ALL documents (capped with limit(500)).
+    // Visitors query published academy books ONLY (capped limit(200) + 3-min session cache for 1M+ scale).
+    const cachedCloud = !admin ? readPubBooksCache() : null;
+    if (cachedCloud) {
+      for (const d of cachedCloud) {
+        if (!d || !d.id) continue;
+        const docScope = (d.scope === 'visitor_private' || d.scope === 'personal') ? 'visitor_private' : 'academy';
+        if (!d.published || docScope !== 'academy') continue;
+        const prev = byId.get(d.id);
+        byId.set(d.id, {
+          ...d,
+          scope: docScope,
+          hasLocalBytes: prev ? prev.hasLocalBytes : false,
+          currentPage: prev ? prev.currentPage : 1,
+          cloudSynced: true
+        });
       }
-    } catch (_e) {}
+    } else {
+      try {
+        const fb = await getFbCtx();
+        if (fb && fb.auth && fb.auth.currentUser) {
+          const { db, mods } = fb;
+          const colRef = mods.collection(db, BOOKS_COL);
+          const q = admin
+            ? (mods.limit ? mods.query(colRef, mods.limit(500)) : colRef)
+            : (mods.limit
+              ? mods.query(colRef, mods.where('published', '==', true), mods.limit(200))
+              : mods.query(colRef, mods.where('published', '==', true)));
+          const snap = await mods.getDocs(q).catch(() => null);
+          if (snap) {
+            const pubCloudList = [];
+            snap.forEach((docSnap) => {
+              const d = docSnap.data();
+              if (!d || !d.id) return;
+              const docScope = (d.scope === 'visitor_private' || d.scope === 'personal') ? 'visitor_private' : 'academy';
+              if (!admin && (!d.published || docScope !== 'academy')) return;
+              if (docScope === 'academy' && d.published) pubCloudList.push(d);
+              const prev = byId.get(d.id);
+              byId.set(d.id, {
+                ...d,
+                scope: docScope,
+                hasLocalBytes: prev ? prev.hasLocalBytes : false,
+                currentPage: prev ? prev.currentPage : 1,
+                cloudSynced: true
+              });
+            });
+            if (!admin) writePubBooksCache(pubCloudList);
+          }
+        }
+      } catch (_e) {}
+    }
 
     return Array.from(byId.values()).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')));
   }
