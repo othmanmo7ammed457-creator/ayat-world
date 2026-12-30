@@ -7,10 +7,13 @@
   let _toastTimer = 0;
 
   function showView(viewName) {
-    ['start', 'game', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
+    ['start', 'game', 'games', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== viewName);
     });
+    if (viewName !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
+      global.AyatGamesScreen.disposeGamesSection();
+    }
     if (viewName !== 'whiteboard' && global.WBRewards) {
       global.WBRewards.stopButterflies();
     }
@@ -52,6 +55,13 @@
 
     document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('nav-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
+    document.getElementById('nav-games-btn')?.addEventListener('click', () => {
+      global.RNGameShell.destroyActiveGame();
+      showView('games');
+      if (global.AyatGamesScreen && typeof global.AyatGamesScreen.refreshGamesSection === 'function') {
+        global.AyatGamesScreen.refreshGamesSection();
+      }
+    });
     document.getElementById('nav-library-btn')?.addEventListener('click', () => {
       global.RNGameShell.destroyActiveGame();
       showView('library');

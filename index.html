@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/whiteboard.css?v=20261230e" />
   <link rel="stylesheet" href="css/library.css?v=20261230g" />
   <link rel="stylesheet" href="css/ceremony.css?v=20261230e" />
+  <link rel="stylesheet" href="css/games-hub.css?v=20261230l" />
 </head>
 <body>
 
@@ -38,6 +39,7 @@
       <button type="button" id="nav-home-btn" class="btn-3d btn-sm btn-3d--soft">🏠 البداية</button>
       <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
       <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 السبورة الذكية</button>
+      <button type="button" id="nav-games-btn" class="btn-3d btn-sm btn-3d--pink">🎮 الألعاب</button>
       <button type="button" id="nav-library-btn" class="btn-3d btn-sm btn-3d--sky">📚 المكتبة الإلكترونية</button>
       <button type="button" id="nav-ceremony-btn" class="btn-3d btn-sm btn-3d--gold">🏆 حفل تكريم الطلاب</button>
       <button type="button" id="nav-reciters-btn" class="btn-3d btn-sm btn-3d--sky">🎧 كل القراء والقراءات</button>
@@ -494,6 +496,9 @@
   <!-- ==================== 7. حفل تكريم الطلاب 🏆 ==================== -->
   <section id="screen-ceremony" class="screen hidden" aria-label="حفل تكريم الطلاب"></section>
 
+  <!-- ==================== 8. قسم الألعاب التعليمية 3D 🎮 ==================== -->
+  <section id="screen-games" class="screen hidden" aria-label="قسم الألعاب"></section>
+
   <!-- نافذة عجلة الحظ التفاعلية 3D للطلاب -->
   <div id="wb-wheel-modal" class="modal-backdrop hidden">
     <div class="modal-card plush-card anim-modal-in" style="max-width:860px;padding:22px;">
@@ -558,9 +563,11 @@
   <script src="js/ui/teacher-panel.js?v=20261230k"></script>
   <script src="js/ui/library-screen.js?v=20261230j"></script>
   <script src="js/ui/ceremony-screen.js?v=20261230e"></script>
+  <script src="js/ui/games-screen.js?v=20261230l"></script>
 
-  <!-- أدوات التحديات -->
+  <!-- أدوات التحديات والألعاب 3D -->
   <script src="js/games/challenge-utils.js"></script>
+  <script src="js/games/listen-choose-letter-3d.js?v=20261230l"></script>
 
   <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
   <script src="js/whiteboard/wb-i18n.js"></script>
@@ -576,6 +583,6 @@
   <script src="js/whiteboard/wb-canvas.js"></script>
   <script src="js/whiteboard/wb-app.js"></script>
 
-  <script src="js/main.js?v=20261230k"></script>
+  <script src="js/main.js?v=20261230l"></script>
 </body>
 </html>
