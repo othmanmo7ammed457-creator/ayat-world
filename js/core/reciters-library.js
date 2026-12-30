@@ -126,6 +126,103 @@
     return _audioEl;
   }
 
+  function mapReciterToEveryAyahFolder(reciterName, moshafName, riwayaId) {
+    const rw = Number(riwayaId || 1);
+    const nm = String(reciterName || '');
+    const mName = String(moshafName || '');
+    const isMuallim = rw === 21 || /المعلم/.test(mName);
+    const isMujawwad = rw === 22 || /المجود|مجود/.test(mName);
+
+    // Warsh (رواية ورش عن نافع) direct per-ayah reciters
+    if (rw === 2 || rw === 18 || /ورش/.test(mName)) {
+      if (nm.includes('ياسين')) return 'warsh/warsh_yassin_al_jazaery_64kbps';
+      if (nm.includes('إبراهيم الدوسري') || nm.includes('الدوسري')) return 'warsh/warsh_ibrahim_aldosary_128kbps';
+      if (nm.includes('عبدالباسط')) return 'warsh/warsh_Abdul_Basit_128kbps';
+      return '';
+    }
+
+    if (rw !== 1 && !isMuallim && !isMujawwad) return '';
+
+    if (nm.includes('العفاسي')) return 'Alafasy_128kbps';
+    if (nm.includes('الحصري')) {
+      if (isMuallim) return 'Husary_Muallim_128kbps';
+      if (isMujawwad) return 'Husary_128kbps_Mujawwad';
+      return 'Husary_128kbps';
+    }
+    if (nm.includes('المنشاوي')) {
+      if (isMuallim) return 'Minshawy_Teacher_128kbps';
+      if (isMujawwad) return 'Minshawy_Mujawwad_192kbps';
+      return 'Minshawy_Murattal_128kbps';
+    }
+    if (nm.includes('عبدالباسط')) {
+      return isMujawwad ? 'Abdul_Basit_Mujawwad_128kbps' : 'Abdul_Basit_Murattal_192kbps';
+    }
+    if (nm.includes('السديس')) return 'Abdurrahmaan_As-Sudais_192kbps';
+    if (nm.includes('الشريم')) return 'Saood_ash-Shuraym_128kbps';
+    if (nm.includes('المعيقلي')) return 'MaherAlMuaiqly128kbps';
+    if (nm.includes('ياسر الدوسري')) return 'Yasser_Ad-Dussary_128kbps';
+    if (nm.includes('القطامي')) return 'Nasser_Alqatami_128kbps';
+    if (nm.includes('فارس عباد')) return 'Fares_Abbad_64kbps';
+    if (nm.includes('الغامدي')) return 'Ghamadi_40kbps';
+    if (nm.includes('العجمي')) return 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net';
+    if (nm.includes('سويد')) return 'Ayman_Sowaid_64kbps';
+    if (nm.includes('علي الحذيفي') || nm === 'علي بن عبدالرحمن الحذيفي') return 'Hudhaify_128kbps';
+    if (nm.includes('الشاطري')) return 'Abu_Bakr_Ash-Shaatree_128kbps';
+    if (nm.includes('الجهني')) return 'Abdullaah_3awwaad_Al-Juhaynee_128kbps';
+    if (nm.includes('بصفر')) return 'Abdullah_Basfar_192kbps';
+    if (nm.includes('المطرود')) return 'Abdullah_Matroud_128kbps';
+    if (nm.includes('أيوب')) return 'Muhammad_Ayyoub_128kbps';
+    if (nm.includes('جبريل')) return 'Muhammad_Jibreel_128kbps';
+    if (nm.includes('الأخضر')) return 'Ibrahim_Akhdar_64kbps';
+    if (nm.includes('الطبلاوي')) return 'Mohammad_al_Tablaway_128kbps';
+    if (nm.includes('مصطفى إسماعيل')) return 'Mustafa_Ismail_48kbps';
+    if (nm.includes('الطنيجي')) return 'khalefa_al_tunaiji_64kbps';
+    if (nm.includes('البنا')) return 'mahmoud_ali_al_banna_32kbps';
+    if (nm.includes('القحطاني')) return 'Khaalid_Abdullaah_al-Qahtaanee_192kbps';
+    if (nm.includes('علي جابر')) return 'Ali_Jaber_64kbps';
+    if (nm.includes('القاسم')) return 'Muhsin_Al_Qasim_192kbps';
+    if (nm.includes('ياسر سلامة')) return 'Yaser_Salamah_128kbps';
+    if (nm.includes('هاني الرفاعي')) return 'Hani_Rifai_192kbps';
+    if (nm.includes('نبيل الرفاعي')) return 'Nabil_Rifa3i_48kbps';
+    if (nm.includes('البدير')) return 'Salah_Al_Budair_128kbps';
+    if (nm.includes('سهل ياسين')) return 'Sahl_Yassin_128kbps';
+    if (nm.includes('بو خاطر') || nm.includes('بوخاطر')) return 'Salaah_AbdulRahman_Bukhatir_128kbps';
+    if (nm.includes('العلاقمي')) return 'Akram_AlAlaqimy_128kbps';
+    if (nm.includes('محمد عبدالكريم')) return 'Muhammad_AbdulKareem_128kbps';
+    if (nm.includes('نعي') || nm.includes('نعيـ')) return 'Ahmed_Neana_128kbps';
+    if (nm.includes('السويسي')) return 'Ali_Hajjaj_AlSuesy_128kbps';
+    return '';
+  }
+
+  function buildEveryAyahUrl(folder, surahNum, ayahNum) {
+    const s = String(Math.max(1, Math.min(114, Number(surahNum) || 1))).padStart(3, '0');
+    const a = String(Math.max(1, Number(ayahNum) || 1)).padStart(3, '0');
+    return `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+  }
+
+  function moshafIncludesSurah(moshaf, surahNum) {
+    if (!moshaf) return false;
+    if (moshaf.list === 'ALL') return true;
+    const avail = String(moshaf.list || '').split(',').map(Number);
+    return avail.includes(Number(surahNum) || 1);
+  }
+
+  function pickBestMoshafIndex(reciter, riwayaId, surahNum) {
+    if (!reciter || !Array.isArray(reciter.moshafs) || !reciter.moshafs.length) return 0;
+    const rw = String(riwayaId || 'all');
+    const scored = reciter.moshafs.map((m, i) => {
+      let score = 0;
+      if (rw !== 'all' && String(m.rw) === rw) score += 100;
+      if (moshafIncludesSurah(m, surahNum)) score += 40;
+      if (m.list === 'ALL') score += 20;
+      if (rw === 'all' && Number(m.rw) === 1) score += 15;
+      if (/مرتل/.test(m.name || '')) score += 5;
+      return { i, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored[0].i;
+  }
+
   function mapReciterToAyahEdition(reciterName, riwayaId) {
     const rw = Number(riwayaId || 1);
     const nm = String(reciterName || '');
@@ -421,6 +518,10 @@
     getGlobalAyahNumber,
     buildSurahAudioUrl,
     buildAyahAudioUrl,
+    buildEveryAyahUrl,
+    mapReciterToEveryAyahFolder,
+    moshafIncludesSurah,
+    pickBestMoshafIndex,
     mapReciterToAyahEdition,
     getActiveAyahEdition,
     mountPlayerWidget,

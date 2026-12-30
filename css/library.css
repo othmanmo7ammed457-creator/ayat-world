@@ -730,6 +730,69 @@
   z-index: 5;
 }
 
+/* Continuous vertical Mushaf page-under-page stack */
+.lib-pages-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: max-content;
+  min-width: 100%;
+  padding: 6px 0 28px;
+}
+
+.lib-page-slot {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 4px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  border: 2px solid transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+.lib-page-slot.is-current-page {
+  border-color: #f472b6;
+  box-shadow: 0 14px 34px rgba(219, 29, 116, 0.18);
+}
+
+.lib-page-slot canvas {
+  display: block;
+  border-radius: 10px;
+}
+
+.lib-page-slot-num {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 6;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #fbcfe8;
+  color: #9d174d;
+  font-size: 0.72rem;
+  font-weight: 900;
+  pointer-events: none;
+}
+
+.lib-page-slot-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9ca3af;
+  font-weight: 800;
+  font-size: 0.92rem;
+  pointer-events: none;
+}
+
 .lib-reader-loading {
   margin: 40px auto;
   padding: 22px 26px;

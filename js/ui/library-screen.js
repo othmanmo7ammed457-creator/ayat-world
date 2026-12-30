@@ -39,13 +39,14 @@
   let _domMounted = false;
 
   // Integrated Quran Reciters + Uploaded Mushaf PDF Studio State
+  const LS_MUSHAF_OFFSETS = 'ayat_mushaf_offsets_v1';
   const _qState = {
     studioOpen: false,
     readerMode: 'reciter', // 'reciter' | 'teacher'
     riwayaId: 'all',
     reciterSearch: '',
     reciterId: 123,
-    moshafIdx: 0,
+    moshafIdx: 1, // Default: Mishary Al-Afasy — Hafs المرتل الكامل (114/114)
     ayahEditionId: 'ar.alafasy',
     surahNum: 1,
     fromAyah: 1,
@@ -60,7 +61,35 @@
     statusMsg: 'جاهز للتلاوة والمتابعة'
   };
   let _qAudio = null;
+  let _surahWindows = null; // Cached [{ ayah, start, end }] when streaming full surah MP3
+  let _surahWindowsKey = '';
+  let _lastSeekingGuardAt = 0;
   let _pageTextCache = new Map();
+  let _renderedPages = new Set();
+  let _renderQueueRunning = false;
+  let _pageAspectRatio = 1.414;
+  let _pagePdfWidth = 612;
+  let _scrollSyncRaf = 0;
+  let _programmaticScrollUntil = 0;
+  let _lastUserScrollAt = 0;
+
+  function loadBookMushafOffset(bookId) {
+    try {
+      const map = JSON.parse(global.localStorage.getItem(LS_MUSHAF_OFFSETS) || '{}');
+      return map && map[bookId] !== undefined ? Number(map[bookId]) : null;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function saveBookMushafOffset(bookId, offsetVal) {
+    if (!bookId) return;
+    try {
+      const map = JSON.parse(global.localStorage.getItem(LS_MUSHAF_OFFSETS) || '{}');
+      map[bookId] = Math.round(Number(offsetVal) || 0);
+      global.localStorage.setItem(LS_MUSHAF_OFFSETS, JSON.stringify(map));
+    } catch (_e) {}
+  }
 
   function isOwner() {
     return Boolean(global.AyatDigitalLibrary && global.AyatDigitalLibrary.isAdminUser());
@@ -203,10 +232,7 @@
               <div id="lib-quran-ayah-ribbon" class="lib-quran-ayah-ribbon hidden"></div>
               <div id="lib-reader-stage" class="lib-reader-stage">
                 <div id="lib-reader-status" class="lib-reader-loading hidden"></div>
-                <div id="lib-canvas-card" class="lib-canvas-card hidden">
-                  <canvas id="lib-pdf-canvas"></canvas>
-                  <canvas id="lib-pdf-hl-canvas" class="lib-pdf-hl-overlay"></canvas>
-                </div>
+                <div id="lib-pages-stack" class="lib-pages-stack"></div>
               </div>
             </div>
           </div>
@@ -283,6 +309,12 @@
         updateZoomLabel();
         scheduleRenderPage(true);
       }, { passive: false });
+
+      stageEl.addEventListener('scroll', () => {
+        if (!_pdfDoc || Date.now() < _programmaticScrollUntil) return;
+        _lastUserScrollAt = Date.now();
+        syncCurrentPageFromScroll();
+      }, { passive: true });
     }
 
     document.getElementById('lib-sidebar-toggle-btn')?.addEventListener('click', () => {
@@ -349,9 +381,11 @@
   }
 
   function autoDetectMushafOffset(book) {
+    if (book && book.id) {
+      const saved = loadBookMushafOffset(book.id);
+      if (saved !== null && Number.isFinite(saved)) return saved;
+    }
     const outline = Array.isArray(book && book.outline) ? book.outline : [];
-    const surahMeta = global.RNQuran && typeof global.RNQuran.getSurah === 'function' ? null : null;
-    void surahMeta;
     const knownPages = [
       { key: 'البقرة', std: 2 },
       { key: 'آل عمران', std: 50 },
@@ -371,6 +405,26 @@
       return Number(book.numPages) - 604;
     }
     return 0;
+  }
+
+  function buildSurahAyahWindows(surahNum, durationSec) {
+    const dur = Math.max(1, Number(durationSec) || 0);
+    const s = global.RNQuran && global.RNQuran.getSurah ? global.RNQuran.getSurah(surahNum) : null;
+    if (!s || !Array.isArray(s.ayahs) || !s.ayahs.length) {
+      return [{ ayah: 1, start: 0, end: dur }];
+    }
+    const introOffset = (Number(surahNum) === 1 || Number(surahNum) === 9) ? Math.min(0.4, dur * 0.02) : Math.min(4.8, dur * 0.05);
+    const bodyDur = Math.max(0.8, dur - introOffset);
+    const weights = s.ayahs.map((a) => Math.max(12, String(a.t || '').length + 14));
+    const totalW = weights.reduce((acc, w) => acc + w, 0) || 1;
+    let cursor = introOffset;
+    return s.ayahs.map((a, idx) => {
+      const slice = (weights[idx] / totalW) * bodyDur;
+      const start = idx === 0 ? 0 : cursor;
+      const end = idx === s.ayahs.length - 1 ? dur : (cursor + slice);
+      cursor += slice;
+      return { ayah: Number(a.n), start, end };
+    });
   }
 
   function getStdPageForAyah(surahNum, ayahNum) {
@@ -399,11 +453,89 @@
   function ensureQuranAudio() {
     if (_qAudio) return _qAudio;
     _qAudio = new Audio();
-    _qAudio.preload = 'none';
+    _qAudio.preload = 'metadata';
 
     _qAudio.addEventListener('play', () => {
       _qState.isPlaying = true;
       updateQuranStatusLine();
+    });
+
+    _qAudio.addEventListener('loadedmetadata', () => {
+      if (!_qState.isPlaying || _qState.readerMode !== 'reciter') return;
+      const meta = getEffectivePlaybackMeta();
+      if (meta.mode !== 'surah-synced' || !Number.isFinite(_qAudio.duration) || _qAudio.duration <= 0) return;
+      const key = `${meta.surahUrl}|${_qState.surahNum}`;
+      if (_surahWindowsKey !== key || !_surahWindows) {
+        _surahWindows = buildSurahAyahWindows(_qState.surahNum, _qAudio.duration);
+        _surahWindowsKey = key;
+      }
+      const win = _surahWindows.find((w) => w.ayah === _qState.currentAyah) || _surahWindows[0];
+      if (win && Math.abs((_qAudio.currentTime || 0) - win.start) > 0.35) {
+        _lastSeekingGuardAt = Date.now();
+        try { _qAudio.currentTime = Math.max(0, win.start); } catch (_e) {}
+      }
+    });
+
+    _qAudio.addEventListener('timeupdate', () => {
+      if (!_qState.isPlaying || _qState.readerMode !== 'reciter') return;
+      if (!_surahWindows || Date.now() - _lastSeekingGuardAt < 250) return;
+      const meta = getEffectivePlaybackMeta();
+      if (meta.mode !== 'surah-synced') return;
+      const t = _qAudio.currentTime || 0;
+
+      if (_qState.repeatScope === 'ayah') {
+        const curWin = _surahWindows.find((w) => w.ayah === _qState.currentAyah);
+        if (curWin && t >= curWin.end - 0.08) {
+          if (_qState.currentRepeat < _qState.repeatCount) {
+            _qState.currentRepeat += 1;
+            _lastSeekingGuardAt = Date.now();
+            try { _qAudio.currentTime = curWin.start; } catch (_e) {}
+            updateQuranStatusLine();
+            renderAyahRibbon();
+            return;
+          }
+          if (_qState.currentAyah < _qState.toAyah) {
+            _qState.currentRepeat = 1;
+            setActiveAyah(_qState.currentAyah + 1, true);
+            const nxtWin = _surahWindows.find((w) => w.ayah === _qState.currentAyah);
+            if (nxtWin) {
+              _lastSeekingGuardAt = Date.now();
+              try { _qAudio.currentTime = nxtWin.start; } catch (_e) {}
+            }
+            updateQuranStatusLine();
+            return;
+          }
+          _qState.isPlaying = false;
+          try { _qAudio.pause(); } catch (_e) {}
+          _qState.statusMsg = `✅ تمت تلاوة المقطع (${_qState.fromAyah} إلى ${_qState.toAyah}) بتكرار ${_qState.repeatCount} بنجاح!`;
+          updateQuranStatusLine();
+          return;
+        }
+      } else {
+        const fromWin = _surahWindows.find((w) => w.ayah === _qState.fromAyah) || _surahWindows[0];
+        const toWin = _surahWindows.find((w) => w.ayah === _qState.toAyah) || _surahWindows[_surahWindows.length - 1];
+        if (toWin && t >= toWin.end - 0.08) {
+          if (_qState.currentRepeat < _qState.repeatCount) {
+            _qState.currentRepeat += 1;
+            _lastSeekingGuardAt = Date.now();
+            setActiveAyah(_qState.fromAyah, true);
+            try { _qAudio.currentTime = fromWin ? fromWin.start : 0; } catch (_e) {}
+            updateQuranStatusLine();
+            return;
+          }
+          _qState.isPlaying = false;
+          try { _qAudio.pause(); } catch (_e) {}
+          _qState.statusMsg = `✅ تمت تلاوة المقطع (${_qState.fromAyah} إلى ${_qState.toAyah}) بتكرار ${_qState.repeatCount} بنجاح!`;
+          updateQuranStatusLine();
+          return;
+        }
+        const hit = _surahWindows.find((w) => w.ayah >= _qState.fromAyah && w.ayah <= _qState.toAyah && t >= w.start && t < w.end);
+        if (hit && hit.ayah !== _qState.currentAyah) {
+          setActiveAyah(hit.ayah, true);
+          _qState.statusMsg = `🔊 يتلو ${meta.reciterName} (${meta.moshafName}) — آية ${hit.ayah} • تكرار ${_qState.currentRepeat}/${_qState.repeatCount}`;
+          updateQuranStatusLine();
+        }
+      }
     });
 
     _qAudio.addEventListener('ended', () => {
@@ -431,28 +563,50 @@
     updateQuranStatusLine();
   }
 
-  function getEffectivePlaybackMeta() {
-    if (!global.AyatReciters) return { mode: 'ayah', editionId: 'ar.alafasy', label: 'مشاري العفاسي' };
+  function getSelectedReciterAndMoshaf() {
+    if (!global.AyatReciters) return null;
     const list = global.AyatReciters.getFilteredReciters(_qState.riwayaId, _qState.reciterSearch);
     const rec = list.find((r) => r.id === Number(_qState.reciterId)) || list[0];
-    if (!rec) return { mode: 'ayah', editionId: _qState.ayahEditionId || 'ar.alafasy', label: 'مشاري العفاسي' };
-    const moshaf = rec.moshafs[Math.min(_qState.moshafIdx, rec.moshafs.length - 1)] || rec.moshafs[0];
+    if (!rec) return null;
+    const safeIdx = Math.min(_qState.moshafIdx, rec.moshafs.length - 1);
+    let moshaf = rec.moshafs[safeIdx] || rec.moshafs[0];
+    if (global.AyatReciters.moshafIncludesSurah && !global.AyatReciters.moshafIncludesSurah(moshaf, _qState.surahNum)) {
+      const altIdx = global.AyatReciters.pickBestMoshafIndex(rec, _qState.riwayaId, _qState.surahNum);
+      moshaf = rec.moshafs[altIdx] || moshaf;
+      _qState.moshafIdx = altIdx;
+    }
+    return { rec, moshaf };
+  }
+
+  function getEffectivePlaybackMeta() {
+    if (!global.AyatReciters) return { mode: 'ayah', source: 'islamicnet', editionId: 'ar.alafasy', reciterName: 'مشاري العفاسي', moshafName: 'حفص عن عاصم - مرتل' };
+    const picked = getSelectedReciterAndMoshaf();
+    if (!picked) return { mode: 'ayah', source: 'islamicnet', editionId: _qState.ayahEditionId || 'ar.alafasy', reciterName: 'مشاري العفاسي', moshafName: 'حفص عن عاصم - مرتل' };
+    const { rec, moshaf } = picked;
+    const rwId = moshaf ? moshaf.rw : 1;
+    const mName = moshaf ? moshaf.name : '';
+
+    const eaFolder = global.AyatReciters.mapReciterToEveryAyahFolder
+      ? global.AyatReciters.mapReciterToEveryAyahFolder(rec.name, mName, rwId)
+      : '';
+    if (eaFolder) {
+      return { mode: 'ayah', source: 'everyayah', folder: eaFolder, reciterName: rec.name, moshafName: mName };
+    }
+
     const mappedAyahEd = global.AyatReciters.mapReciterToAyahEdition
-      ? global.AyatReciters.mapReciterToAyahEdition(rec.name, moshaf ? moshaf.rw : 1)
+      ? global.AyatReciters.mapReciterToAyahEdition(rec.name, rwId)
       : '';
     if (mappedAyahEd) {
-      return {
-        mode: 'ayah',
-        editionId: mappedAyahEd,
-        reciterName: rec.name,
-        moshafName: moshaf ? moshaf.name : ''
-      };
+      return { mode: 'ayah', source: 'islamicnet', editionId: mappedAyahEd, reciterName: rec.name, moshafName: mName };
     }
+
+    const surahUrl = moshaf ? global.AyatReciters.buildSurahAudioUrl(moshaf.srv, _qState.surahNum) : '';
     return {
-      mode: 'surah',
+      mode: 'surah-synced',
       reciterName: rec.name,
       moshaf,
-      moshafName: moshaf ? moshaf.name : ''
+      moshafName: mName,
+      surahUrl
     };
   }
 
@@ -461,6 +615,8 @@
       stopQuranAudio(true);
       _qState.statusMsg = `👩‍🏫 وضع قراءة المعلم — الآية ${_qState.currentAyah} (التكرار ${_qState.currentRepeat} من ${_qState.repeatCount})`;
       updateQuranStatusLine();
+      renderAyahRibbon();
+      drawBabyBluePdfHighlight();
       return;
     }
     if (!global.AyatReciters) return;
@@ -468,20 +624,32 @@
     const audio = ensureQuranAudio();
     _qState.isPlaying = true;
     if (meta.mode === 'ayah') {
-      audio.src = global.AyatReciters.buildAyahAudioUrl(meta.editionId, _qState.surahNum, _qState.currentAyah);
+      _surahWindows = null;
+      _surahWindowsKey = '';
+      audio.src = meta.source === 'everyayah'
+        ? global.AyatReciters.buildEveryAyahUrl(meta.folder, _qState.surahNum, _qState.currentAyah)
+        : global.AyatReciters.buildAyahAudioUrl(meta.editionId, _qState.surahNum, _qState.currentAyah);
       _qState.statusMsg = `🔊 يتلو ${meta.reciterName} (${meta.moshafName}) — آية ${_qState.currentAyah} • تكرار ${_qState.currentRepeat}/${_qState.repeatCount}`;
     } else {
-      if (meta.moshaf && meta.moshaf.list !== 'ALL') {
-        const avail = String(meta.moshaf.list || '').split(',').map(Number);
-        if (!avail.includes(_qState.surahNum)) {
-          _qState.isPlaying = false;
-          _qState.statusMsg = `⚠️ مصحف ${meta.reciterName} (${meta.moshafName}) لا يشمل هذه السورة؛ اختاري مصحفاً آخر أو وضع الآية بالآية.`;
-          updateQuranStatusLine();
-          return;
+      if (meta.moshaf && global.AyatReciters.moshafIncludesSurah && !global.AyatReciters.moshafIncludesSurah(meta.moshaf, _qState.surahNum)) {
+        _qState.isPlaying = false;
+        _qState.statusMsg = `⚠️ مصحف ${meta.reciterName} (${meta.moshafName}) لا يشمل هذه السورة؛ اختاري قارئاً آخر.`;
+        updateQuranStatusLine();
+        return;
+      }
+      const nextSrc = meta.surahUrl;
+      if (audio.src !== nextSrc) {
+        _surahWindows = null;
+        _surahWindowsKey = '';
+        audio.src = nextSrc;
+      } else if (_surahWindows) {
+        const curWin = _surahWindows.find((w) => w.ayah === _qState.currentAyah);
+        if (curWin) {
+          _lastSeekingGuardAt = Date.now();
+          try { audio.currentTime = curWin.start; } catch (_e) {}
         }
       }
-      audio.src = global.AyatReciters.buildSurahAudioUrl(meta.moshaf.srv, _qState.surahNum);
-      _qState.statusMsg = `🔊 يتلو ${meta.reciterName} (${meta.moshafName}) — تلاوة السورة • تكرار ${_qState.currentRepeat}/${_qState.repeatCount}`;
+      _qState.statusMsg = `🔊 يتلو ${meta.reciterName} (${meta.moshafName}) — من آية ${_qState.fromAyah} إلى ${_qState.toAyah} • الآية ${_qState.currentAyah} • تكرار ${_qState.currentRepeat}/${_qState.repeatCount}`;
     }
     audio.play().catch(() => {
       _qState.statusMsg = '▶️ اضغطي تشغيل التلاوة للاستماع.';
@@ -494,13 +662,14 @@
 
   function advanceRecitationAfterTrackEnd() {
     const meta = getEffectivePlaybackMeta();
-    if (meta.mode === 'surah') {
+    if (meta.mode === 'surah-synced') {
       if (_qState.currentRepeat < _qState.repeatCount) {
         _qState.currentRepeat += 1;
+        setActiveAyah(_qState.fromAyah, true);
         playActiveQuranAudio();
       } else {
         _qState.isPlaying = false;
-        _qState.statusMsg = `✅ اكتمل التكرار (${_qState.repeatCount}/${_qState.repeatCount}).`;
+        _qState.statusMsg = `✅ تمت تلاوة المقطع (${_qState.fromAyah} إلى ${_qState.toAyah}) بتكرار ${_qState.repeatCount} بنجاح!`;
         updateQuranStatusLine();
       }
       return;
@@ -624,12 +793,25 @@
   }
 
   async function drawBabyBluePdfHighlight() {
-    const hlCanvas = document.getElementById('lib-pdf-hl-canvas');
-    const pdfCanvas = document.getElementById('lib-pdf-canvas');
-    if (!hlCanvas || !pdfCanvas) return;
+    if (!_pdfDoc) return;
+    const expectedPage = _qState.studioOpen ? resolvePdfPageForAyah(_qState.surahNum, _qState.currentAyah) : _currentPage;
+    const targetSlot = document.querySelector(`.lib-page-slot[data-page="${expectedPage}"]`)
+      || document.querySelector(`.lib-page-slot[data-page="${_currentPage}"]`);
+    const slotCanvas = targetSlot ? targetSlot.querySelector('.lib-slot-canvas') : document.getElementById('lib-pdf-canvas');
+    let hlCanvas = document.getElementById('lib-pdf-hl-canvas');
+    if (targetSlot) {
+      if (!hlCanvas || hlCanvas.parentElement !== targetSlot) {
+        if (hlCanvas) hlCanvas.remove();
+        hlCanvas = document.createElement('canvas');
+        hlCanvas.id = 'lib-pdf-hl-canvas';
+        hlCanvas.className = 'lib-pdf-hl-overlay';
+        targetSlot.appendChild(hlCanvas);
+      }
+    }
+    if (!hlCanvas || !slotCanvas) return;
 
-    const cssW = parseInt(pdfCanvas.style.width, 10) || pdfCanvas.clientWidth || 0;
-    const cssH = parseInt(pdfCanvas.style.height, 10) || pdfCanvas.clientHeight || 0;
+    const cssW = parseInt(slotCanvas.style.width, 10) || slotCanvas.clientWidth || 0;
+    const cssH = parseInt(slotCanvas.style.height, 10) || slotCanvas.clientHeight || 0;
     if (!cssW || !cssH) return;
 
     hlCanvas.width = cssW;
@@ -640,44 +822,79 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     if (!_qState.studioOpen || !_pdfDoc) return;
-    const expectedPage = resolvePdfPageForAyah(_qState.surahNum, _qState.currentAyah);
-    if (expectedPage !== _currentPage && !_qState.forcePageBand) return;
+    const activePageNum = Number(targetSlot?.getAttribute('data-page') || _currentPage);
+    if (expectedPage !== activePageNum && !_qState.forcePageBand) return;
 
     const sObj = global.RNQuran && global.RNQuran.getSurah ? global.RNQuran.getSurah(_qState.surahNum) : null;
     const ayahObj = sObj && sObj.ayahs ? sObj.ayahs[_qState.currentAyah - 1] : null;
     if (!ayahObj) return;
 
-    // 1. Try exact PDF text-layer word bounding boxes if this Mushaf PDF has selectable Unicode Arabic
+    // 1. Try contiguous sliding-window PDF text-layer bounding boxes if Mushaf PDF has Unicode Arabic text
     try {
-      let txtContent = _pageTextCache.get(_currentPage);
-      const page = await _pdfDoc.getPage(_currentPage);
+      let txtContent = _pageTextCache.get(activePageNum);
+      const page = await _pdfDoc.getPage(activePageNum);
       if (!txtContent) {
         txtContent = await page.getTextContent().catch(() => null);
-        if (txtContent) _pageTextCache.set(_currentPage, txtContent);
+        if (txtContent) _pageTextCache.set(activePageNum, txtContent);
       }
       if (txtContent && Array.isArray(txtContent.items) && txtContent.items.length > 5) {
         const vp = page.getViewport({ scale: cssW / Math.max(1, page.getViewport({ scale: 1 }).width) });
         const words = normArText(ayahObj.t).split(' ').filter((w) => w.length >= 2);
-        const matchRects = [];
-        for (const item of txtContent.items) {
-          const itNorm = normArText(item.str || '');
-          if (!itNorm || itNorm.length < 2) continue;
-          if (words.some((w) => itNorm.includes(w) || w.includes(itNorm))) {
-            const tx = global.pdfjsLib.Util.transform(vp.transform, item.transform);
-            const x = tx[4];
-            const h = Math.max(14, Math.hypot(tx[2], tx[3]) || (item.height * vp.scale));
-            const w = Math.max(20, (item.width || 30) * vp.scale);
-            const y = tx[5] - h * 0.85;
-            matchRects.push({ x, y, w, h });
+        const items = txtContent.items.map((it) => {
+          const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+          const h = Math.max(14, Math.hypot(tx[2], tx[3]) || ((it.height || 14) * vp.scale));
+          const w = Math.max(18, (it.width || 24) * vp.scale);
+          return { norm: normArText(it.str || ''), x: tx[4], y: tx[5] - h * 0.85, w, h };
+        });
+
+        let bestSpan = null;
+        if (words.length >= 2) {
+          let bestScore = 0;
+          const winLen = Math.min(items.length, Math.max(words.length + 6, Math.round(words.length * 1.9)));
+          for (let i = 0; i < items.length; i++) {
+            if (!items[i].norm || !words.some((w) => items[i].norm.includes(w) || w.includes(items[i].norm))) continue;
+            let score = 0;
+            let endIdx = i;
+            for (let j = i; j < Math.min(items.length, i + winLen); j++) {
+              const nm = items[j].norm;
+              if (!nm) continue;
+              if (words.some((w) => nm.includes(w) || w.includes(nm))) {
+                score += Math.min(6, nm.length);
+                endIdx = j;
+              }
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestSpan = items.slice(i, endIdx + 1).filter((it) => it.norm);
+            }
           }
         }
-        if (matchRects.length >= 2) {
-          ctx.fillStyle = 'rgba(137, 207, 240, 0.42)'; // Translucent Baby Blue
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
-          ctx.lineWidth = 1.5;
-          for (const r of matchRects) {
-            ctx.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
-            ctx.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+
+        if (bestSpan && bestSpan.length >= 2) {
+          // Group contiguous rects into clean horizontal row strips
+          const rows = [];
+          bestSpan.forEach((r) => {
+            const existing = rows.find((row) => Math.abs(row.y - r.y) < r.h * 0.65);
+            if (existing) {
+              const minX = Math.min(existing.x, r.x);
+              const maxX = Math.max(existing.x + existing.w, r.x + r.w);
+              existing.x = minX;
+              existing.w = maxX - minX;
+              existing.y = Math.min(existing.y, r.y);
+              existing.h = Math.max(existing.h, r.h);
+            } else {
+              rows.push({ ...r });
+            }
+          });
+          ctx.fillStyle = 'rgba(137, 207, 240, 0.44)'; // Translucent Baby Blue
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+          ctx.lineWidth = 1.6;
+          for (const row of rows) {
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(row.x - 4, row.y - 2, row.w + 8, row.h + 4, 8);
+            else ctx.rect(row.x - 4, row.y - 2, row.w + 8, row.h + 4);
+            ctx.fill();
+            ctx.stroke();
           }
           return;
         }
@@ -687,6 +904,7 @@
     // 2. Clean proportional translucent Baby Blue highlight band for image/vector-path Mushaf PDFs
     let totalOnStdPage = 15;
     let idxOnStdPage = 0;
+    let hasSurahHeaderTop = _qState.fromAyah === 1 || ayahObj.n === 1;
     try {
       const targetStdP = ayahObj.p;
       if (global.RNQuran && typeof global.RNQuran.getSurah === 'function') {
@@ -702,19 +920,20 @@
           totalOnStdPage = samePageAyahs.length;
           const foundIdx = samePageAyahs.findIndex((x) => x.sn === _qState.surahNum && x.n === _qState.currentAyah);
           if (foundIdx >= 0) idxOnStdPage = foundIdx;
+          hasSurahHeaderTop = samePageAyahs[0].n === 1;
         }
       }
     } catch (_e) {}
 
-    const marginTop = cssH * 0.1;
-    const usableH = cssH * 0.8;
-    const bandH = Math.max(26, Math.min(54, usableH / Math.max(4, totalOnStdPage)));
+    const marginTop = cssH * (hasSurahHeaderTop ? 0.16 : 0.09);
+    const usableH = cssH * (hasSurahHeaderTop ? 0.74 : 0.82);
+    const bandH = Math.max(28, Math.min(56, usableH / Math.max(4, totalOnStdPage)));
     const bandY = marginTop + (idxOnStdPage / Math.max(1, totalOnStdPage)) * (usableH - bandH);
     const bandX = cssW * 0.08;
     const bandW = cssW * 0.84;
 
-    ctx.fillStyle = 'rgba(137, 207, 240, 0.36)'; // Transparent Baby Blue
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+    ctx.fillStyle = 'rgba(137, 207, 240, 0.38)'; // Translucent Baby Blue
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(bandX, bandY, bandW, bandH, 10);
@@ -746,7 +965,16 @@
       : [];
     if (filtered.length && !filtered.some((r) => r.id === Number(_qState.reciterId))) {
       _qState.reciterId = filtered[0].id;
-      _qState.moshafIdx = 0;
+      _qState.moshafIdx = global.AyatReciters.pickBestMoshafIndex
+        ? global.AyatReciters.pickBestMoshafIndex(filtered[0], _qState.riwayaId, _qState.surahNum)
+        : 0;
+    }
+    const curRec = filtered.find((r) => r.id === Number(_qState.reciterId));
+    if (curRec && global.AyatReciters && global.AyatReciters.pickBestMoshafIndex) {
+      const m = curRec.moshafs[_qState.moshafIdx];
+      if (!m || !global.AyatReciters.moshafIncludesSurah(m, _qState.surahNum) || (_qState.riwayaId !== 'all' && String(m.rw) !== String(_qState.riwayaId))) {
+        _qState.moshafIdx = global.AyatReciters.pickBestMoshafIndex(curRec, _qState.riwayaId, _qState.surahNum);
+      }
     }
     const maxA = surahCounts[_qState.surahNum - 1] || 7;
     if (_qState.fromAyah > maxA) _qState.fromAyah = 1;
@@ -771,7 +999,7 @@
       </div>
 
       <div class="lib-q-row">
-        <div class="lib-q-field" style="flex:1 1 155px;">
+        <div class="lib-q-field" style="flex:1 1 145px;">
           <label for="lib-q-riwaya">📜 القراءة / الرواية (${cat.riwayat.length})</label>
           <select id="lib-q-riwaya" class="lib-q-sel">
             <option value="all" ${_qState.riwayaId === 'all' ? 'selected' : ''}>جميع القراءات والروايات</option>
@@ -779,46 +1007,53 @@
           </select>
         </div>
 
-        <div class="lib-q-field" style="flex:1 1 130px;">
+        <div class="lib-q-field" style="flex:1 1 120px;">
           <label for="lib-q-search">🔍 بحث باسم الشيخ</label>
           <input id="lib-q-search" type="search" class="lib-q-inp" value="${escHtml(_qState.reciterSearch)}" placeholder="الحصري، المنشاوي..." />
         </div>
 
-        <div class="lib-q-field" style="flex:1.4 1 200px;">
+        <div class="lib-q-field" style="flex:1.4 1 190px;">
           <label for="lib-q-reciter">🎧 القارئ (${filtered.length} من ${cat.reciters.length})</label>
           <select id="lib-q-reciter" class="lib-q-sel">
             ${filtered.map((r) => r.moshafs.map((m, mi) => `<option value="${r.id}:${mi}" ${r.id === _qState.reciterId && mi === _qState.moshafIdx ? 'selected' : ''}>${escHtml(r.name)} — ${escHtml(m.name)}</option>`).join('')).join('') || '<option value="">لا نتائج مطابقة</option>'}
           </select>
         </div>
 
-        <div class="lib-q-field" style="flex:1 1 140px;">
+        <div class="lib-q-field" style="flex:1 1 130px;">
           <label for="lib-q-surah">📖 السورة</label>
           <select id="lib-q-surah" class="lib-q-sel">
             ${surahNames.map((nm, i) => `<option value="${i + 1}" ${_qState.surahNum === i + 1 ? 'selected' : ''}>${i + 1}. ${escHtml(nm)}</option>`).join('')}
           </select>
         </div>
 
-        <div class="lib-q-field" style="min-width:74px;">
+        <div class="lib-q-field" style="min-width:70px;">
           <label for="lib-q-from">من الآية</label>
-          <input id="lib-q-from" type="number" min="1" max="${maxA}" value="${_qState.fromAyah}" class="lib-q-inp" style="width:74px;text-align:center;" />
+          <input id="lib-q-from" type="number" min="1" max="${maxA}" value="${_qState.fromAyah}" class="lib-q-inp" style="width:70px;text-align:center;" />
         </div>
 
-        <div class="lib-q-field" style="min-width:74px;">
+        <div class="lib-q-field" style="min-width:70px;">
           <label for="lib-q-to">إلى الآية</label>
-          <input id="lib-q-to" type="number" min="1" max="${maxA}" value="${_qState.toAyah}" class="lib-q-inp" style="width:74px;text-align:center;" />
+          <input id="lib-q-to" type="number" min="1" max="${maxA}" value="${_qState.toAyah}" class="lib-q-inp" style="width:70px;text-align:center;" />
         </div>
 
-        <div class="lib-q-field" style="min-width:96px;">
-          <label for="lib-q-repeat">🔁 التكرار (1–100)</label>
-          <input id="lib-q-repeat" type="number" min="1" max="100" value="${_qState.repeatCount}" class="lib-q-inp" style="width:90px;text-align:center;" title="أدخل أي عدد للتكرار من 1 إلى 100" />
-        </div>
-
-        <div class="lib-q-field" style="min-width:110px;">
-          <label for="lib-q-offset">إزاحة صفحات PDF</label>
+        <div class="lib-q-field" style="min-width:155px;">
+          <label for="lib-q-repeat">🔁 التكرار (مفتوح 1–100)</label>
           <div style="display:flex;gap:4px;align-items:center;">
-            <button type="button" id="lib-q-off-dec" class="lib-ctrl-btn" style="padding:3px 8px;">-</button>
-            <input id="lib-q-offset" type="number" min="-50" max="100" value="${_qState.pageOffset}" class="lib-q-inp" style="width:52px;text-align:center;" />
-            <button type="button" id="lib-q-off-inc" class="lib-ctrl-btn" style="padding:3px 8px;">+</button>
+            <input id="lib-q-repeat" type="number" min="1" max="100" value="${_qState.repeatCount}" class="lib-q-inp" style="width:68px;text-align:center;" title="أدخل أي عدد للتكرار من 1 إلى 100" />
+            <select id="lib-q-repeat-scope" class="lib-q-sel" style="width:90px;">
+              <option value="ayah" ${_qState.repeatScope === 'ayah' ? 'selected' : ''}>لكل آية</option>
+              <option value="range" ${_qState.repeatScope === 'range' ? 'selected' : ''}>للمقطع كامل</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="lib-q-field" style="min-width:140px;">
+          <label for="lib-q-offset">ضبط صفحة PDF</label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button type="button" id="lib-q-off-dec" class="lib-ctrl-btn" style="padding:3px 7px;">-</button>
+            <input id="lib-q-offset" type="number" min="-50" max="100" value="${_qState.pageOffset}" class="lib-q-inp" style="width:48px;text-align:center;" />
+            <button type="button" id="lib-q-off-inc" class="lib-ctrl-btn" style="padding:3px 7px;">+</button>
+            <button type="button" id="lib-q-align-page-btn" class="lib-ctrl-btn" style="padding:3px 7px;font-size:0.72rem;" title="تثبيت الصفحة المفتوحة حالياً كبداية الآية في مصحفك">📌 هنا</button>
           </div>
         </div>
       </div>
@@ -827,7 +1062,7 @@
         <span id="lib-q-status">${escHtml(_qState.statusMsg)}</span>
         <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
           <input type="checkbox" id="lib-q-autofollow" ${_qState.autoFollowPage ? 'checked' : ''} />
-          <span>مزامنة قلب صفحة المصحف مع الآية تلقائياً (يمكنك تصفح بقية الصفحات في أي وقت)</span>
+          <span>مزامنة صفحة المصحف مع الآية تلقائياً (يمكنكِ التمرير لأعلى وأسفل في كل الصفحات بحرية)</span>
         </label>
       </div>
     `;
@@ -858,6 +1093,7 @@
       _qState.riwayaId = e.target.value || 'all';
       _qState.moshafIdx = 0;
       renderQuranStudioUi();
+      if (_qState.isPlaying && _qState.readerMode === 'reciter') playActiveQuranAudio();
     };
     const sInp = document.getElementById('lib-q-search');
     if (sInp) {
@@ -870,9 +1106,10 @@
     }
     document.getElementById('lib-q-reciter').onchange = (e) => {
       const [rid, mi] = String(e.target.value || '').split(':');
-      _qState.reciterId = Number(rid) || 1;
+      _qState.reciterId = Number(rid) || 123;
       _qState.moshafIdx = Number(mi) || 0;
       renderQuranStudioUi();
+      if (_qState.isPlaying && _qState.readerMode === 'reciter') playActiveQuranAudio();
     };
     document.getElementById('lib-q-surah').onchange = (e) => {
       _qState.surahNum = Math.max(1, Math.min(114, Number(e.target.value) || 1));
@@ -881,8 +1118,11 @@
       _qState.toAyah = mx;
       _qState.currentAyah = 1;
       _qState.currentRepeat = 1;
+      _surahWindows = null;
+      _surahWindowsKey = '';
       renderQuranStudioUi();
       setActiveAyah(1, true);
+      if (_qState.isPlaying && _qState.readerMode === 'reciter') playActiveQuranAudio();
     };
     document.getElementById('lib-q-from').onchange = (e) => {
       _qState.fromAyah = Math.max(1, Math.min(maxA, Math.round(Number(e.target.value) || 1)));
@@ -899,7 +1139,9 @@
       setActiveAyah(_qState.currentAyah, true);
     };
     document.getElementById('lib-q-repeat').oninput = (e) => {
-      const val = Math.max(1, Math.min(100, Math.round(Number(e.target.value) || 1)));
+      const raw = String(e.target.value || '').trim();
+      if (!raw) return; // Let teacher clear field smoothly to type new multi-digit number!
+      const val = Math.max(1, Math.min(100, Math.round(Number(raw) || 1)));
       _qState.repeatCount = val;
       if (_qState.currentRepeat > val) _qState.currentRepeat = val;
       renderAyahRibbon();
@@ -908,21 +1150,38 @@
       const val = Math.max(1, Math.min(100, Math.round(Number(e.target.value) || 1)));
       e.target.value = String(val);
       _qState.repeatCount = val;
+      if (_qState.currentRepeat > val) _qState.currentRepeat = val;
       renderQuranStudioUi();
+    };
+    document.getElementById('lib-q-repeat-scope').onchange = (e) => {
+      _qState.repeatScope = e.target.value === 'range' ? 'range' : 'ayah';
+      _qState.currentRepeat = 1;
+      renderAyahRibbon();
     };
     document.getElementById('lib-q-offset').onchange = (e) => {
       _qState.pageOffset = Math.max(-50, Math.min(100, Math.round(Number(e.target.value) || 0)));
+      if (_currentBook) saveBookMushafOffset(_currentBook.id, _qState.pageOffset);
       setActiveAyah(_qState.currentAyah, true);
     };
     document.getElementById('lib-q-off-dec').onclick = () => {
       _qState.pageOffset = Math.max(-50, Number(_qState.pageOffset || 0) - 1);
+      if (_currentBook) saveBookMushafOffset(_currentBook.id, _qState.pageOffset);
       renderQuranStudioUi();
       setActiveAyah(_qState.currentAyah, true);
     };
     document.getElementById('lib-q-off-inc').onclick = () => {
       _qState.pageOffset = Math.min(100, Number(_qState.pageOffset || 0) + 1);
+      if (_currentBook) saveBookMushafOffset(_currentBook.id, _qState.pageOffset);
       renderQuranStudioUi();
       setActiveAyah(_qState.currentAyah, true);
+    };
+    document.getElementById('lib-q-align-page-btn').onclick = () => {
+      const stdP = getStdPageForAyah(_qState.surahNum, _qState.currentAyah);
+      _qState.pageOffset = _currentPage - stdP;
+      if (_currentBook) saveBookMushafOffset(_currentBook.id, _qState.pageOffset);
+      _qState.statusMsg = `📌 تم ربط مصحفك المرفوع بدقة (إزاحة ${_qState.pageOffset >= 0 ? '+' : ''}${_qState.pageOffset} صفحة)`;
+      renderQuranStudioUi();
+      drawBabyBluePdfHighlight();
     };
     document.getElementById('lib-q-autofollow').onchange = (e) => {
       _qState.autoFollowPage = Boolean(e.target.checked);
@@ -1491,12 +1750,12 @@
     applySidebarCollapsedState(readSidebarCollapsed());
 
     const statusEl = document.getElementById('lib-reader-status');
-    const cardEl = document.getElementById('lib-canvas-card');
-    const canvas = document.getElementById('lib-pdf-canvas');
-    if (canvas) {
-      canvas.width = 0;
-      canvas.height = 0;
+    const stackEl = document.getElementById('lib-pages-stack');
+    if (stackEl) {
+      stackEl.innerHTML = '';
+      stackEl.classList.add('hidden');
     }
+    _renderedPages.clear();
     _rendering = false;
     _pendingRender = false;
     const prevBtn = document.getElementById('lib-prev-page-btn');
@@ -1505,7 +1764,6 @@
     if (nextBtn) nextBtn.disabled = true;
     statusEl.classList.remove('hidden');
     statusEl.textContent = '📖 جاري فتح صفحات الكتاب بأعلى دقة...';
-    cardEl.classList.add('hidden');
 
     renderSidebarOutline();
 
@@ -1528,13 +1786,19 @@
         jumpInp.max = String(_pdfDoc.numPages);
         jumpInp.value = String(_currentPage);
       }
+      const p1 = await _pdfDoc.getPage(1);
+      const vp1 = p1.getViewport({ scale: 1 });
+      _pagePdfWidth = Math.max(240, Number(vp1.width) || 612);
+      _pageAspectRatio = vp1.height / Math.max(1, vp1.width);
+
       _fitWidth = true;
       _qState.studioOpen = looksLikeMushafBook(book);
       _qState.pageOffset = autoDetectMushafOffset(book);
       _qState.currentRepeat = 1;
       lockReaderShellViewport();
+      buildPageStackSlots(_pdfDoc.numPages);
       renderQuranStudioUi();
-      await renderCurrentPage();
+      await renderCurrentPage(false);
     } catch (err) {
       statusEl.classList.remove('hidden');
       statusEl.textContent = `⚠️ ${err && err.message ? err.message : 'تعذر فتح ملف الكتاب.'}`;
@@ -1544,6 +1808,7 @@
   function closeBookReader() {
     stopQuranAudio(true);
     _pageTextCache.clear();
+    _renderedPages.clear();
     if (_pdfDoc) {
       if (global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.closePdfDocument === 'function') {
         global.AyatDigitalLibrary.closePdfDocument(_pdfDoc);
@@ -1554,14 +1819,182 @@
     }
     _rendering = false;
     _pendingRender = false;
-    const canvas = document.getElementById('lib-pdf-canvas');
-    if (canvas) {
-      canvas.width = 0;
-      canvas.height = 0;
-    }
+    const stackEl = document.getElementById('lib-pages-stack');
+    if (stackEl) stackEl.innerHTML = '';
     _currentBook = null;
     document.getElementById('lib-reader-view')?.classList.add('hidden');
     document.getElementById('lib-shelf-view')?.classList.remove('hidden');
+  }
+
+  function getTargetCssWidth(stage) {
+    const pdfW = Math.max(240, Number(_pagePdfWidth) || 612);
+    return Math.max(300, Math.round(pdfW * Math.max(0.5, Number(_zoom) || 1.25)));
+  }
+
+  function buildPageStackSlots(totalPages) {
+    const stackEl = document.getElementById('lib-pages-stack');
+    const stage = document.getElementById('lib-reader-stage');
+    if (!stackEl) return;
+    if (_fitWidth && stage) {
+      const pdfW = Math.max(240, Number(_pagePdfWidth) || 612);
+      const availW = Math.max(320, stage.clientWidth - 48);
+      _zoom = Math.max(0.55, Math.min(2.2, Math.round((availW / pdfW) * 100) / 100));
+      updateZoomLabel();
+    }
+    const cssW = getTargetCssWidth(stage);
+    const cssH = Math.round(cssW * _pageAspectRatio);
+
+    const frag = document.createDocumentFragment();
+    for (let p = 1; p <= totalPages; p++) {
+      const slot = document.createElement('div');
+      slot.className = `lib-page-slot ${p === _currentPage ? 'is-current-page' : ''}`;
+      if (p === _currentPage) slot.id = 'lib-canvas-card';
+      slot.setAttribute('data-page', String(p));
+      slot.style.width = `${cssW + 8}px`;
+      slot.style.minHeight = `${cssH + 8}px`;
+      slot.innerHTML = `<span class="lib-page-slot-num">${p}</span><div class="lib-page-slot-placeholder">صفحة ${p}</div>`;
+      frag.appendChild(slot);
+    }
+    stackEl.innerHTML = '';
+    stackEl.appendChild(frag);
+    stackEl.classList.remove('hidden');
+  }
+
+  function updateAllSlotSizes() {
+    const stage = document.getElementById('lib-reader-stage');
+    const cssW = getTargetCssWidth(stage);
+    const cssH = Math.round(cssW * _pageAspectRatio);
+    document.querySelectorAll('.lib-page-slot').forEach((slot) => {
+      slot.style.width = `${cssW + 8}px`;
+      slot.style.minHeight = `${cssH + 8}px`;
+    });
+  }
+
+  function assignActiveSlotDomIds(pageNum) {
+    document.querySelectorAll('.lib-page-slot').forEach((slot) => {
+      const p = Number(slot.getAttribute('data-page'));
+      const isCur = p === pageNum;
+      slot.classList.toggle('is-current-page', isCur);
+      if (isCur) {
+        slot.id = 'lib-canvas-card';
+      } else if (slot.id === 'lib-canvas-card') {
+        slot.removeAttribute('id');
+      }
+      const cv = slot.querySelector('.lib-slot-canvas');
+      if (cv) {
+        if (isCur) cv.id = 'lib-pdf-canvas';
+        else if (cv.id === 'lib-pdf-canvas') cv.removeAttribute('id');
+      }
+    });
+  }
+
+  async function renderSlotPage(pageNum, cssW) {
+    if (!_pdfDoc) return;
+    const slot = document.querySelector(`.lib-page-slot[data-page="${pageNum}"]`);
+    if (!slot) return;
+    let cv = slot.querySelector('.lib-slot-canvas');
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.className = 'lib-slot-canvas';
+      slot.appendChild(cv);
+    }
+    if (pageNum === _currentPage) cv.id = 'lib-pdf-canvas';
+    const res = await global.AyatDigitalLibrary.renderPdfPageHd(_pdfDoc, pageNum, cv, _zoom);
+    if (res && (res.width || res.cssWidth || cv.width > 0)) {
+      const wCss = Math.round(res.cssWidth || res.width || parseInt(cv.style.width, 10) || 612);
+      const hCss = Math.round(res.cssHeight || res.height || parseInt(cv.style.height, 10) || 840);
+      slot.style.width = `${wCss + 8}px`;
+      slot.style.minHeight = `${hCss + 8}px`;
+      const ph = slot.querySelector('.lib-page-slot-placeholder');
+      if (ph) ph.style.display = 'none';
+      _renderedPages.add(pageNum);
+    }
+  }
+
+  async function ensureVisiblePagesRendered(centerPage, zoomChanged = false) {
+    if (!_pdfDoc || _renderQueueRunning) return;
+    _renderQueueRunning = true;
+    try {
+      const stage = document.getElementById('lib-reader-stage');
+      const cssW = getTargetCssWidth(stage);
+      const total = _pdfDoc.numPages;
+      const targets = [centerPage];
+      for (let d = 1; d <= 2; d++) {
+        if (centerPage + d <= total) targets.push(centerPage + d);
+        if (centerPage - d >= 1) targets.push(centerPage - d);
+      }
+
+      // Evict far-off canvases on massive books to keep memory steady
+      if (total > 12) {
+        for (const p of Array.from(_renderedPages)) {
+          if (Math.abs(p - centerPage) > 4) {
+            const oldSlot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
+            if (oldSlot) {
+              const oldCv = oldSlot.querySelector('.lib-slot-canvas');
+              if (oldCv && oldCv.id !== 'lib-pdf-canvas') {
+                oldCv.width = 0;
+                oldCv.height = 0;
+                oldCv.remove();
+              }
+              const ph = oldSlot.querySelector('.lib-page-slot-placeholder');
+              if (ph) ph.style.display = 'flex';
+            }
+            _renderedPages.delete(p);
+          }
+        }
+      }
+
+      for (const p of targets) {
+        if (!_pdfDoc) break;
+        const slot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
+        const hasCanvas = Boolean(slot && slot.querySelector('.lib-slot-canvas'));
+        if (zoomChanged || !_renderedPages.has(p) || !hasCanvas) {
+          await renderSlotPage(p, cssW);
+        }
+      }
+      assignActiveSlotDomIds(_currentPage);
+      await drawBabyBluePdfHighlight();
+    } finally {
+      _renderQueueRunning = false;
+    }
+  }
+
+  function syncCurrentPageFromScroll() {
+    if (!_pdfDoc) return;
+    const stage = document.getElementById('lib-reader-stage');
+    if (!stage) return;
+    const stRect = stage.getBoundingClientRect();
+    const midY = stRect.top + stRect.height * 0.45;
+    let bestPage = _currentPage;
+    let bestDist = Infinity;
+    document.querySelectorAll('.lib-page-slot').forEach((slot) => {
+      const r = slot.getBoundingClientRect();
+      const cY = (r.top + r.bottom) * 0.5;
+      const dist = Math.abs(cY - midY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPage = Number(slot.getAttribute('data-page')) || bestPage;
+      }
+    });
+    if (stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 16) {
+      bestPage = _pdfDoc.numPages;
+    }
+    if (bestPage !== _currentPage) {
+      _currentPage = bestPage;
+      assignActiveSlotDomIds(_currentPage);
+      if (_currentBook) {
+        _currentBook.currentPage = _currentPage;
+        global.AyatDigitalLibrary.updateCurrentPageLocal(_currentBook.id, _currentPage);
+      }
+      const jumpInp = document.getElementById('lib-page-jump-input');
+      if (jumpInp) jumpInp.value = String(_currentPage);
+      const prevBtn = document.getElementById('lib-prev-page-btn');
+      const nextBtn = document.getElementById('lib-next-page-btn');
+      if (prevBtn) prevBtn.disabled = _currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = _currentPage >= _pdfDoc.numPages;
+      renderSidebarOutline();
+    }
+    ensureVisiblePagesRendered(_currentPage, false);
   }
 
   function updateZoomLabel() {
@@ -1583,7 +2016,6 @@
       return;
     }
 
-    // Identify the active outline entry matching current page (latest entry whose page <= _currentPage)
     let activeIdx = -1;
     for (let i = 0; i < filtered.length; i++) {
       if (filtered[i].page <= _currentPage) activeIdx = i;
@@ -1606,7 +2038,6 @@
       };
     });
 
-    // Preserve collapsed state while smoothly scrolling active item if sidebar is visible
     if (!readSidebarCollapsed()) {
       const actEl = listEl.querySelector('.lib-toc-item.is-active');
       if (actEl && actEl.scrollIntoView) {
@@ -1626,10 +2057,16 @@
     const jumpInp = document.getElementById('lib-page-jump-input');
     if (jumpInp) jumpInp.value = String(clamped);
 
-    // Ensure sidebar collapsed state remains untouched while changing pages
     applySidebarCollapsedState(readSidebarCollapsed());
+    assignActiveSlotDomIds(_currentPage);
     renderSidebarOutline();
-    await scheduleRenderPage();
+
+    const targetSlot = document.querySelector(`.lib-page-slot[data-page="${clamped}"]`);
+    if (targetSlot) {
+      _programmaticScrollUntil = Date.now() + 50;
+      targetSlot.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+    await ensureVisiblePagesRendered(_currentPage, false);
   }
 
   async function scheduleRenderPage(preserveScroll = false) {
@@ -1647,9 +2084,8 @@
   async function renderCurrentPage(preserveScroll = false) {
     if (!_pdfDoc) return;
     _rendering = true;
+    const startUserScrollAt = _lastUserScrollAt;
     const statusEl = document.getElementById('lib-reader-status');
-    const cardEl = document.getElementById('lib-canvas-card');
-    const canvas = document.getElementById('lib-pdf-canvas');
     const stage = document.getElementById('lib-reader-stage');
 
     const prevScrollTopFrac = (preserveScroll && stage && stage.scrollHeight > 0) ? stage.scrollTop / stage.scrollHeight : 0;
@@ -1668,17 +2104,22 @@
         _zoom = Math.max(0.55, Math.min(2.2, Math.round((availW / Math.max(1, vp1.width)) * 100) / 100));
         updateZoomLabel();
       }
-      await global.AyatDigitalLibrary.renderPdfPageHd(_pdfDoc, _currentPage, canvas, _zoom);
+      _renderedPages.clear();
+      updateAllSlotSizes();
+      assignActiveSlotDomIds(_currentPage);
+      await ensureVisiblePagesRendered(_currentPage, true);
       if (statusEl) statusEl.classList.add('hidden');
-      if (cardEl) cardEl.classList.remove('hidden');
       renderSidebarOutline();
       await drawBabyBluePdfHighlight();
-      if (stage) {
-        if (preserveScroll) {
-          stage.scrollTop = Math.round(prevScrollTopFrac * stage.scrollHeight);
-          stage.scrollLeft = Math.round(prevScrollLeftFrac * stage.scrollWidth);
-        } else {
-          stage.scrollTop = 0;
+      if (stage && preserveScroll) {
+        _programmaticScrollUntil = Date.now() + 50;
+        stage.scrollTop = Math.round(prevScrollTopFrac * stage.scrollHeight);
+        stage.scrollLeft = Math.round(prevScrollLeftFrac * stage.scrollWidth);
+      } else if (stage && _currentPage > 1 && _lastUserScrollAt === startUserScrollAt) {
+        const slot = document.querySelector(`.lib-page-slot[data-page="${_currentPage}"]`);
+        if (slot) {
+          _programmaticScrollUntil = Date.now() + 50;
+          slot.scrollIntoView({ block: 'start', behavior: 'auto' });
         }
       }
     } catch (err) {
