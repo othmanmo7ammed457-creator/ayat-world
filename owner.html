@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%237c3aed'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='32' fill='white'%3E%D8%A2%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg" />
   <script src="js/auth-gate.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -154,9 +154,48 @@
         <h4 style="margin:10px 0 6px;">👥 المستخدمون المسجلون (<span id="ow-users-count">0</span>)</h4>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>الاسم والإيميل والنوع</th><th>الحالة والباقة</th><th>المتبقي</th><th>التحكم</th></tr></thead>
+            <thead><tr><th>الاسم والإيميل والنوع والواتساب</th><th>الحالة والباقة</th><th>المتبقي</th><th>التحكم</th></tr></thead>
             <tbody id="ow-users-tb"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- WhatsApp Contact & Update Broadcast Center -->
+      <div class="card" id="ow-whatsapp-center" style="border-color:#22c55e;">
+        <h3 style="margin:0 0 6px;color:#065f46;">💬 واتساب التواصل وإرسال تحديثات المنصة إلى الزوار المسجلين</h3>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#475569;">رقمكِ الرسمي الظاهر في علامة الواتساب الحادة للزوار والمعلمين وأولياء الأمور، مع مركز نشر التحديثات وإرسالها لأرقام الواتساب المسجلة بالمنصة.</p>
+
+        <div class="grid2" style="margin-bottom:12px;">
+          <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:12px;display:grid;gap:8px;">
+            <label style="font-weight:900;font-size:12.5px;color:#065f46;">📱 رقم الواتساب الخاص بكِ (يفتح عند ضغط أي زائر على علامة الواتساب):</label>
+            <div style="display:flex;gap:6px;">
+              <input id="ow-wa-number" type="tel" class="inp" dir="ltr" placeholder="201041447832" />
+              <button type="button" onclick="saveOwWhatsappSettings()" class="btn btn-teal">💾 حفظ الرقم</button>
+            </div>
+            <label style="font-weight:800;font-size:11.5px;color:#475569;">🔗 رابط Webhook / Cloud API لإرسال التحديثات تلقائياً في الخلفية (اختياري — لو ربطتِ أتمتة مستقبلاً):</label>
+            <input id="ow-wa-webhook" type="url" class="inp" dir="ltr" placeholder="https://hook.eu1.make.com/... (اختياري)" />
+          </div>
+
+          <div style="background:#fdf2f8;border:1.5px solid #f9a8d4;border-radius:14px;padding:12px;display:grid;gap:8px;">
+            <label style="font-weight:900;font-size:12.5px;color:#9d174d;">📢 كتابة ونشر تحديث جديد في المنصة:</label>
+            <input id="ow-upd-title" type="text" class="inp" placeholder="مثال: تم إضافة لعبة جديدة ومميزات في السبورة والمصحف!" />
+            <textarea id="ow-upd-body" rows="2" class="inp" placeholder="اكتبي تفاصيل التحديث الذي سيصل للزوار والمعلمين وأولياء الأمور..."></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" onclick="publishOwPlatformUpdate()" class="btn btn-pink">🚀 نشر التحديث الآن</button>
+              <button type="button" onclick="copyAllWaNumbers()" class="btn">📋 نسخ كل أرقام الواتساب المسجلة</button>
+            </div>
+          </div>
+        </div>
+
+        <h4 style="margin:6px 0;">📋 المسجلون بأرقام الواتساب (<span id="ow-wa-count">0</span>) — اضغطي لإرسال التحديث فوراً على واتساب كل زائر:</h4>
+        <div style="overflow-x:auto;max-height:230px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>الاسم والصفة</th><th>رقم الواتساب</th><th>البريد الإلكتروني</th><th>إرسال التحديث</th></tr></thead>
+            <tbody id="ow-wa-recipients-tb"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;color:#475569;line-height:1.55;">
+          ℹ️ <strong>معلومة مهمة:</strong> التحديث يُنشر فوراً داخل المنصة لجميع المسجلين، ولإرساله تلقائياً بالكامل في الخلفية لـ WhatsApp بدون ضغط يدوي يلزم ربط Webhook/WhatsApp Business Cloud API بالأعلى؛ وحتى ذلك الحين يتيح لكِ هذا الجدول الإرسال بضغطة واحدة لواتساب كل معلم وولي أمر وزائر.
         </div>
       </div>
 
@@ -450,6 +489,16 @@
       document.getElementById('ow-set-trial-on').checked = st.autoTrialEnabled;
       document.getElementById('ow-set-strict').checked = st.strictWhitelistOnly;
       document.getElementById('ow-set-days').value = st.trialDays;
+      const owWaInp = document.getElementById('ow-wa-number');
+      if (owWaInp && !owWaInp.matches(':focus')) owWaInp.value = st.whatsappNumber || '201041447832';
+      const owWhInp = document.getElementById('ow-wa-webhook');
+      if (owWhInp && !owWhInp.matches(':focus')) owWhInp.value = st.whatsappWebhookUrl || '';
+
+      const lastUpd = JSON.parse(localStorage.getItem('ayat_platform_updates_v1') || 'null');
+      const updTitleEl = document.getElementById('ow-upd-title');
+      const updBodyEl = document.getElementById('ow-upd-body');
+      if (updTitleEl && !updTitleEl.value) updTitleEl.value = (lastUpd && lastUpd.title) || 'تحديث جديد في منصة ayat-world';
+      if (updBodyEl && !updBodyEl.value) updBodyEl.value = (lastUpd && lastUpd.body) || 'تمت إضافة تحديثات وتحسينات جديدة في المنصة — يمكنكم الدخول الآن والاستمتاع بها!';
 
       const pkgEd = document.getElementById('ow-packages-editor');
       if (pkgEd) {
@@ -510,7 +559,7 @@
               <div><strong>1. الاسم:</strong> ${selUser.name}</div>
               <div><strong>2. البريد:</strong> <span dir="ltr">${selUser.email}</span></div>
               <div><strong>3. نوع الحساب:</strong> ${selUser.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</div>
-              <div><strong>4. إنشاء الحساب:</strong> ${fmtOwDate(selUser.createdAt)}</div>
+              <div><strong>4. رقم الواتساب:</strong> <span dir="ltr">${selUser.whatsapp || selUser.whatsappRaw || 'غير مسجل بعد'}</span> ${selUser.whatsapp ? `<a href="https://wa.me/${selUser.whatsapp}" target="_blank" rel="noopener noreferrer" style="color:#059669;font-weight:900;text-decoration:none;">💬 مراسلة</a>` : ''}</div>
               <div><strong>5. بداية التجربة:</strong> ${fmtOwDate(selUser.trialStartedAt)}</div>
               <div><strong>6. نهاية التجربة:</strong> ${fmtOwDate(selUser.trialEndsAt)}</div>
               <div><strong>7. الاشتراك الحالي:</strong> ${selUser.plan}</div>
@@ -558,7 +607,7 @@
 
       document.getElementById('ow-users-tb').innerHTML = filteredUsers.map(usr => `
         <tr>
-          <td><strong>${usr.name}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${usr.email}</span> • <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span></td>
+          <td><strong>${usr.name}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${usr.email}</span> • <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span>${usr.whatsapp ? `<br><span dir="ltr" style="color:#059669;font-weight:800;">📱 ${usr.whatsapp}</span>` : ''}</td>
           <td>${usr.status === 'active' ? '🟢 مفعّل' : usr.status === 'stopped' ? '⛔ اشتراك موقوف' : usr.status === 'suspended' ? '🔒 حساب موقوف' : usr.status === 'expired' ? '⌛ منتهي الصلاحية' : '⏳ معلق'} — ${usr.plan}</td>
           <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : usr.daysLeft + ' يوم')}</td>
           <td>
@@ -570,6 +619,24 @@
           </td>
         </tr>
       `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا يوجد زوار مطابقون للبحث الحالي.</td></tr>';
+
+      const waSubs = AyatAuthGate.getWhatsAppSubscribers();
+      const waCountEl = document.getElementById('ow-wa-count');
+      if (waCountEl) waCountEl.textContent = String(waSubs.length);
+      const waTb = document.getElementById('ow-wa-recipients-tb');
+      if (waTb) {
+        const msgTitle = String(document.getElementById('ow-upd-title')?.value || 'تحديث جديد في منصة ayat-world').trim();
+        const msgBody = String(document.getElementById('ow-upd-body')?.value || '').trim();
+        const fullMsg = `${msgTitle}\n${msgBody}\n\n🔗 رابط المنصة: ${base}`;
+        waTb.innerHTML = waSubs.map((s) => `
+          <tr>
+            <td><strong>${s.name}</strong> (${s.accountType === 'parent' ? 'ولي أمر' : 'معلم'})</td>
+            <td dir="ltr" style="font-weight:800;color:#065f46;">${s.whatsapp}</td>
+            <td dir="ltr" style="color:#64748b;">${s.email}</td>
+            <td><a href="https://wa.me/${s.whatsapp}?text=${encodeURIComponent(fullMsg)}" target="_blank" rel="noopener noreferrer" class="btn btn-teal" style="padding:4px 10px;font-size:11.5px;">💬 إرسال التحديث الآن</a></td>
+          </tr>
+        `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا توجد أرقام واتساب مسجلة بعد — سيظهر هنا كل زائر أو معلم أو ولي أمر يسجل برقم الواتساب.</td></tr>';
+      }
 
       const auditTb = document.getElementById('ow-audit-tb');
       if (auditTb) {
@@ -601,6 +668,35 @@
 
       const cfg = AyatAuthGate.getFirebaseConfig();
       if (cfg) document.getElementById('ow-fb-json').value = JSON.stringify(cfg);
+    }
+    async function saveOwWhatsappSettings() {
+      try {
+        const waNum = AyatAuthGate.formatWaDigits(document.getElementById('ow-wa-number')?.value || '') || '201041447832';
+        const webhook = String(document.getElementById('ow-wa-webhook')?.value || '').trim();
+        await AyatAuthGate.loadFirebaseIfConfigured();
+        AyatAuthGate.saveSettingsLocal({ whatsappNumber: waNum, whatsappWebhookUrl: webhook });
+        AyatAuthGate.ensureFloatingWhatsAppWidget();
+        showOwAlert(`✅ تم حفظ رقم الواتساب الرسمي (${waNum}) وتحديث أيقونة الواتساب لكل الزوار ✓`, true);
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function publishOwPlatformUpdate() {
+      try {
+        const title = document.getElementById('ow-upd-title')?.value || '';
+        const body = document.getElementById('ow-upd-body')?.value || '';
+        const link = location.href.replace(/\/owner\.html.*$/, '/');
+        const res = await AyatAuthGate.publishPlatformUpdate({ title, body, link });
+        refreshOwnerUi();
+        showOwAlert(res.webhookSent
+          ? '🚀 تم نشر التحديث وإرساله تلقائياً عبر Webhook المرتبط ✓'
+          : '🚀 تم نشر التحديث داخل المنصة وتجهيز رسالة الواتساب لكل الأرقام المسجلة بالأسفل ✓', true);
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function copyAllWaNumbers() {
+      const nums = AyatAuthGate.getWhatsAppSubscribers().map((s) => s.whatsapp);
+      if (!nums.length) { showOwAlert('لا توجد أرقام واتساب مسجلة للنسخ بعد.', false); return; }
+      try { await navigator.clipboard.writeText(nums.join('\n')); } catch {}
+      showOwAlert(`📋 تم نسخ ${nums.length} رقم واتساب مسجل بنجاح ✓`, true);
     }
     refreshOwnerUi();
     if (AyatAuthGate.isOwner() && AyatAuthGate.syncCloudDirectory) {

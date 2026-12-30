@@ -14,7 +14,19 @@
   const LS_AUDIT = 'ayat_gate_audit_v1';
   const LS_OWNER_TRUST = 'ayat_owner_trusted_session_v1';
   const LS_FB_CFG = 'ayat_firebase_cfg_v1';
+  const OWNER_WHATSAPP_DEFAULT = '201041447832';
+  const LS_UPDATES = 'ayat_platform_updates_v1';
+  const LS_SEEN_UPD = 'ayat_seen_platform_update_v1';
   const LS_OWNER_LOCK = 'ayat_owner_lock_enabled_v1';
+
+  /** Normalize phone number digits; converts Egyptian 01x 11-digit numbers to international 201x format. */
+  function formatWaDigits(raw) {
+    let d = String(raw || '').replace(/[^0-9]/g, '');
+    if (!d) return '';
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.startsWith('01') && d.length === 11) d = '20' + d.slice(1);
+    return d;
+  }
 
   const DEFAULT_PACKAGES = [
     { id: 'monthly', name: 'الباقة الشهرية', days: 30, price: 150, currency: 'ج.م', enabled: true },
@@ -175,7 +187,8 @@
       autoTrialEnabled: saved.autoTrialEnabled !== false,
       trialDays: Math.max(1, Math.min(365, Number(saved.trialDays) || 7)),
       strictWhitelistOnly: Boolean(saved.strictWhitelistOnly),
-      whatsappNumber: String(saved.whatsappNumber || ''),
+      whatsappNumber: formatWaDigits(saved.whatsappNumber) || OWNER_WHATSAPP_DEFAULT,
+      whatsappWebhookUrl: String(saved.whatsappWebhookUrl || '').trim(),
       serverApiBase: String(saved.serverApiBase || '').trim().replace(/\/+$/, ''),
       packages: normalizePackages(saved.packages),
       updatedAt: Number(saved.updatedAt) || 0
@@ -202,7 +215,9 @@
     }
     if (_fbDb && _fbMods) {
       const { doc, setDoc } = _fbMods;
-      setDoc(doc(_fbDb, 'ayat_meta', 'settings'), merged).catch(() => {});
+      const cloudSettings = { ...merged };
+      delete cloudSettings.whatsappWebhookUrl;
+      setDoc(doc(_fbDb, 'ayat_meta', 'settings'), cloudSettings).catch(() => {});
     }
     return merged;
   }
@@ -393,10 +408,22 @@
     }
     if (userSnap && userSnap.exists()) {
       const existing = userSnap.data();
+      let cloudChanged = false;
       if (defaults && defaults.role === 'admin' && existing.role !== 'admin') {
         existing.role = 'admin';
         existing.status = 'active';
         existing.plan = 'إدارة المنصة';
+        cloudChanged = true;
+      }
+      if (defaults && defaults.whatsapp) {
+        existing.whatsapp = defaults.whatsapp;
+        existing.whatsappRaw = defaults.whatsappRaw || defaults.whatsapp;
+        existing.whatsappOptIn = true;
+        existing.whatsappUpdatedAt = Date.now();
+        existing.updatedAt = Date.now();
+        cloudChanged = true;
+      }
+      if (cloudChanged) {
         await setDoc(userRef, existing, { merge: true }).catch(() => {});
       }
       if (existing.status === 'suspended' && existing.role !== 'admin') {
@@ -449,6 +476,10 @@
       subscriptionEndsAt,
       subscriptionStopped: false,
       subscriptionStoppedAt: null,
+      whatsapp: (defaults && defaults.whatsapp) || null,
+      whatsappRaw: (defaults && defaults.whatsappRaw) || null,
+      whatsappOptIn: Boolean(defaults && defaults.whatsapp),
+      whatsappUpdatedAt: (defaults && defaults.whatsapp) ? now : null,
       uid: (defaults && defaults.uid) || null,
       createdAt: now,
       updatedAt: now
@@ -457,15 +488,18 @@
     return created;
   }
 
-  async function registerEmail({ name, accountType, email, password, inviteCode, ownerKey }) {
+  async function registerEmail({ name, accountType, email, password, whatsapp, inviteCode, ownerKey }) {
     const e = normEmail(email);
     const cleanName = String(name || '').trim().slice(0, 80);
     const accType = accountType === 'parent' ? 'parent' : 'teacher';
     const pwd = String(password || '');
+    const waDigits = formatWaDigits(whatsapp);
+    const waRaw = String(whatsapp || '').trim().slice(0, 36);
     const codeStr = String(inviteCode || '').trim().toUpperCase();
     if (!cleanName || cleanName.length < 2) throw new Error('يرجى كتابة الاسم الكامل.');
     if (!validEmail(e)) throw new Error('يرجى كتابة بريد إلكتروني صحيح.');
     if (pwd.length < 6) throw new Error('كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+    if (waRaw && waDigits.length < 8) throw new Error('يرجى كتابة رقم واتساب صحيح (مثال: 010xxxxxxxx).');
 
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
     if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
@@ -483,9 +517,17 @@
         if (c === 'auth/invalid-email') throw new Error('صيغة البريد الإلكتروني غير صحيحة.');
         throw err;
       }
-      const u = await syncCloudUserRecord(e, { name: cleanName, accountType: accType, role, authProvider: 'password', uid: cred.user.uid });
+      const u = await syncCloudUserRecord(e, {
+        name: cleanName,
+        accountType: accType,
+        role,
+        authProvider: 'password',
+        uid: cred.user.uid,
+        whatsapp: waDigits || null,
+        whatsappRaw: waRaw || null
+      });
       const users = getUsersMap();
-      users[e] = { ...u, uid: cred.user.uid };
+      users[e] = { ...u, uid: cred.user.uid, whatsapp: u.whatsapp || waDigits || null, whatsappRaw: u.whatsappRaw || waRaw || null, whatsappOptIn: Boolean(u.whatsapp || waDigits) };
       saveUsersMap(users);
       if (u.role === 'admin') await issueTrustedOwnerSession(e, u.name);
       else writeJson(LS_SESSION, { email: e, role: u.role, at: Date.now() });
@@ -560,7 +602,11 @@
       subscriptionEndsAt,
       subscriptionStopped: false,
       subscriptionStoppedAt: null,
-      uid: (defaults && defaults.uid) || null,
+      whatsapp: waDigits || null,
+      whatsappRaw: waRaw || null,
+      whatsappOptIn: Boolean(waDigits),
+      whatsappUpdatedAt: waDigits ? now : null,
+      uid: null,
       createdAt: now,
       updatedAt: now
     };
@@ -572,10 +618,13 @@
     return normalizeUserStatus(user);
   }
 
-  async function loginEmail({ email, password, ownerKey }) {
+  async function loginEmail({ email, password, whatsapp, ownerKey }) {
     const e = normEmail(email);
     const pwd = String(password || '');
+    const waDigits = formatWaDigits(whatsapp);
+    const waRaw = String(whatsapp || '').trim().slice(0, 36);
     if (!validEmail(e) || !pwd) throw new Error('أدخلي البريد الإلكتروني وكلمة المرور.');
+    if (waRaw && waDigits.length < 8) throw new Error('يرجى كتابة رقم واتساب صحيح (مثال: 010xxxxxxxx).');
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
     if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
 
@@ -591,7 +640,13 @@
         }
         throw err;
       }
-      const u = await syncCloudUserRecord(e, { role: keyOk ? 'admin' : 'subscriber', authProvider: 'password', uid: cred.user.uid });
+      const u = await syncCloudUserRecord(e, {
+        role: keyOk ? 'admin' : 'subscriber',
+        authProvider: 'password',
+        uid: cred.user.uid,
+        whatsapp: waDigits || undefined,
+        whatsappRaw: waRaw || undefined
+      });
       const users = getUsersMap();
       users[e] = { ...u, uid: cred.user.uid };
       saveUsersMap(users);
@@ -611,6 +666,15 @@
     if (user.role !== 'admin' && (user.status === 'suspended' || (allow && allow.allowed === false))) {
       throw new Error('تم إيقاف أو منع هذا البريد الإلكتروني بقرار مالكة المنصة.');
     }
+    if (waDigits) {
+      user.whatsapp = waDigits;
+      user.whatsappRaw = waRaw;
+      user.whatsappOptIn = true;
+      user.whatsappUpdatedAt = Date.now();
+      user.updatedAt = Date.now();
+      users[e] = user;
+      saveUsersMap(users);
+    }
     if (keyOk && user.role !== 'admin') {
       user.role = 'admin';
       user.status = 'active';
@@ -626,9 +690,11 @@
     return normalizeUserStatus(user);
   }
 
-  async function loginWithGoogle({ ownerKey, accountType } = {}) {
+  async function loginWithGoogle({ ownerKey, accountType, whatsapp } = {}) {
     const keyOk = ownerKey ? await verifyOwnerKey(ownerKey) : false;
     if (ownerKey && !keyOk) throw new Error('مفتاح المالكة غير صحيح.');
+    const waDigits = formatWaDigits(whatsapp);
+    const waRaw = String(whatsapp || '').trim().slice(0, 36);
     const fb = await loadFirebaseIfConfigured();
     if (!fb.configured || !_fbAuth || !_fbMods) {
       const err = new Error('تسجيل Google غير مرتبط بمشروع Firebase بعد.');
@@ -660,7 +726,9 @@
       accountType: accType,
       role: keyOk ? 'admin' : 'subscriber',
       authProvider: 'google',
-      uid: cred.user.uid
+      uid: cred.user.uid,
+      whatsapp: waDigits || undefined,
+      whatsappRaw: waRaw || undefined
     });
     const users = getUsersMap();
     users[e] = { ...u, uid: cred.user.uid };
@@ -1244,6 +1312,10 @@
         <form id="ayat-login-f" style="display:grid;gap:9px;font-size:12.5px;">
           <div><label style="font-weight:700;">البريد الإلكتروني</label><input id="ag-in-email" type="email" required class="ayat-g-inp" placeholder="name@gmail.com" dir="ltr" /></div>
           <div><label style="font-weight:700;">كلمة المرور</label><input id="ag-in-pwd" type="password" required minlength="6" class="ayat-g-inp" placeholder="••••••••" dir="ltr" /></div>
+          <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:14px;padding:8px 10px;">
+            <label for="ag-in-wa" style="display:block;font-weight:900;font-size:11.5px;color:#065f46;">📱 اكتب رقم الواتساب علشان يوصلك عليه تحديثات المنصة أولاً بأول</label>
+            <input id="ag-in-wa" type="tel" class="ayat-g-inp" style="border-color:#22c55e;background:#fff;" placeholder="010xxxxxxxx أو +2010..." dir="ltr" />
+          </div>
           <button type="submit" class="ayat-g-submit">دخول إلى المنصة ←</button>
         </form>
 
@@ -1259,6 +1331,10 @@
           </div>
           <div><label style="font-weight:700;">البريد الإلكتروني</label><input id="ag-rg-email" type="email" required class="ayat-g-inp" placeholder="name@gmail.com" dir="ltr" /></div>
           <div><label style="font-weight:700;">كلمة المرور (6 أحرف فأكثر)</label><input id="ag-rg-pwd" type="password" required minlength="6" class="ayat-g-inp" placeholder="••••••••" dir="ltr" /></div>
+          <div style="background:#f0fdf4;border:1.5px solid #22c55e;border-radius:14px;padding:8px 10px;">
+            <label for="ag-rg-wa" style="display:block;font-weight:900;font-size:11.5px;color:#065f46;">📱 اكتب رقم الواتساب علشان يوصلك عليه تحديثات المنصة أولاً بأول</label>
+            <input id="ag-rg-wa" type="tel" required minlength="8" class="ayat-g-inp" style="border-color:#22c55e;background:#fff;" placeholder="010xxxxxxxx أو +2010..." dir="ltr" />
+          </div>
           <div><label style="font-weight:700;">كود الاشتراك (اختياري)</label><input id="ag-rg-code" type="text" class="ayat-g-inp" placeholder="AYAT-XXXXXX" dir="ltr" /></div>
           <div style="font-size:11.5px;color:#0f766e;font-weight:800;">${trialLine}</div>
           <button type="submit" class="ayat-g-submit">إنشاء الحساب وبدء الـ ${settings.trialDays} أيام المجانية ✨</button>
@@ -1267,6 +1343,7 @@
     `;
     document.body.appendChild(wrap);
     enhancePasswordInputs(wrap);
+    ensureFloatingWhatsAppWidget();
 
     const showMsg = (txt, err) => {
       const m = document.getElementById('ayat-g-msg');
@@ -1283,12 +1360,23 @@
     tl.onclick = () => { lf.style.display = 'grid'; rf.style.display = 'none'; tl.style.background = '#fff'; tl.style.color = '#be185d'; tr.style.background = 'transparent'; tr.style.color = '#475569'; };
     tr.onclick = () => { lf.style.display = 'none'; rf.style.display = 'grid'; tr.style.background = '#fff'; tr.style.color = '#be185d'; tl.style.background = 'transparent'; tl.style.color = '#475569'; };
 
+    async function finalizeUnlock(user) {
+      wrap.remove();
+      applyProtectionLocks();
+      if (user && user.role !== 'admin' && !user.whatsapp) {
+        await promptVisitorWhatsappAfterAuth(user);
+      }
+      checkAndShowPlatformUpdateBanner().catch(() => {});
+      if (onUnlocked) onUnlocked();
+    }
+
     document.getElementById('ayat-g-google-btn').onclick = async () => {
       try {
         const typeEl = document.getElementById('ag-rg-type');
-        const res = await loginWithGoogle({ accountType: typeEl ? typeEl.value : 'teacher' });
+        const waVal = document.getElementById('ag-in-wa')?.value || document.getElementById('ag-rg-wa')?.value || '';
+        const res = await loginWithGoogle({ accountType: typeEl ? typeEl.value : 'teacher', whatsapp: waVal });
         if (!isUserActive(res)) { renderAuthOverlay(onUnlocked); return; }
-        wrap.remove(); applyProtectionLocks(); if (onUnlocked) onUnlocked();
+        await finalizeUnlock(res);
       } catch (err) {
         if (err && err.code === 'FIREBASE_NOT_CONFIGURED') {
           showMsg('تسجيل Google بانتظار ربط إعدادات مشروع Firebase.', true);
@@ -1303,10 +1391,11 @@
       try {
         const res = await loginEmail({
           email: document.getElementById('ag-in-email').value,
-          password: document.getElementById('ag-in-pwd').value
+          password: document.getElementById('ag-in-pwd').value,
+          whatsapp: document.getElementById('ag-in-wa')?.value || ''
         });
         if (!isUserActive(res)) { renderAuthOverlay(onUnlocked); return; }
-        wrap.remove(); applyProtectionLocks(); if (onUnlocked) onUnlocked();
+        await finalizeUnlock(res);
       } catch (err) { showMsg(err.message, true); }
     };
 
@@ -1318,11 +1407,267 @@
           accountType: document.getElementById('ag-rg-type')?.value || 'teacher',
           email: document.getElementById('ag-rg-email').value,
           password: document.getElementById('ag-rg-pwd').value,
+          whatsapp: document.getElementById('ag-rg-wa')?.value || '',
           inviteCode: document.getElementById('ag-rg-code').value
         });
         if (!isUserActive(res)) { renderAuthOverlay(onUnlocked); return; }
-        wrap.remove(); applyProtectionLocks(); if (onUnlocked) onUnlocked();
+        await finalizeUnlock(res);
       } catch (err) { showMsg(err.message, true); }
+    };
+  }
+
+  /** Save or update the current logged-in user's WhatsApp number in both local cache and Firestore. */
+  async function updateCurrentUserWhatsapp(rawPhone) {
+    const waDigits = formatWaDigits(rawPhone);
+    const waRaw = String(rawPhone || '').trim().slice(0, 36);
+    if (!waDigits || waDigits.length < 8) {
+      throw new Error('يرجى كتابة رقم واتساب صحيح (مثال: 010xxxxxxxx).');
+    }
+    const cur = getCurrentUserSync();
+    if (!cur || !cur.email) throw new Error('يرجى تسجيل الدخول أولاً.');
+    const now = Date.now();
+    const users = getUsersMap();
+    const rec = {
+      ...(users[cur.email] || cur),
+      whatsapp: waDigits,
+      whatsappRaw: waRaw,
+      whatsappOptIn: true,
+      whatsappUpdatedAt: now,
+      updatedAt: now
+    };
+    users[cur.email] = rec;
+    saveUsersMap(users);
+    _currentUser = rec;
+    await loadFirebaseIfConfigured().catch(() => {});
+    if (_fbDb && _fbMods) {
+      const { doc, setDoc } = _fbMods;
+      await setDoc(doc(_fbDb, 'ayat_users', cur.email), {
+        whatsapp: waDigits,
+        whatsappRaw: waRaw,
+        whatsappOptIn: true,
+        whatsappUpdatedAt: now,
+        updatedAt: now
+      }, { merge: true }).catch(() => {});
+    }
+    return normalizeUserStatus(rec);
+  }
+
+  /** Prompt Google/returning visitors without a stored WhatsApp number cleanly right after login. */
+  function promptVisitorWhatsappAfterAuth(user) {
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || !document.body) { resolve(); return; }
+      const existing = document.getElementById('ayat-wa-collect-modal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'ayat-wa-collect-modal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(15,23,42,0.52);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px;';
+      modal.innerHTML = `
+        <div style="width:100%;max-width:420px;background:#fff;border:3px solid #22c55e;border-radius:26px;padding:22px;box-shadow:0 12px 0 #bbf7d0,0 24px 60px rgba(0,0,0,0.25);direction:rtl;text-align:right;font-family:system-ui,-apple-system,sans-serif;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <div style="width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#00F26A,#16A34A);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;box-shadow:0 4px 0 #0A6E3B;">💬</div>
+            <div>
+              <h3 style="margin:0;font-size:17px;color:#065f46;font-weight:900;">مرحباً ${user.name || ''} ✨</h3>
+              <div style="font-size:12px;color:#15803d;font-weight:800;">اكتب رقم الواتساب علشان يوصلك عليه تحديثات المنصة أولاً بأول</div>
+            </div>
+          </div>
+          <div id="ayat-wac-err" style="display:none;margin:8px 0;padding:7px 10px;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:12px;font-weight:700;"></div>
+          <input id="ayat-wac-inp" type="tel" class="ayat-g-inp" style="border-color:#22c55e;" placeholder="مثال: 010xxxxxxxx أو +2010..." dir="ltr" />
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button id="ayat-wac-save" type="button" style="flex:1;padding:10px;border:none;border-radius:14px;background:linear-gradient(180deg,#25D366,#16A34A);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 0 #0F766E;">حفظ واستقبال التحديثات ✓</button>
+            <button id="ayat-wac-skip" type="button" style="padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:#475569;font-weight:800;font-size:12px;cursor:pointer;">لاحقاً</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('ayat-wac-save').onclick = async () => {
+        try {
+          await updateCurrentUserWhatsapp(document.getElementById('ayat-wac-inp').value);
+          modal.remove();
+          resolve();
+        } catch (err) {
+          const eBox = document.getElementById('ayat-wac-err');
+          eBox.style.display = 'block';
+          eBox.textContent = err.message;
+        }
+      };
+      document.getElementById('ayat-wac-skip').onclick = () => { modal.remove(); resolve(); };
+    });
+  }
+
+  /** Build vivid glossy 3D floating WhatsApp button linked to Owner WhatsApp (+201041447832). */
+  function ensureFloatingWhatsAppWidget() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!document.getElementById('ayat-wa-float-style')) {
+      const stEl = document.createElement('style');
+      stEl.id = 'ayat-wa-float-style';
+      stEl.textContent = `
+        #ayat-wa-float-link {
+          position: fixed;
+          bottom: 18px;
+          left: 18px;
+          z-index: 10060;
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          text-decoration: none;
+          direction: rtl;
+          transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        #ayat-wa-float-link:hover {
+          transform: translateY(-4px) scale(1.04);
+          filter: brightness(1.04);
+        }
+        #ayat-wa-float-link:active {
+          transform: translateY(2px);
+        }
+        .ayat-wa-3d-badge {
+          width: 56px;
+          height: 56px;
+          border-radius: 18px;
+          background: linear-gradient(155deg, #00FF75 0%, #25D366 48%, #0CA64E 100%);
+          border: 2.5px solid #00E676;
+          box-shadow:
+            inset 0 3px 4px rgba(255, 255, 255, 0.72),
+            0 7px 0 #077D3B,
+            0 16px 32px rgba(0, 215, 92, 0.48);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+        }
+        .ayat-wa-3d-pill {
+          background: linear-gradient(180deg, #059669 0%, #047857 100%);
+          color: #FFFFFF;
+          border: 2px solid #34D399;
+          padding: 8px 14px;
+          border-radius: 999px;
+          font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+          font-weight: 900;
+          font-size: 13px;
+          box-shadow: 0 5px 0 #065F46, 0 12px 24px rgba(4, 120, 87, 0.35);
+          white-space: nowrap;
+        }
+        @media (max-width: 560px) {
+          .ayat-wa-3d-pill { display: none; }
+        }
+      `;
+      document.head.appendChild(stEl);
+    }
+
+    const st = getSettingsLocal();
+    const num = formatWaDigits(st.whatsappNumber) || OWNER_WHATSAPP_DEFAULT;
+    const msg = encodeURIComponent('السلام عليكم، لدي استفسار بخصوص منصة ayat-world');
+    const href = `https://wa.me/${num}?text=${msg}`;
+
+    let btn = document.getElementById('ayat-wa-float-link');
+    if (!btn) {
+      btn = document.createElement('a');
+      btn.id = 'ayat-wa-float-link';
+      btn.target = '_blank';
+      btn.rel = 'noopener noreferrer';
+      btn.setAttribute('aria-label', 'اسألني على واتساب');
+      btn.title = 'تواصل مباشرة عبر واتساب على الرقم 01041447832';
+      btn.innerHTML = `
+        <span class="ayat-wa-3d-badge" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <path fill="#FFFFFF" d="M16 3C8.82 3 3 8.82 3 16c0 2.66.8 5.14 2.18 7.21L3.6 28.4l5.36-1.53A12.92 12.92 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Zm7.56 18.23c-.32.9-1.85 1.72-2.55 1.82-.66.09-1.48.13-2.39-.15-.55-.18-1.26-.41-2.16-.8-3.8-1.64-6.28-5.48-6.47-5.73-.19-.25-1.55-2.06-1.55-3.93s.98-2.79 1.33-3.17c.35-.38.76-.48 1.02-.48.25 0 .5 0 .72.01.23.01.54-.09.85.64.32.76 1.08 2.64 1.18 2.83.09.19.16.41.03.66-.13.25-.19.41-.38.63-.19.22-.4.5-.57.67-.19.19-.39.4-.17.78.22.38.98 1.62 2.1 2.62 1.44 1.29 2.66 1.69 3.04 1.88.38.19.6.16.82-.09.22-.25.95-1.11 1.2-1.49.25-.38.5-.32.85-.19.35.13 2.21 1.04 2.59 1.23.38.19.63.29.72.45.1.16.1.94-.22 1.84Z"/>
+          </svg>
+        </span>
+        <span class="ayat-wa-3d-pill">تواصل واتساب</span>
+      `;
+      document.body.appendChild(btn);
+    }
+    btn.href = href;
+  }
+
+  /** Publish platform update announcement locally & to Firestore (+ optional webhook dispatch). */
+  async function publishPlatformUpdate({ title, body, link }) {
+    adminAssertOwner();
+    const cleanTitle = String(title || '').trim().slice(0, 200);
+    const cleanBody = String(body || '').trim().slice(0, 1500);
+    const cleanLink = String(link || '').trim().slice(0, 300);
+    if (!cleanTitle || !cleanBody) throw new Error('يرجى كتابة عنوان ونص التحديث.');
+    const cur = getCurrentUserSync();
+    const upd = {
+      id: 'upd-' + Date.now(),
+      title: cleanTitle,
+      body: cleanBody,
+      link: cleanLink,
+      at: Date.now(),
+      by: (cur && cur.email) || 'owner'
+    };
+    writeJson(LS_UPDATES, upd);
+    appendAuditLog({
+      targetEmail: 'all_whatsapp_subscribers',
+      action: 'publish_update',
+      actionLabel: 'نشر تحديث للمنصة',
+      details: cleanTitle
+    });
+    await loadFirebaseIfConfigured().catch(() => {});
+    if (_fbDb && _fbMods) {
+      const { doc, setDoc } = _fbMods;
+      await setDoc(doc(_fbDb, 'ayat_meta', 'latest_update'), upd).catch(() => {});
+    }
+    const st = getSettingsLocal();
+    let webhookSent = false;
+    if (st.whatsappWebhookUrl && /^https?:\/\//i.test(st.whatsappWebhookUrl)) {
+      try {
+        const recipients = getWhatsAppSubscribers();
+        await fetch(st.whatsappWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ event: 'platform_update', update: upd, recipients })
+        });
+        webhookSent = true;
+      } catch (_e) {}
+    }
+    return { update: upd, webhookSent };
+  }
+
+  async function getLatestPlatformUpdate() {
+    await loadFirebaseIfConfigured().catch(() => {});
+    if (_fbDb && _fbMods) {
+      try {
+        const snap = await _fbMods.getDoc(_fbMods.doc(_fbDb, 'ayat_meta', 'latest_update'));
+        if (snap && snap.exists()) {
+          const d = snap.data();
+          writeJson(LS_UPDATES, d);
+          return d;
+        }
+      } catch (_e) {}
+    }
+    return readJson(LS_UPDATES, null);
+  }
+
+  function getWhatsAppSubscribers() {
+    return Object.values(getUsersMap())
+      .map(normalizeUserStatus)
+      .filter((u) => u && u.whatsapp && u.role !== 'admin');
+  }
+
+  async function checkAndShowPlatformUpdateBanner() {
+    if (typeof document === 'undefined' || !document.body || isOwner()) return;
+    const upd = await getLatestPlatformUpdate();
+    if (!upd || !upd.id) return;
+    let seenId = '';
+    try { seenId = global.localStorage.getItem(LS_SEEN_UPD) || ''; } catch (_e) {}
+    if (seenId === upd.id) return;
+    if (document.getElementById('ayat-update-toast')) return;
+    const toast = document.createElement('div');
+    toast.id = 'ayat-update-toast';
+    toast.style.cssText = 'position:fixed;bottom:84px;left:18px;z-index:10055;max-width:340px;background:#fff;border:2.5px solid #22c55e;border-radius:18px;padding:12px 14px;box-shadow:0 12px 32px rgba(6,95,70,0.22);direction:rtl;text-align:right;font-family:system-ui,sans-serif;';
+    toast.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <strong style="font-size:13px;color:#065f46;">📢 تحديث جديد في المنصة</strong>
+        <button id="ayat-upd-close" type="button" style="border:none;background:#f1f5f9;border-radius:8px;padding:2px 7px;cursor:pointer;font-weight:900;">✕</button>
+      </div>
+      <div style="font-weight:900;font-size:12.5px;color:#0f172a;margin-bottom:3px;">${upd.title}</div>
+      <div style="font-size:12px;color:#475569;line-height:1.5;">${upd.body}</div>
+    `;
+    document.body.appendChild(toast);
+    document.getElementById('ayat-upd-close').onclick = () => {
+      try { global.localStorage.setItem(LS_SEEN_UPD, upd.id); } catch (_e) {}
+      toast.remove();
     };
   }
 
@@ -1355,11 +1700,13 @@
     }
     const u = getCurrentUserSync();
     applyProtectionLocks();
+    ensureFloatingWhatsAppWidget();
     startExpiryWatcher(opts.onReady);
     if (!u || !isUserActive(u)) {
       renderAuthOverlay(opts.onReady);
       return false;
     }
+    checkAndShowPlatformUpdateBanner().catch(() => {});
     if (opts.onReady) opts.onReady();
     return true;
   }
@@ -1446,9 +1793,10 @@
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => enhancePasswordInputs(document));
+      document.addEventListener('DOMContentLoaded', () => { enhancePasswordInputs(document); ensureFloatingWhatsAppWidget(); });
     } else {
       enhancePasswordInputs(document);
+      ensureFloatingWhatsAppWidget();
     }
   }
 
@@ -1492,6 +1840,13 @@
     syncCloudDirectory,
     applyProtectionLocks,
     enhancePasswordInputs,
+    ensureFloatingWhatsAppWidget,
+    formatWaDigits,
+    updateCurrentUserWhatsapp,
+    publishPlatformUpdate,
+    getLatestPlatformUpdate,
+    getWhatsAppSubscribers,
+    checkAndShowPlatformUpdateBanner,
     requireAuth,
     logout,
     saveFirebaseConfig(cfg) { writeJson(LS_FB_CFG, cfg); _cloudInitDone = false; },

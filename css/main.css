@@ -172,13 +172,62 @@ button {
   gap: 10px;
 }
 
+@keyframes brandEmblem3dFloat {
+  0%, 100% {
+    transform: perspective(500px) rotateY(-8deg) rotateX(4deg) translateY(0);
+  }
+  50% {
+    transform: perspective(500px) rotateY(8deg) rotateX(-3deg) translateY(-2px);
+  }
+}
+
+.brand-emblem-3d {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 3px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #FEF08A 0%, #F59E0B 48%, #B45309 100%);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(120, 53, 15, 0.55),
+    0 5px 0 #92400E,
+    0 10px 22px rgba(180, 83, 9, 0.36);
+  transform-style: preserve-3d;
+  animation: brandEmblem3dFloat 4.6s ease-in-out infinite;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.brand-emblem-3d::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 44%, rgba(255, 255, 255, 0.14) 100%);
+  pointer-events: none;
+}
+
+.brand-emblem-3d:hover {
+  animation-play-state: paused;
+  transform: perspective(500px) rotateY(14deg) rotateX(6deg) scale(1.06);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.95),
+    0 7px 0 #92400E,
+    0 16px 28px rgba(180, 83, 9, 0.45);
+}
+
 .brand-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   object-fit: cover;
-  border: 2px solid var(--rn-gold);
-  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.28);
+  transform: scale(1.06);
+  display: block;
 }
 
 .brand-titles h1 {

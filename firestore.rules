@@ -26,6 +26,10 @@ rules_version = '2';
 //   - subscriptionStoppedAt: int (epoch ms) | timestamp | null (optional/nullable; immutable for non-admins)
 //   - subscriptionPlanId: string (1..40 chars) | null (optional; immutable for non-admins)
 //   - uid: string (1..128 chars) | null (optional; if non-null for non-admins, must equal request.auth.uid)
+//   - whatsapp: string (<= 40 chars) | null (optional)
+//   - whatsappRaw: string (<= 40 chars) | null (optional)
+//   - whatsappOptIn: bool (optional)
+//   - whatsappUpdatedAt: int (epoch ms >= 0) | timestamp | null (optional/nullable)
 //   - createdAt: int (epoch ms >= 0) | timestamp (required, immutable for non-admins)
 //   - updatedAt: int (epoch ms >= 0) | timestamp (required)
 //
@@ -49,12 +53,13 @@ rules_version = '2';
 //   - usedAt: int (epoch ms >= 0) | timestamp | null (optional)
 //
 // Collection: ayat_meta
-// Document ID: 'settings' | 'master_board' | 'academy_board'
+// Document ID: 'settings' | 'master_board' | 'academy_board' | 'latest_update'
 //   - settings:
 //       - autoTrialEnabled: bool (required)
 //       - trialDays: int (required, 1..365)
 //       - strictWhitelistOnly: bool (required)
 //       - whatsappNumber: string (optional, 0..40 chars)
+//       - whatsappWebhookUrl: string (optional, '' or http(s) URL <= 300 chars)
 //       - serverApiBase: string (optional, '' or http(s) URL <= 200 chars)
 //       - packages: list of maps (required, 1..6 items; each has id, name, days, price, currency, enabled)
 //       - updatedAt: int (epoch ms >= 0) | timestamp (required)
@@ -77,6 +82,13 @@ rules_version = '2';
 //       - activeBgDataUrl: string (required, 0..800000 chars)
 //       - studentStars: number (required, 0..1000000)
 //       - updatedAt: int (epoch ms >= 0) | timestamp (required)
+//   - latest_update:
+//       - id: string (required, 1..80 chars)
+//       - title: string (required, 1..200 chars)
+//       - body: string (required, 1..1500 chars)
+//       - link: string (optional, 0..300 chars)
+//       - by: string (optional, 0..160 chars)
+//       - at: int (epoch ms >= 0) | timestamp (required)
 //
 // Collection: ayat_audit
 // Document ID: {auditId} (1..80 chars)
@@ -126,11 +138,16 @@ service cloud.firestore {
         && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
-    // Validate URL format (must start with https:// or http://)
-    function isValidUrl(url) {
+    // Validate URL format (must start with https:// or http://) with explicit max length
+    function isValidUrlWithMaxLen(url, maxLen) {
       return url is string
-        && url.size() <= 200
+        && url.size() <= maxLen
         && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate URL format (must start with https:// or http://, <= 200 chars)
+    function isValidUrl(url) {
+      return isValidUrlWithMaxLen(url, 200);
     }
 
     // Validate epoch millisecond timestamp (int >= 0) or Firestore Timestamp
@@ -171,6 +188,13 @@ service cloud.firestore {
             && data[field].size() <= maxLen);
     }
 
+    // Validate optional nullable string length when present
+    function isValidOptionalNullableString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
     // Validate optional nullable time field when present
     function isValidOptionalTimeOrNull(data, field) {
       return !(field in data)
@@ -192,7 +216,8 @@ service cloud.firestore {
           'expiresAt', 'trialUsed', 'trialStartedAt', 'trialEndsAt',
           'subscriptionStartedAt', 'subscriptionEndsAt',
           'subscriptionStopped', 'subscriptionStoppedAt', 'subscriptionPlanId',
-          'uid', 'createdAt', 'updatedAt'
+          'uid', 'whatsapp', 'whatsappRaw', 'whatsappOptIn', 'whatsappUpdatedAt',
+          'createdAt', 'updatedAt'
         ])
         && hasRequiredFields([
           'email', 'name', 'accountType', 'authProvider', 'role', 'status', 'plan',
@@ -222,6 +247,10 @@ service cloud.firestore {
         && (!('uid' in data)
             || data.uid == null
             || (data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128))
+        && isValidOptionalNullableString(data, 'whatsapp', 40)
+        && isValidOptionalNullableString(data, 'whatsappRaw', 40)
+        && (!('whatsappOptIn' in data) || data.whatsappOptIn is bool)
+        && isValidOptionalTimeOrNull(data, 'whatsappUpdatedAt')
         && isValidTimeValue(data.createdAt)
         && isValidTimeValue(data.updatedAt);
     }
@@ -385,7 +414,7 @@ service cloud.firestore {
     function isValidMetaSettings(data) {
       return hasOnlyAllowedFields([
           'autoTrialEnabled', 'trialDays', 'strictWhitelistOnly',
-          'whatsappNumber', 'serverApiBase', 'packages', 'updatedAt'
+          'whatsappNumber', 'whatsappWebhookUrl', 'serverApiBase', 'packages', 'updatedAt'
         ])
         && hasRequiredFields([
           'autoTrialEnabled', 'trialDays', 'strictWhitelistOnly', 'packages', 'updatedAt'
@@ -394,6 +423,10 @@ service cloud.firestore {
         && data.trialDays is int && data.trialDays >= 1 && data.trialDays <= 365
         && data.strictWhitelistOnly is bool
         && isValidOptionalString(data, 'whatsappNumber', 0, 40)
+        && (!('whatsappWebhookUrl' in data)
+            || (data.whatsappWebhookUrl is string
+                && (data.whatsappWebhookUrl == ''
+                    || isValidUrlWithMaxLen(data.whatsappWebhookUrl, 300))))
         && (!('serverApiBase' in data)
             || (data.serverApiBase is string
                 && (data.serverApiBase == '' || isValidUrl(data.serverApiBase))))
@@ -448,11 +481,24 @@ service cloud.firestore {
         && isValidTimeValue(data.updatedAt);
     }
 
+    // Validator for ayat_meta/latest_update
+    function isValidMetaLatestUpdate(data) {
+      return hasOnlyAllowedFields(['id', 'title', 'body', 'link', 'at', 'by'])
+        && hasRequiredFields(['id', 'title', 'body', 'at'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && isValidOptionalString(data, 'link', 0, 300)
+        && isValidOptionalString(data, 'by', 0, 160)
+        && isValidTimeValue(data.at);
+    }
+
     // Dispatch validator by known ayat_meta document ID
     function isValidMetaDoc(docId, data) {
       return (docId == 'settings' && isValidMetaSettings(data))
         || (docId == 'master_board' && isValidMetaMasterBoard(data))
-        || (docId == 'academy_board' && isValidMetaAcademyBoard(data));
+        || (docId == 'academy_board' && isValidMetaAcademyBoard(data))
+        || (docId == 'latest_update' && isValidMetaLatestUpdate(data));
     }
 
     // Validator for ayat_audit/{auditId}
@@ -525,7 +571,7 @@ service cloud.firestore {
     // 4. Platform configuration & shared master boards
     match /ayat_meta/{docId} {
       allow get: if docId == 'settings'
-        || (docId in ['master_board', 'academy_board'] && isAuthenticated())
+        || (docId in ['master_board', 'academy_board', 'latest_update'] && isAuthenticated())
         || isAdmin();
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidMetaDoc(docId, request.resource.data);
