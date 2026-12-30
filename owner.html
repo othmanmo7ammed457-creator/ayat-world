@@ -3,21 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="robots" content="noindex, nofollow" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
-  <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg" />
-  <script src="js/auth-gate.js"></script>
+  <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
+  <script src="js/auth-gate.js?v=20261230d"></script>
+  <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
   <style>
     * { box-sizing: border-box; }
+    html { background: #ffe4f3; }
     body {
       margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
-      background: #ffe4f3 url('assets/images/site-bg-pink.jpg') center center / cover fixed no-repeat;
+      background: transparent;
       color: #0f172a; min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .hdr { background: #fff; border-bottom: 2px solid #fbcfe8; padding: 12px 18px; }
+    .hdr { position: relative; z-index: 10; background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px); border-bottom: 2px solid #fbcfe8; padding: 12px 18px; }
     .hdr-in { max-width: 980px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-    .wrap { max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 18px; }
+    .wrap { position: relative; z-index: 2; max-width: 980px; margin: 24px auto; padding: 0 16px; display: grid; gap: 18px; }
     .card { background: #fff; border: 2px solid #f9a8d4; border-radius: 22px; padding: 20px; box-shadow: 0 12px 30px rgba(219, 39, 119, 0.08); }
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 15px; border-radius: 14px; border: 1.5px solid #cbd5e1; background: #fff; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; color: #0f172a; }
     .btn-pink { background: linear-gradient(180deg, #ec4899, #db2777); border-color: #be185d; color: #fff; }

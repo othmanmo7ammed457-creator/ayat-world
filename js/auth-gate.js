@@ -1069,7 +1069,8 @@
       body.ayat-visitor-locked .wb-owner-only { display: none !important; }
       #ayat-gate-backdrop {
         position: fixed; inset: 0; z-index: 9999;
-        background: url('assets/images/site-bg-pink.jpg') center center / cover no-repeat;
+        background: rgba(255, 232, 245, 0.22);
+        backdrop-filter: blur(3px);
         display: flex; align-items: center; justify-content: center; padding: 18px;
         overflow-y: auto; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
       }
