@@ -353,7 +353,7 @@
     if (!shell || shell.classList.contains('hidden')) return;
     const rect = shell.getBoundingClientRect();
     if (rect.top >= 0 && global.innerHeight > 420) {
-      const targetH = Math.max(430, Math.floor(global.innerHeight - rect.top - 14));
+      const targetH = Math.max(660, Math.floor(global.innerHeight - rect.top - 12));
       shell.style.height = `${targetH}px`;
     }
   }
@@ -365,6 +365,7 @@
 
   function normArText(str) {
     return String(str || '')
+      .replace(/\u0640/g, '')
       .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
       .replace(/[أإآٱ]/g, 'ا')
       .replace(/ى/g, 'ي')
@@ -376,9 +377,9 @@
   function looksLikeMushafBook(book) {
     if (!book) return false;
     if (normalizeCategoryId(book.category) === 'المصحف') return true;
-    const t = String(book.title || '');
-    if (/مصحف|قرآن|تلاوة|حفص|ورش|قالون/i.test(t)) return true;
-    return Number(book.numPages || 0) >= 540;
+    const t = normArText(book.title || '');
+    if (/مصحف|قران|تلاوه|جزء|سوره|حفص|ورش|قالون|شمرلي|مدينه|تجويد/i.test(t)) return true;
+    return Number(book.numPages || 0) >= 300;
   }
 
   function autoDetectMushafOffset(book) {
@@ -397,7 +398,7 @@
       { key: 'الناس', std: 604 }
     ];
     for (const kp of knownPages) {
-      const hit = outline.find((o) => String(o.title || '').includes(kp.key) && Number(o.page) > 0);
+      const hit = outline.find((o) => normArText(o.title || '').includes(normArText(kp.key)) && Number(o.page) > 0);
       if (hit) {
         return Math.round(Number(hit.page) - kp.std);
       }
@@ -406,6 +407,34 @@
       return Number(book.numPages) - 604;
     }
     return 0;
+  }
+
+  function findSurahSpanFromOutline(book, surahNum) {
+    const outline = Array.isArray(book && book.outline) ? book.outline : [];
+    if (!outline.length) return null;
+    const names = (global.AyatReciters && global.AyatReciters.SURAH_NAMES_AR) || [];
+    const rawName = names[surahNum - 1];
+    if (!rawName) return null;
+    const targetNorm = normArText(rawName);
+    const idx = outline.findIndex((o) => {
+      const t = normArText(o.title || '').replace(/^سوره\s+/, '');
+      return t === targetNorm || t.includes(targetNorm);
+    });
+    if (idx < 0) return null;
+    const startPage = Math.max(1, Number(outline[idx].page) || 1);
+    let endPage = Number(book.numPages || startPage);
+    if (surahNum < 114) {
+      const nextRaw = names[surahNum];
+      const nextNorm = nextRaw ? normArText(nextRaw) : '';
+      const nextOutline = outline.slice(idx + 1).find((o) => {
+        const t = normArText(o.title || '').replace(/^سوره\s+/, '');
+        return nextNorm && (t === nextNorm || t.includes(nextNorm));
+      }) || outline[idx + 1];
+      if (nextOutline && Number(nextOutline.page) >= startPage) {
+        endPage = Math.max(startPage, Number(nextOutline.page));
+      }
+    }
+    return { startPage, endPage };
   }
 
   function buildSurahAyahWindows(surahNum, durationSec) {
@@ -440,6 +469,22 @@
     const maxP = _pdfDoc ? _pdfDoc.numPages : 1;
     if (!looksLikeMushafBook(_currentBook) && maxP < 20) {
       return Math.max(1, Math.min(maxP, _currentPage));
+    }
+    const savedCustomOff = _currentBook && _currentBook.id ? loadBookMushafOffset(_currentBook.id) : null;
+    if (savedCustomOff === null && _currentBook && _currentBook.outline && _currentBook.outline.length) {
+      const span = findSurahSpanFromOutline(_currentBook, surahNum);
+      if (span) {
+        const sObj = global.RNQuran && global.RNQuran.getSurah ? global.RNQuran.getSurah(surahNum) : null;
+        if (sObj && Array.isArray(sObj.ayahs) && sObj.ayahs.length) {
+          const firstP = Number(sObj.ayahs[0].p || 1);
+          const lastP = Number(sObj.ayahs[sObj.ayahs.length - 1].p || firstP);
+          const ayahP = getStdPageForAyah(surahNum, ayahNum);
+          const frac = lastP > firstP ? (ayahP - firstP) / (lastP - firstP) : 0;
+          const mappedOutline = Math.round(span.startPage + frac * Math.max(0, span.endPage - span.startPage - (span.endPage > span.startPage ? 1 : 0)));
+          return Math.max(1, Math.min(maxP, mappedOutline));
+        }
+        return Math.max(1, Math.min(maxP, span.startPage));
+      }
     }
     const stdP = getStdPageForAyah(surahNum, ayahNum);
     const mapped = stdP + Number(_qState.pageOffset || 0);
@@ -933,8 +978,8 @@
     const bandX = cssW * 0.08;
     const bandW = cssW * 0.84;
 
-    ctx.fillStyle = 'rgba(137, 207, 240, 0.38)'; // Translucent Baby Blue
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)';
+    ctx.fillStyle = 'rgba(137, 207, 240, 0.44)'; // Translucent Baby Blue
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(bandX, bandY, bandW, bandH, 10);
@@ -1040,7 +1085,7 @@
         <div class="lib-q-field" style="min-width:155px;">
           <label for="lib-q-repeat">🔁 التكرار (مفتوح 1–100)</label>
           <div style="display:flex;gap:4px;align-items:center;">
-            <input id="lib-q-repeat" type="number" min="1" max="100" value="${_qState.repeatCount}" class="lib-q-inp" style="width:68px;text-align:center;" title="أدخل أي عدد للتكرار من 1 إلى 100" />
+            <input id="lib-q-repeat" type="number" min="1" max="100" value="${_qState.repeatCount}" placeholder="1 - 100" class="lib-q-inp" style="width:68px;text-align:center;" title="اكتب أي عدد للتكرار من 1 إلى 100" />
             <select id="lib-q-repeat-scope" class="lib-q-sel" style="width:90px;">
               <option value="ayah" ${_qState.repeatScope === 'ayah' ? 'selected' : ''}>لكل آية</option>
               <option value="range" ${_qState.repeatScope === 'range' ? 'selected' : ''}>للمقطع كامل</option>
@@ -1125,6 +1170,18 @@
       setActiveAyah(1, true);
       if (_qState.isPlaying && _qState.readerMode === 'reciter') playActiveQuranAudio();
     };
+    const syncFromRangeInputs = () => {
+      const fRaw = String(document.getElementById('lib-q-from')?.value || '').trim();
+      const tRaw = String(document.getElementById('lib-q-to')?.value || '').trim();
+      if (!fRaw || !tRaw) return;
+      _qState.fromAyah = Math.max(1, Math.min(maxA, Math.round(Number(fRaw) || 1)));
+      _qState.toAyah = Math.max(_qState.fromAyah, Math.min(maxA, Math.round(Number(tRaw) || _qState.fromAyah)));
+      _qState.currentAyah = _qState.fromAyah;
+      _qState.currentRepeat = 1;
+      setActiveAyah(_qState.currentAyah, true);
+    };
+    document.getElementById('lib-q-from').oninput = syncFromRangeInputs;
+    document.getElementById('lib-q-to').oninput = syncFromRangeInputs;
     document.getElementById('lib-q-from').onchange = (e) => {
       _qState.fromAyah = Math.max(1, Math.min(maxA, Math.round(Number(e.target.value) || 1)));
       if (_qState.toAyah < _qState.fromAyah) _qState.toAyah = _qState.fromAyah;
@@ -2158,9 +2215,44 @@
     }
   }
 
+  async function openMushafWithReciterConfig(opts = {}) {
+    await refreshLibrary();
+    let targetBook = opts.bookId ? _books.find((b) => b.id === opts.bookId) : null;
+    if (!targetBook) {
+      targetBook = _books.find((b) => looksLikeMushafBook(b)) || _books[0] || null;
+    }
+    if (!targetBook) {
+      if (global.RNApp && typeof global.RNApp.showToast === 'function') {
+        global.RNApp.showToast('📖 ارفعي المصحف أولاً من زر «➕ إضافة كتاب جديد» لتشغيل التلاوة والتظليل عليه.', 'info');
+      }
+      return false;
+    }
+    if (opts.riwayaId != null) _qState.riwayaId = String(opts.riwayaId);
+    if (opts.reciterId) _qState.reciterId = Number(opts.reciterId);
+    if (opts.moshafIdx != null) _qState.moshafIdx = Number(opts.moshafIdx) || 0;
+    if (opts.surahNum) _qState.surahNum = Math.max(1, Math.min(114, Number(opts.surahNum) || 1));
+    if (opts.fromAyah) _qState.fromAyah = Math.max(1, Number(opts.fromAyah) || 1);
+    if (opts.toAyah) _qState.toAyah = Math.max(_qState.fromAyah, Number(opts.toAyah) || _qState.fromAyah);
+    if (opts.repeatCount) _qState.repeatCount = Math.max(1, Math.min(100, Math.round(Number(opts.repeatCount) || 1)));
+    if (opts.readerMode === 'teacher' || opts.readerMode === 'reciter') _qState.readerMode = opts.readerMode;
+    _qState.currentAyah = _qState.fromAyah;
+    _qState.currentRepeat = 1;
+    _qState.studioOpen = true;
+
+    await openBookReader(targetBook);
+    _qState.studioOpen = true;
+    renderQuranStudioUi();
+    await setActiveAyah(_qState.currentAyah, true);
+    if (_qState.readerMode === 'reciter') {
+      playActiveQuranAudio();
+    }
+    return true;
+  }
+
   global.AyatLibraryScreen = {
     refreshLibrary,
     openBookReader,
+    openMushafWithReciterConfig,
     closeBookReader,
     getQuranStudioSnapshot: () => ({ ..._qState, zoom: _zoom, currentPage: _currentPage })
   };

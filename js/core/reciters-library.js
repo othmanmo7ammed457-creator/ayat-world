@@ -494,27 +494,129 @@
     return _selectedAyahEdition || 'ar.alafasy';
   }
 
-  function openModal(initialSurah) {
+  async function openModal(initialSurah) {
     if (initialSurah) _currentSurah = Math.max(1, Math.min(114, Number(initialSurah) || 1));
     let bd = document.getElementById('ayat-reciters-modal');
-    if (!bd) {
-      bd = document.createElement('div');
-      bd.id = 'ayat-reciters-modal';
-      bd.style.cssText = 'position:fixed;inset:0;z-index:9950;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
-      bd.innerHTML = `
-        <div style="width:100%;max-width:760px;background:#fff;border:3px solid #8b5cf6;border-radius:24px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,0.3);direction:rtl;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h3 style="margin:0;color:#5b21b6;font-size:18px;font-weight:900;">🎧 مشغل القرآن الكريم العالمي (247 قارئ • 20 قراءة ورواية)</h3>
-            <button type="button" id="ayat-rec-modal-x" style="border:none;background:#f1f5f9;border-radius:10px;padding:5px 11px;font-weight:900;cursor:pointer;">✕</button>
-          </div>
-          <div id="ayat-rec-modal-host"></div>
+    if (bd) bd.remove();
+    bd = document.createElement('div');
+    bd.id = 'ayat-reciters-modal';
+    bd.style.cssText = 'position:fixed;inset:0;z-index:9950;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    let mushafBooks = [];
+    try {
+      if (global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.listBooks === 'function') {
+        const all = await global.AyatDigitalLibrary.listBooks();
+        mushafBooks = (all || []).filter((b) =>
+          b && (b.category === 'المصحف' || /مصحف|قر[آا]ن|تلاو[ةه]|جزء|سورة|حفص|ورش|قالون/i.test(String(b.title || '')) || Number(b.numPages || 0) >= 300)
+        );
+      }
+    } catch (_e) {}
+
+    const maxA = SURAH_COUNTS[_currentSurah - 1] || 7;
+    bd.innerHTML = `
+      <div style="width:100%;max-width:820px;background:#fff;border:3px solid #38bdf8;border-radius:24px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,0.3);direction:rtl;max-height:92vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
+          <h3 style="margin:0;color:#0369a1;font-size:18px;font-weight:900;">🎧 كل القراء والقراءات المدمجة مع المصحف المرفوع</h3>
+          <button type="button" id="ayat-rec-modal-x" style="border:none;background:#f1f5f9;border-radius:10px;padding:5px 11px;font-weight:900;cursor:pointer;">✕</button>
         </div>
-      `;
-      document.body.appendChild(bd);
-      document.getElementById('ayat-rec-modal-x').onclick = () => bd.remove();
-      bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
+
+        <div style="background:linear-gradient(135deg,#f0f9ff,#fdf2f8);border:2px solid #7dd3fc;border-radius:16px;padding:12px;margin-bottom:12px;display:grid;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="color:#0c4a6e;font-size:13.5px;">📖 عرض الآيات والتكرار بالبيبي بلو مباشرة على المصحف المرفوع على المنصة</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="ar-mod-reader-rec" style="padding:5px 10px;border-radius:10px;border:1.5px solid #0284c7;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;">🎙️ القارئ يقرأ</button>
+              <button type="button" id="ar-mod-reader-tch" style="padding:5px 10px;border-radius:10px;border:1.5px solid #bae6fd;background:#fff;color:#0369a1;font-weight:800;cursor:pointer;">👩‍🏫 المعلم يقرأ</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end;">
+            <div>
+              <label style="font-weight:800;font-size:11.5px;color:#0369a1;display:block;">📚 المصحف المرفوع</label>
+              <select id="ar-mod-book" style="width:100%;padding:6px 8px;border-radius:10px;border:1.5px solid #bae6fd;font-weight:800;">
+                ${mushafBooks.length
+                  ? mushafBooks.map((b) => `<option value="${escRec(b.id)}">${escRec(b.title)} (${Number(b.numPages) || 1} ص)</option>`).join('')
+                  : '<option value="">لا يوجد مصحف مرفوع بعد — افتحي المكتبة لرفعه</option>'}
+              </select>
+            </div>
+            <div>
+              <label style="font-weight:800;font-size:11.5px;color:#0369a1;display:block;">من الآية</label>
+              <input id="ar-mod-from" type="number" min="1" max="${maxA}" value="1" style="width:100%;padding:6px;border-radius:10px;border:1.5px solid #bae6fd;font-weight:800;text-align:center;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-weight:800;font-size:11.5px;color:#0369a1;display:block;">إلى الآية</label>
+              <input id="ar-mod-to" type="number" min="1" max="${maxA}" value="${maxA}" style="width:100%;padding:6px;border-radius:10px;border:1.5px solid #bae6fd;font-weight:800;text-align:center;box-sizing:border-box;" />
+            </div>
+            <div>
+              <label style="font-weight:800;font-size:11.5px;color:#0369a1;display:block;">🔁 عدد التكرار (مفتوح 1–100)</label>
+              <input id="ar-mod-rep" type="number" min="1" max="100" value="3" placeholder="1 - 100" style="width:100%;padding:6px;border-radius:10px;border:1.5px solid #bae6fd;font-weight:800;text-align:center;box-sizing:border-box;" />
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+            <button type="button" id="ar-mod-open-mushaf-btn" style="padding:8px 16px;border-radius:12px;border:none;background:linear-gradient(180deg,#ff3d94,#db1d74);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 0 #9d174d;">
+              📖 فتح السورة والآيات داخل المصحف المرفوع ◀
+            </button>
+          </div>
+        </div>
+
+        <div id="ayat-rec-modal-host"></div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+    document.getElementById('ayat-rec-modal-x').onclick = () => bd.remove();
+    bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
+
+    let chosenReaderMode = 'reciter';
+    const recModeBtn = document.getElementById('ar-mod-reader-rec');
+    const tchModeBtn = document.getElementById('ar-mod-reader-tch');
+    const paintModeBtns = () => {
+      if (recModeBtn) {
+        recModeBtn.style.background = chosenReaderMode === 'reciter' ? '#0284c7' : '#fff';
+        recModeBtn.style.color = chosenReaderMode === 'reciter' ? '#fff' : '#0369a1';
+      }
+      if (tchModeBtn) {
+        tchModeBtn.style.background = chosenReaderMode === 'teacher' ? '#0284c7' : '#fff';
+        tchModeBtn.style.color = chosenReaderMode === 'teacher' ? '#fff' : '#0369a1';
+      }
+    };
+    if (recModeBtn) recModeBtn.onclick = () => { chosenReaderMode = 'reciter'; paintModeBtns(); };
+    if (tchModeBtn) tchModeBtn.onclick = () => { chosenReaderMode = 'teacher'; paintModeBtns(); };
+
+    mountPlayerWidget(document.getElementById('ayat-rec-modal-host'), {
+      onSurahChange: (newSurah) => {
+        const mx = SURAH_COUNTS[newSurah - 1] || 7;
+        const fEl = document.getElementById('ar-mod-from');
+        const tEl = document.getElementById('ar-mod-to');
+        if (fEl) { fEl.max = String(mx); fEl.value = '1'; }
+        if (tEl) { tEl.max = String(mx); tEl.value = String(mx); }
+      }
+    });
+
+    const openMushafBtn = document.getElementById('ar-mod-open-mushaf-btn');
+    if (openMushafBtn) {
+      openMushafBtn.onclick = async () => {
+        const bookId = document.getElementById('ar-mod-book')?.value || '';
+        const fromA = Math.max(1, Number(document.getElementById('ar-mod-from')?.value) || 1);
+        const toA = Math.max(fromA, Number(document.getElementById('ar-mod-to')?.value) || fromA);
+        const rep = Math.max(1, Math.min(100, Math.round(Number(document.getElementById('ar-mod-rep')?.value) || 1)));
+        bd.remove();
+        if (global.RNApp && typeof global.RNApp.showView === 'function') global.RNApp.showView('library');
+        else document.getElementById('nav-library-btn')?.click();
+        if (global.AyatLibraryScreen && typeof global.AyatLibraryScreen.openMushafWithReciterConfig === 'function') {
+          await global.AyatLibraryScreen.openMushafWithReciterConfig({
+            bookId,
+            riwayaId: _selectedRiwaya,
+            reciterId: _selectedReciterId,
+            moshafIdx: _selectedMoshafIdx,
+            surahNum: _currentSurah,
+            fromAyah: fromA,
+            toAyah: toA,
+            repeatCount: rep,
+            readerMode: chosenReaderMode
+          });
+        }
+      };
     }
-    mountPlayerWidget(document.getElementById('ayat-rec-modal-host'));
   }
 
   loadPrefs();

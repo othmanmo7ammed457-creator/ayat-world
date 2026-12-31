@@ -329,9 +329,8 @@
   box-shadow: 0 18px 44px rgba(131, 24, 67, 0.16);
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 150px);
-  min-height: 460px;
-  max-height: calc(100dvh - 96px);
+  height: clamp(660px, 88dvh, 960px);
+  min-height: 660px;
   overflow: hidden;
   contain: layout style;
 }
@@ -576,11 +575,11 @@
 .lib-quran-studio {
   background: linear-gradient(135deg, #f5f3ff, #eef9ff);
   border-bottom: 2px solid #bae6fd;
-  padding: 8px 14px;
+  padding: 6px 12px;
   display: grid;
-  gap: 8px;
+  gap: 6px;
   flex: 0 0 auto;
-  max-height: 220px;
+  max-height: 175px;
   overflow-y: auto;
 }
 
@@ -642,20 +641,20 @@
 .lib-quran-ayah-ribbon {
   width: 100%;
   max-width: 960px;
-  margin: 0 auto 10px;
+  margin: 0 auto 6px;
   background: rgba(255, 255, 255, 0.96);
   border: 2px solid #bae6fd;
-  border-radius: 18px;
-  padding: 10px 14px;
+  border-radius: 14px;
+  padding: 6px 12px;
   font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
-  font-size: 1.24rem;
-  line-height: 2.05;
+  font-size: 1.06rem;
+  line-height: 1.75;
   color: #0f172a;
   text-align: justify;
-  max-height: 155px;
+  max-height: 92px;
   overflow-y: auto;
   flex: 0 0 auto;
-  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.12);
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.12);
 }
 
 .lib-ayah-span {
