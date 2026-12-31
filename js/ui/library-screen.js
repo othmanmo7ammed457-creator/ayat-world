@@ -65,8 +65,11 @@
   let _surahWindowsKey = '';
   let _lastSeekingGuardAt = 0;
   let _pageTextCache = new Map();
+  let _surahPageCache = new Map();
   let _renderedPages = new Set();
   let _renderQueueRunning = false;
+  let _queuedRenderPage = null;
+  let _queuedZoomChanged = false;
   let _pageAspectRatio = 1.414;
   let _pagePdfWidth = 612;
   let _scrollSyncRaf = 0;
@@ -364,13 +367,138 @@
 
   function normArText(str) {
     return String(str || '')
+      .normalize('NFKC')
       .replace(/\u0640/g, '')
-      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/[أإآٱٲٳٵ]/g, 'ا')
+      .replace(/[ؤ]/g, 'و')
+      .replace(/[ئ]/g, 'ي')
       .replace(/ى/g, 'ي')
       .replace(/ة/g, 'ه')
+      .replace(/[﴿﴾۝۞،؛؟ـ«»]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+  }
+
+  async function getNormalizedPageText(pageNum) {
+    if (!_pdfDoc || pageNum < 1 || pageNum > _pdfDoc.numPages) return { items: [], fullNorm: '' };
+    let cached = _pageTextCache.get(pageNum);
+    if (cached && cached.fullNorm !== undefined) return cached;
+    try {
+      const page = await _pdfDoc.getPage(pageNum);
+      const txtContent = await page.getTextContent().catch(() => null);
+      const items = txtContent && Array.isArray(txtContent.items) ? txtContent.items : [];
+      const joined = items.map((it) => it.str || '').join(' ');
+      const fullNorm = normArText(joined);
+      const rec = { items, fullNorm };
+      _pageTextCache.set(pageNum, rec);
+      return rec;
+    } catch (_e) {
+      return { items: [], fullNorm: '' };
+    }
+  }
+
+  function buildAyahMatchTokens(ayahText) {
+    const tokens = normArText(ayahText).split(' ').filter((w) => w.length >= 2);
+    return tokens;
+  }
+
+  function textMatchesAyah(fullNorm, ayahText) {
+    if (!fullNorm || !ayahText) return false;
+    const words = buildAyahMatchTokens(ayahText);
+    if (!words.length) return false;
+    const revWords = words.map((w) => w.split('').reverse().join(''));
+    let hits = 0;
+    let revHits = 0;
+    const sample = words.slice(0, 6);
+    for (let i = 0; i < sample.length; i++) {
+      if (fullNorm.includes(sample[i])) hits += 1;
+      if (fullNorm.includes(revWords[i])) revHits += 1;
+    }
+    const need = sample.length >= 3 ? Math.ceil(sample.length * 0.65) : sample.length;
+    return hits >= need || revHits >= need;
+  }
+
+  async function locateUploadedPdfPageForAyah(surahNum, ayahNum) {
+    if (!_pdfDoc) return 1;
+    const maxP = _pdfDoc.numPages;
+    const sObj = global.RNQuran && global.RNQuran.getSurah ? global.RNQuran.getSurah(surahNum) : null;
+    const targetAyahObj = sObj && Array.isArray(sObj.ayahs)
+      ? (sObj.ayahs[Math.max(0, Math.min(sObj.ayahs.length - 1, Number(ayahNum || 1) - 1))] || sObj.ayahs[0])
+      : null;
+
+    // 1. Check baseline estimate from calibrated offset, PDF outline, or proportional page count in HER uploaded PDF
+    const baselinePage = resolvePdfPageForAyah(surahNum, ayahNum);
+    const cacheKey = `${_currentBook ? _currentBook.id : 'doc'}:${surahNum}:${ayahNum}`;
+    if (_surahPageCache.has(cacheKey)) {
+      return Math.max(1, Math.min(maxP, _surahPageCache.get(cacheKey)));
+    }
+
+    // 2. If HER uploaded PDF has a text layer, scan around baseline + proportional Mushaf position to find the exact Ayah text directly inside HER PDF!
+    const probeSample = await getNormalizedPageText(baselinePage);
+    if (targetAyahObj && probeSample.fullNorm.length > 15 && textMatchesAyah(probeSample.fullNorm, targetAyahObj.t)) {
+      _surahPageCache.set(cacheKey, baselinePage);
+      return baselinePage;
+    }
+
+    // Check if the uploaded PDF contains searchable Arabic text on nearby/cover pages
+    const stdP = getStdPageForAyah(surahNum, ayahNum);
+    const propPage = Math.max(1, Math.min(maxP, Math.round(((stdP - 1) / 603) * Math.max(1, maxP - 1)) + 1));
+    const candidatePages = [];
+    const seen = new Set();
+    const pushCand = (p) => {
+      if (p >= 1 && p <= maxP && !seen.has(p)) {
+        seen.add(p);
+        candidatePages.push(p);
+      }
+    };
+    pushCand(baselinePage);
+    pushCand(propPage);
+    for (let d = 1; d <= 12; d++) {
+      pushCand(baselinePage + d);
+      pushCand(baselinePage - d);
+      pushCand(propPage + d);
+      pushCand(propPage - d);
+    }
+
+    const sMeta = global.RNQuran && global.RNQuran.getSurahMeta ? global.RNQuran.getSurahMeta(surahNum) : null;
+    const surahNameNorm = sMeta ? normArText(sMeta.shortName || sMeta.name || '') : '';
+    let hasAnyArabicText = /[\u0600-\u06FF]/.test(probeSample.fullNorm);
+    let surahHeaderFallback = null;
+
+    if (targetAyahObj) {
+      for (const p of candidatePages) {
+        const pt = await getNormalizedPageText(p);
+        if (!pt.fullNorm) continue;
+        if (/[\u0600-\u06FF]/.test(pt.fullNorm)) hasAnyArabicText = true;
+        if (textMatchesAyah(pt.fullNorm, targetAyahObj.t)) {
+          _surahPageCache.set(cacheKey, p);
+          return p;
+        }
+        if (ayahNum <= 3 && !surahHeaderFallback && surahNameNorm && (pt.fullNorm.includes('سوره ' + surahNameNorm) || pt.fullNorm.includes(surahNameNorm))) {
+          surahHeaderFallback = p;
+        }
+      }
+    }
+
+    if (surahHeaderFallback) {
+      _surahPageCache.set(cacheKey, surahHeaderFallback);
+      return surahHeaderFallback;
+    }
+
+    // Also scan full book sparsely if text-based PDF has large non-standard intro pages
+    if (hasAnyArabicText && targetAyahObj && maxP <= 700) {
+      for (let p = 1; p <= maxP; p++) {
+        if (seen.has(p)) continue;
+        const pt = await getNormalizedPageText(p);
+        if (pt.fullNorm && textMatchesAyah(pt.fullNorm, targetAyahObj.t)) {
+          _surahPageCache.set(cacheKey, p);
+          return p;
+        }
+      }
+    }
+
+    return baselinePage;
   }
 
   function looksLikeMushafBook(book) {
@@ -414,20 +542,20 @@
     const names = (global.AyatReciters && global.AyatReciters.SURAH_NAMES_AR) || [];
     const rawName = names[surahNum - 1];
     if (!rawName) return null;
-    const targetNorm = normArText(rawName);
+    const targetNorm = normArText(rawName).replace(/^سوره\s+/, '');
     const idx = outline.findIndex((o) => {
-      const t = normArText(o.title || '').replace(/^سوره\s+/, '');
-      return t === targetNorm || t.includes(targetNorm);
+      const t = normArText(o.title || '').replace(/^\d+[\s.\-:]*/, '').replace(/^سوره\s+/, '').trim();
+      return t === targetNorm || (targetNorm.length >= 2 && t.includes(targetNorm));
     });
     if (idx < 0) return null;
     const startPage = Math.max(1, Number(outline[idx].page) || 1);
     let endPage = Number(book.numPages || startPage);
     if (surahNum < 114) {
       const nextRaw = names[surahNum];
-      const nextNorm = nextRaw ? normArText(nextRaw) : '';
+      const nextNorm = nextRaw ? normArText(nextRaw).replace(/^سوره\s+/, '') : '';
       const nextOutline = outline.slice(idx + 1).find((o) => {
-        const t = normArText(o.title || '').replace(/^سوره\s+/, '');
-        return nextNorm && (t === nextNorm || t.includes(nextNorm));
+        const t = normArText(o.title || '').replace(/^\d+[\s.\-:]*/, '').replace(/^سوره\s+/, '').trim();
+        return nextNorm && (t === nextNorm || (nextNorm.length >= 2 && t.includes(nextNorm)));
       }) || outline[idx + 1];
       if (nextOutline && Number(nextOutline.page) >= startPage) {
         endPage = Math.max(startPage, Number(nextOutline.page));
@@ -486,7 +614,12 @@
       }
     }
     const stdP = getStdPageForAyah(surahNum, ayahNum);
-    const mapped = stdP + Number(_qState.pageOffset || 0);
+    const off = Number(_qState.pageOffset || 0);
+    if (savedCustomOff === null && maxP > 20 && (maxP < 580 || maxP > 640)) {
+      const prop = Math.round(((stdP - 1) / 603) * Math.max(1, maxP - 1)) + 1 + off;
+      return Math.max(1, Math.min(maxP, prop));
+    }
+    const mapped = stdP + off;
     return Math.max(1, Math.min(maxP, mapped));
   }
 
@@ -750,19 +883,18 @@
     updateQuranStatusLine();
   }
 
-  function setActiveAyah(ayahNum, syncPdfPage = true) {
+  async function setActiveAyah(ayahNum, syncPdfPage = true) {
     const fromA = Math.max(1, Number(_qState.fromAyah) || 1);
     const toA = Math.max(fromA, Number(_qState.toAyah) || fromA);
     _qState.currentAyah = Math.max(fromA, Math.min(toA, Math.round(Number(ayahNum) || fromA)));
-    renderAyahRibbon();
     if (syncPdfPage && _qState.autoFollowPage && _pdfDoc) {
-      const targetPage = resolvePdfPageForAyah(_qState.surahNum, _qState.currentAyah);
+      const targetPage = await locateUploadedPdfPageForAyah(_qState.surahNum, _qState.currentAyah);
       if (targetPage !== _currentPage) {
-        goToPage(targetPage);
+        await goToPage(targetPage);
         return;
       }
     }
-    drawBabyBluePdfHighlight();
+    await drawBabyBluePdfHighlight();
   }
 
   function stepAyahManual(delta) {
@@ -797,9 +929,76 @@
     // Removed standalone text Mushaf ribbon above uploaded PDF per user request; highlight renders directly on PDF canvas.
   }
 
+  function paintTranslucentAyahRows(ctx, rows, isActive) {
+    ctx.fillStyle = isActive ? 'rgba(137, 207, 240, 0.17)' : 'rgba(186, 230, 253, 0.08)';
+    ctx.strokeStyle = isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(56, 189, 248, 0.16)';
+    ctx.lineWidth = isActive ? 1.2 : 0.8;
+    for (const row of rows) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(row.x - 4, row.y - 2, row.w + 8, row.h + 4, 8);
+      else ctx.rect(row.x - 4, row.y - 2, row.w + 8, row.h + 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  function findAyahRowsInTextItems(items, vp, ayahText) {
+    const words = buildAyahMatchTokens(ayahText);
+    if (words.length < 2 || !Array.isArray(items) || !items.length) return null;
+    const revWords = words.map((w) => w.split('').reverse().join(''));
+    const mapped = items.map((it) => {
+      const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+      const h = Math.max(14, Math.hypot(tx[2], tx[3]) || ((it.height || 14) * vp.scale));
+      const w = Math.max(18, (it.width || 24) * vp.scale);
+      const nm = normArText(it.str || '');
+      return { norm: nm, revNorm: nm.split('').reverse().join(''), x: tx[4], y: tx[5] - h * 0.85, w, h };
+    });
+
+    let bestScore = 0;
+    let bestSpan = null;
+    const winLen = Math.min(mapped.length, Math.max(words.length + 6, Math.round(words.length * 1.9)));
+    for (let i = 0; i < mapped.length; i++) {
+      const nm0 = mapped[i].norm;
+      if (!nm0) continue;
+      const headMatch = words.some((w) => nm0.includes(w) || w.includes(nm0)) || revWords.some((rw) => nm0.includes(rw) || rw.includes(nm0));
+      if (!headMatch) continue;
+      let score = 0;
+      let endIdx = i;
+      for (let j = i; j < Math.min(mapped.length, i + winLen); j++) {
+        const nm = mapped[j].norm;
+        if (!nm) continue;
+        if (words.some((w) => nm.includes(w) || w.includes(nm)) || revWords.some((rw) => nm.includes(rw) || rw.includes(nm))) {
+          score += Math.min(6, nm.length);
+          endIdx = j;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestSpan = mapped.slice(i, endIdx + 1).filter((it) => it.norm);
+      }
+    }
+    if (!bestSpan || bestSpan.length < 2) return null;
+
+    const rows = [];
+    bestSpan.forEach((r) => {
+      const existing = rows.find((row) => Math.abs(row.y - r.y) < r.h * 0.65);
+      if (existing) {
+        const minX = Math.min(existing.x, r.x);
+        const maxX = Math.max(existing.x + existing.w, r.x + r.w);
+        existing.x = minX;
+        existing.w = maxX - minX;
+        existing.y = Math.min(existing.y, r.y);
+        existing.h = Math.max(existing.h, r.h);
+      } else {
+        rows.push({ ...r });
+      }
+    });
+    return rows;
+  }
+
   async function drawBabyBluePdfHighlight() {
     if (!_pdfDoc) return;
-    const expectedPage = _qState.studioOpen ? resolvePdfPageForAyah(_qState.surahNum, _qState.currentAyah) : _currentPage;
+    const expectedPage = _qState.studioOpen ? await locateUploadedPdfPageForAyah(_qState.surahNum, _qState.currentAyah) : _currentPage;
     const targetSlot = document.querySelector(`.lib-page-slot[data-page="${expectedPage}"]`)
       || document.querySelector(`.lib-page-slot[data-page="${_currentPage}"]`);
     const slotCanvas = targetSlot ? targetSlot.querySelector('.lib-slot-canvas') : document.getElementById('lib-pdf-canvas');
@@ -834,79 +1033,32 @@
     const ayahObj = sObj && sObj.ayahs ? sObj.ayahs[_qState.currentAyah - 1] : null;
     if (!ayahObj) return;
 
-    // 1. Try contiguous sliding-window PDF text-layer bounding boxes if Mushaf PDF has Unicode Arabic text
+    // 1. Exact Unicode/NFKC text-layer highlight directly on the uploaded Mushaf PDF page
     try {
-      let txtContent = _pageTextCache.get(activePageNum);
-      const page = await _pdfDoc.getPage(activePageNum);
-      if (!txtContent) {
-        txtContent = await page.getTextContent().catch(() => null);
-        if (txtContent) _pageTextCache.set(activePageNum, txtContent);
-      }
-      if (txtContent && Array.isArray(txtContent.items) && txtContent.items.length > 5) {
+      const pt = await getNormalizedPageText(activePageNum);
+      if (pt && Array.isArray(pt.items) && pt.items.length > 5) {
+        const page = await _pdfDoc.getPage(activePageNum);
         const vp = page.getViewport({ scale: cssW / Math.max(1, page.getViewport({ scale: 1 }).width) });
-        const words = normArText(ayahObj.t).split(' ').filter((w) => w.length >= 2);
-        const items = txtContent.items.map((it) => {
-          const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
-          const h = Math.max(14, Math.hypot(tx[2], tx[3]) || ((it.height || 14) * vp.scale));
-          const w = Math.max(18, (it.width || 24) * vp.scale);
-          return { norm: normArText(it.str || ''), x: tx[4], y: tx[5] - h * 0.85, w, h };
-        });
-
-        let bestSpan = null;
-        if (words.length >= 2) {
-          let bestScore = 0;
-          const winLen = Math.min(items.length, Math.max(words.length + 6, Math.round(words.length * 1.9)));
-          for (let i = 0; i < items.length; i++) {
-            if (!items[i].norm || !words.some((w) => items[i].norm.includes(w) || w.includes(items[i].norm))) continue;
-            let score = 0;
-            let endIdx = i;
-            for (let j = i; j < Math.min(items.length, i + winLen); j++) {
-              const nm = items[j].norm;
-              if (!nm) continue;
-              if (words.some((w) => nm.includes(w) || w.includes(nm))) {
-                score += Math.min(6, nm.length);
-                endIdx = j;
-              }
-            }
-            if (score > bestScore) {
-              bestScore = score;
-              bestSpan = items.slice(i, endIdx + 1).filter((it) => it.norm);
-            }
+        const fromA = Math.max(1, Number(_qState.fromAyah) || 1);
+        const toA = Math.max(fromA, Number(_qState.toAyah) || fromA);
+        if (toA > fromA && (toA - fromA) <= 25) {
+          for (let aNum = fromA; aNum <= toA; aNum++) {
+            if (aNum === _qState.currentAyah) continue;
+            const rAyah = sObj.ayahs[aNum - 1];
+            if (!rAyah) continue;
+            const rangeRows = findAyahRowsInTextItems(pt.items, vp, rAyah.t);
+            if (rangeRows && rangeRows.length) paintTranslucentAyahRows(ctx, rangeRows, false);
           }
         }
-
-        if (bestSpan && bestSpan.length >= 2) {
-          // Group contiguous rects into clean horizontal row strips
-          const rows = [];
-          bestSpan.forEach((r) => {
-            const existing = rows.find((row) => Math.abs(row.y - r.y) < r.h * 0.65);
-            if (existing) {
-              const minX = Math.min(existing.x, r.x);
-              const maxX = Math.max(existing.x + existing.w, r.x + r.w);
-              existing.x = minX;
-              existing.w = maxX - minX;
-              existing.y = Math.min(existing.y, r.y);
-              existing.h = Math.max(existing.h, r.h);
-            } else {
-              rows.push({ ...r });
-            }
-          });
-          ctx.fillStyle = 'rgba(137, 207, 240, 0.44)'; // Translucent Baby Blue
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
-          ctx.lineWidth = 1.6;
-          for (const row of rows) {
-            ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(row.x - 4, row.y - 2, row.w + 8, row.h + 4, 8);
-            else ctx.rect(row.x - 4, row.y - 2, row.w + 8, row.h + 4);
-            ctx.fill();
-            ctx.stroke();
-          }
+        const activeRows = findAyahRowsInTextItems(pt.items, vp, ayahObj.t);
+        if (activeRows && activeRows.length) {
+          paintTranslucentAyahRows(ctx, activeRows, true);
           return;
         }
       }
     } catch (_e) {}
 
-    // 2. Clean proportional translucent Baby Blue highlight band for image/vector-path Mushaf PDFs
+    // 2. Ultra-transparent soft Baby Blue fallback band for scanned-image Mushaf PDFs (zero text label overlaid)
     let totalOnStdPage = 15;
     let idxOnStdPage = 0;
     let hasSurahHeaderTop = _qState.fromAyah === 1 || ayahObj.n === 1;
@@ -932,23 +1084,19 @@
 
     const marginTop = cssH * (hasSurahHeaderTop ? 0.16 : 0.09);
     const usableH = cssH * (hasSurahHeaderTop ? 0.74 : 0.82);
-    const bandH = Math.max(28, Math.min(56, usableH / Math.max(4, totalOnStdPage)));
+    const bandH = Math.max(24, Math.min(48, usableH / Math.max(4, totalOnStdPage)));
     const bandY = marginTop + (idxOnStdPage / Math.max(1, totalOnStdPage)) * (usableH - bandH);
     const bandX = cssW * 0.08;
     const bandW = cssW * 0.84;
 
-    ctx.fillStyle = 'rgba(137, 207, 240, 0.44)'; // Translucent Baby Blue
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(137, 207, 240, 0.17)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bandX, bandY, bandW, bandH, 10);
+    if (ctx.roundRect) ctx.roundRect(bandX, bandY, bandW, bandH, 9);
     else ctx.rect(bandX, bandY, bandW, bandH);
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = '#0369a1';
-    ctx.font = `bold ${Math.max(11, Math.round(cssW * 0.016))}px Tahoma, Arial, sans-serif`;
-    ctx.fillText(`الآية ${_qState.currentAyah}`, bandX + 8, bandY + bandH * 0.62);
   }
 
   function renderQuranStudioUi() {
@@ -1800,6 +1948,7 @@
       });
       _pdfDoc = await global.AyatDigitalLibrary.openPdfDocument(bytes);
       _pageTextCache.clear();
+      _surahPageCache.clear();
       _currentPage = Math.max(1, Math.min(_pdfDoc.numPages, Number(book.currentPage || 1)));
       document.getElementById('lib-total-pages-lbl').textContent = String(_pdfDoc.numPages);
       const jumpInp = document.getElementById('lib-page-jump-input');
@@ -1829,6 +1978,7 @@
   function closeBookReader() {
     stopQuranAudio(true);
     _pageTextCache.clear();
+    _surahPageCache.clear();
     _renderedPages.clear();
     if (_pdfDoc) {
       if (global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.closePdfDocument === 'function') {
@@ -1933,48 +2083,62 @@
   }
 
   async function ensureVisiblePagesRendered(centerPage, zoomChanged = false) {
-    if (!_pdfDoc || _renderQueueRunning) return;
+    if (!_pdfDoc) return;
+    if (_renderQueueRunning) {
+      _queuedRenderPage = centerPage;
+      _queuedZoomChanged = _queuedZoomChanged || zoomChanged;
+      return;
+    }
     _renderQueueRunning = true;
     try {
-      const stage = document.getElementById('lib-reader-stage');
-      const cssW = getTargetCssWidth(stage);
-      const total = _pdfDoc.numPages;
-      const targets = [centerPage];
-      for (let d = 1; d <= 2; d++) {
-        if (centerPage + d <= total) targets.push(centerPage + d);
-        if (centerPage - d >= 1) targets.push(centerPage - d);
-      }
+      let curCenter = centerPage;
+      let curZoom = zoomChanged;
+      while (_pdfDoc) {
+        _queuedRenderPage = null;
+        _queuedZoomChanged = false;
+        const stage = document.getElementById('lib-reader-stage');
+        const cssW = getTargetCssWidth(stage);
+        const total = _pdfDoc.numPages;
+        const targets = [curCenter];
+        for (let d = 1; d <= 2; d++) {
+          if (curCenter + d <= total) targets.push(curCenter + d);
+          if (curCenter - d >= 1) targets.push(curCenter - d);
+        }
 
-      // Evict far-off canvases on massive books to keep memory steady
-      if (total > 12) {
-        for (const p of Array.from(_renderedPages)) {
-          if (Math.abs(p - centerPage) > 4) {
-            const oldSlot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
-            if (oldSlot) {
-              const oldCv = oldSlot.querySelector('.lib-slot-canvas');
-              if (oldCv && oldCv.id !== 'lib-pdf-canvas') {
-                oldCv.width = 0;
-                oldCv.height = 0;
-                oldCv.remove();
+        // Evict far-off canvases on massive books to keep memory steady
+        if (total > 12) {
+          for (const p of Array.from(_renderedPages)) {
+            if (Math.abs(p - curCenter) > 4) {
+              const oldSlot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
+              if (oldSlot) {
+                const oldCv = oldSlot.querySelector('.lib-slot-canvas');
+                if (oldCv && oldCv.id !== 'lib-pdf-canvas') {
+                  oldCv.width = 0;
+                  oldCv.height = 0;
+                  oldCv.remove();
+                }
+                const ph = oldSlot.querySelector('.lib-page-slot-placeholder');
+                if (ph) ph.style.display = 'flex';
               }
-              const ph = oldSlot.querySelector('.lib-page-slot-placeholder');
-              if (ph) ph.style.display = 'flex';
+              _renderedPages.delete(p);
             }
-            _renderedPages.delete(p);
           }
         }
-      }
 
-      for (const p of targets) {
-        if (!_pdfDoc) break;
-        const slot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
-        const hasCanvas = Boolean(slot && slot.querySelector('.lib-slot-canvas'));
-        if (zoomChanged || !_renderedPages.has(p) || !hasCanvas) {
-          await renderSlotPage(p, cssW);
+        for (const p of targets) {
+          if (!_pdfDoc) break;
+          const slot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
+          const hasCanvas = Boolean(slot && slot.querySelector('.lib-slot-canvas'));
+          if (curZoom || !_renderedPages.has(p) || !hasCanvas) {
+            await renderSlotPage(p, cssW);
+          }
         }
+        assignActiveSlotDomIds(_currentPage);
+        await drawBabyBluePdfHighlight();
+        if (_queuedRenderPage === null) break;
+        curCenter = _queuedRenderPage;
+        curZoom = _queuedZoomChanged;
       }
-      assignActiveSlotDomIds(_currentPage);
-      await drawBabyBluePdfHighlight();
     } finally {
       _renderQueueRunning = false;
     }
