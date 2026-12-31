@@ -1513,7 +1513,24 @@
     });
   }
 
+  function isGamesRemoteMode() {
+    try {
+      const sp = new URLSearchParams((global.location && global.location.search) || '');
+      const raw = String(sp.get('remote') || '').trim();
+      return /^games(?:-u[a-f0-9]{6,16})?$/i.test(raw) ? raw.toLowerCase() : '';
+    } catch (_e) {
+      return '';
+    }
+  }
+
   function renderAuthOverlay(onUnlocked) {
+    if (isGamesRemoteMode()) {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.add('is-student-remote-mode');
+      }
+      if (onUnlocked) onUnlocked();
+      return;
+    }
     ensureGateStyles();
     let wrap = document.getElementById('ayat-gate-backdrop');
     if (wrap) wrap.remove();
@@ -1999,6 +2016,14 @@
   }
 
   async function requireAuth(opts = {}) {
+    if (isGamesRemoteMode()) {
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.add('is-student-remote-mode');
+      }
+      ensureFloatingWhatsAppWidget();
+      if (opts.onReady) opts.onReady();
+      return true;
+    }
     await loadFirebaseIfConfigured();
     if (_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com') {
       const fbUser = _fbAuth.currentUser;
@@ -2157,6 +2182,7 @@
     getCurrentUserSync,
     isUserActive,
     isOwner,
+    isGamesRemoteMode,
     registerEmail,
     loginEmail,
     loginWithGoogle,

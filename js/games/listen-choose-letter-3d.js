@@ -137,6 +137,12 @@
   let _cfg = loadCfg();
   let _screenMode = 'setup'; // 'setup' | 'play' | 'win'
   let _mountId = 'lcl-game-host';
+  let _roundId = 'r_init';
+  let _stateSeq = 0;
+  let _lastAppliedRoundId = '';
+  let _lastAppliedSeq = 0;
+  let _remoteBound = false;
+  let _localAnimatedAnswer = null;
   let _bag = [];
   let _qIdx = 0;
   let _points = 0;
@@ -186,6 +192,80 @@
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
+  }
+
+  function isRemoteStudent() {
+    return Boolean(global.AyatGamesRemote && global.AyatGamesRemote.isStudentMode());
+  }
+
+  function isStudentControlBlocked() {
+    return Boolean(isRemoteStudent() && !global.AyatGamesRemote.isEnabled());
+  }
+
+  function pushRemoteSnapshot(actionTag, extra) {
+    if (isRemoteStudent() || !global.AyatGamesRemote) return;
+    _stateSeq += 1;
+    global.AyatGamesRemote.publishState({
+      roundId: _roundId,
+      seq: _stateSeq,
+      screenMode: _screenMode,
+      cfg: {
+        level: _cfg.level,
+        questionCount: _cfg.questionCount,
+        soundEnabled: _cfg.soundEnabled,
+        selectedLetters: _cfg.selectedLetters.slice()
+      },
+      qIdx: _qIdx,
+      points: _points,
+      correctCount: _correctCount,
+      wrongCount: _wrongCount,
+      questionSolved: _questionSolved,
+      currentTarget: _currentTarget ? { ..._currentTarget } : null,
+      currentChoices: _currentChoices.map((c) => ({ ...c })),
+      actionTag: actionTag || 'sync',
+      actionMeta: extra || null
+    });
+  }
+
+  function remoteLockHtml() {
+    if (!isRemoteStudent()) return '';
+    return `
+      <div id="lcl-remote-lock-overlay" class="lcl-remote-lock-overlay hidden" role="dialog" aria-live="polite">
+        <div class="lcl-remote-lock-card">
+          <div id="lcl-remote-lock-icon" class="lcl-remote-lock-icon">⏳</div>
+          <h3 id="lcl-remote-lock-title">في انتظار سماح المعلمة بالتحكم...</h3>
+          <p id="lcl-remote-lock-desc">سيتم فتح اللعبة تلقائياً على هذا الرابط فور سماح المعلمة بتفعيل الريموت.</p>
+          <div class="lcl-remote-lock-pulse">🔄 نفس الرابط الثابت يعمل تلقائياً — لا تغلق الصفحة</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function updateStudentLockOverlay() {
+    if (!isRemoteStudent() || !global.AyatGamesRemote) return;
+    const st = global.AyatGamesRemote.getStatus();
+    const root = document.querySelector(`#${_mountId} .lcl-root`);
+    const ov = document.getElementById('lcl-remote-lock-overlay');
+    const blocked = !st.enabled;
+    if (root) root.classList.toggle('is-remote-locked', blocked);
+    if (!ov) return;
+    ov.classList.toggle('hidden', !blocked);
+    if (blocked) {
+      stopCurrentSpeechAudio();
+      clearTimeout(_nextPromptTimer);
+      const ico = document.getElementById('lcl-remote-lock-icon');
+      const ttl = document.getElementById('lcl-remote-lock-title');
+      const dsc = document.getElementById('lcl-remote-lock-desc');
+      if (st.hasRemoteState) {
+        if (ico) ico.textContent = '⛔';
+        if (ttl) ttl.textContent = 'تم إيقاف الريموت مؤقتاً بواسطة المعلمة';
+        if (dsc) dsc.textContent = 'التحكم عن بُعد متوقف حالياً — بمجرد أن تسمح المعلمة وتفعّل الريموت ستعود للتحكم فوراً بنفس الرابط.';
+      } else {
+        if (ico) ico.textContent = '⏳';
+        if (ttl) ttl.textContent = 'في انتظار السماح وتفعيل الريموت من المعلمة';
+        if (dsc) dsc.textContent = 'تفتح المعلمة قسم الألعاب وتضغط «السماح وتفعيل الريموت» لتبدأ اللعب من الموبايل أو اللابتوب.';
+      }
+    }
   }
 
   /* =========================================================
@@ -558,12 +638,24 @@
   ========================================================= */
 
   function startNewRound() {
+    if (isStudentControlBlocked()) return;
     clearTimeout(_nextPromptTimer);
     getAudioCtx(); // Synchronous unlock on click!
+    if (isRemoteStudent() && global.AyatGamesRemote) {
+      global.AyatGamesRemote.sendCommand('START_ROUND', {
+        cfg: {
+          level: _cfg.level,
+          questionCount: _cfg.questionCount,
+          selectedLetters: _cfg.selectedLetters.slice()
+        }
+      });
+      return;
+    }
     if (!getActiveLettersPool().length) {
       _cfg.selectedLetters = ARABIC_LETTERS.map((x) => x.ch);
       saveCfg(_cfg);
     }
+    _roundId = 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     _qIdx = 0;
     _points = 0;
     _correctCount = 0;
@@ -581,6 +673,7 @@
     drawNextQuestion();
     render();
     speakCurrentTarget(); // Play immediately inside user-click activation!
+    pushRemoteSnapshot('round-start');
   }
 
   function spawnCarStarBurst(xPos, zPos) {
@@ -605,62 +698,102 @@
     }
   }
 
-  function handleAnswer(choiceKey, choiceIdx) {
-    if (_screenMode !== 'play' || _questionSolved || _carState === 'driving' || !_currentTarget) return;
-    getAudioCtx();
+  function applyCorrectVisuals(choiceIdx) {
     const btns = document.querySelectorAll('.lcl-choice-btn');
     const chosenBtn = btns[choiceIdx];
+    if (chosenBtn) chosenBtn.classList.add('is-correct');
+    const praiseList = ['أحسنت! انطلق!', 'رائع يا بطل!', 'ممتاز! إلى البوابة التالية!'];
+    const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
+    showFeedbackBanner(`⭐ ${praise}`, true);
+    playCarFeedbackAudio('good');
+    const pEl = document.getElementById('lcl-hud-pts');
+    const cEl = document.getElementById('lcl-hud-correct');
+    const tCorEl = document.getElementById('lcl-tbar-correct');
+    const fillEl = document.getElementById('lcl-progress-fill');
+    if (pEl) pEl.textContent = `🏆 النقاط: ${_points}`;
+    if (cEl) cEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (tCorEl) tCorEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (fillEl) fillEl.style.width = `${Math.round(((_qIdx + 1) / Math.max(1, _cfg.questionCount)) * 100)}%`;
+    _carTargetX = LANE_X[choiceIdx] ?? 0;
+    _carState = 'driving';
+    _speedMult = 3.1;
+    spawnCarStarBurst(_carTargetX, _gatesZ + 1.2);
+    if (_gateNodes[choiceIdx] && _gateNodes[choiceIdx].borderMat) {
+      _gateNodes[choiceIdx].borderMat.color.setHex(0xfde047);
+    }
+  }
+
+  function applyWrongVisuals(choiceIdx) {
+    const btns = document.querySelectorAll('.lcl-choice-btn');
+    const chosenBtn = btns[choiceIdx];
+    _carState = 'shaking';
+    _carShakeT = 0.55;
+    if (_gateNodes[choiceIdx]) _gateNodes[choiceIdx].shakeT = 0.55;
+    if (chosenBtn) {
+      chosenBtn.classList.remove('is-wrong');
+      void chosenBtn.offsetWidth;
+      chosenBtn.classList.add('is-wrong');
+    }
+    showFeedbackBanner('حاول مرة أخرى 💪', false);
+    playCarFeedbackAudio('bad');
+    const corEl = document.getElementById('lcl-hud-correct');
+    const wrgEl = document.getElementById('lcl-hud-wrong');
+    const tCorEl = document.getElementById('lcl-tbar-correct');
+    const tWrgEl = document.getElementById('lcl-tbar-wrong');
+    if (corEl) corEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (wrgEl) wrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
+    if (tCorEl) tCorEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (tWrgEl) tWrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
+  }
+
+  function handleAnswer(choiceKey, choiceIdx, opts) {
+    if (_screenMode !== 'play' || _questionSolved || _carState === 'driving' || !_currentTarget) return;
+    if (!(opts && opts.fromRemoteState) && isStudentControlBlocked()) return;
+    getAudioCtx();
+
+    if (isRemoteStudent() && !(opts && opts.fromRemoteState) && global.AyatGamesRemote) {
+      const ok = choiceKey === _currentTarget.key;
+      _localAnimatedAnswer = { roundId: _roundId, qIdx: _qIdx, choiceKey, ok };
+      global.AyatGamesRemote.sendCommand('ANSWER', {
+        roundId: _roundId,
+        qIdx: _qIdx,
+        choiceKey,
+        choiceIdx
+      });
+    }
 
     if (choiceKey === _currentTarget.key) {
       _questionSolved = true;
       _correctCount += 1;
       _points += 10;
-      if (chosenBtn) chosenBtn.classList.add('is-correct');
+      applyCorrectVisuals(choiceIdx);
 
-      const praiseList = ['أحسنت! انطلق!', 'رائع يا بطل!', 'ممتاز! إلى البوابة التالية!'];
-      const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
-      showFeedbackBanner(`⭐ ${praise}`, true);
-      playCarFeedbackAudio('good');
-
-      const pEl = document.getElementById('lcl-hud-pts');
-      const cEl = document.getElementById('lcl-hud-correct');
-      const tCorEl = document.getElementById('lcl-tbar-correct');
-      const fillEl = document.getElementById('lcl-progress-fill');
-      if (pEl) pEl.textContent = `🏆 النقاط: ${_points}`;
-      if (cEl) cEl.textContent = `✅ الصحيحة: ${_correctCount}`;
-      if (tCorEl) tCorEl.textContent = `✅ الصحيحة: ${_correctCount}`;
-      if (fillEl) fillEl.style.width = `${Math.round(((_qIdx + 1) / Math.max(1, _cfg.questionCount)) * 100)}%`;
-
-      // Steer & Drive Car right underneath the chosen 3D gate!
-      _carTargetX = LANE_X[choiceIdx] ?? 0;
-      _carState = 'driving';
-      _speedMult = 3.1;
-      spawnCarStarBurst(_carTargetX, _gatesZ + 1.2);
-      if (_gateNodes[choiceIdx] && _gateNodes[choiceIdx].borderMat) {
-        _gateNodes[choiceIdx].borderMat.color.setHex(0xfde047);
-      }
-
-      // Award a star quietly in profile
-      try {
-        if (global.RNProfiles && global.RNStorage) {
-          const ch = global.RNProfiles.getActiveChild();
-          if (ch) {
-            ch.stars = Number(ch.stars || 0) + 1;
-            global.RNStorage.saveState();
-            if (global.RNApp && typeof global.RNApp.refreshTopBar === 'function') {
-              global.RNApp.refreshTopBar();
+      // Award a star quietly in profile (teacher/standalone side)
+      if (!isRemoteStudent()) {
+        try {
+          if (global.RNProfiles && global.RNStorage) {
+            const ch = global.RNProfiles.getActiveChild();
+            if (ch) {
+              ch.stars = Number(ch.stars || 0) + 1;
+              global.RNStorage.saveState();
+              if (global.RNApp && typeof global.RNApp.refreshTopBar === 'function') {
+                global.RNApp.refreshTopBar();
+              }
             }
           }
-        }
-      } catch (_e) {}
+        } catch (_e) {}
+        pushRemoteSnapshot('answer-ok', { choiceKey, choiceIdx, qIdx: _qIdx });
+      }
 
       clearTimeout(_nextPromptTimer);
       _nextPromptTimer = setTimeout(() => {
         if (_screenMode !== 'play') return;
+        if (isRemoteStudent()) return; // Wait for authoritative teacher round progression
         if (_qIdx + 1 >= _cfg.questionCount) {
           _screenMode = 'win';
           playCarFeedbackAudio('win');
           render();
+          pushRemoteSnapshot('win');
         } else {
           _qIdx += 1;
           drawNextQuestion();
@@ -672,30 +805,16 @@
           _gatesTargetZ = -5.2;
           renderPlayUiOnly();
           rebuild3DGates();
+          pushRemoteSnapshot('next-question');
           _nextPromptTimer = setTimeout(() => speakCurrentTarget(), 240);
         }
       }, 1150);
     } else {
       _wrongCount += 1;
-      _carState = 'shaking';
-      _carShakeT = 0.55;
-      if (_gateNodes[choiceIdx]) _gateNodes[choiceIdx].shakeT = 0.55;
-      if (chosenBtn) {
-        chosenBtn.classList.remove('is-wrong');
-        void chosenBtn.offsetWidth;
-        chosenBtn.classList.add('is-wrong');
+      applyWrongVisuals(choiceIdx);
+      if (!isRemoteStudent()) {
+        pushRemoteSnapshot('answer-wrong', { choiceKey, choiceIdx, qIdx: _qIdx });
       }
-      showFeedbackBanner('حاول مرة أخرى 💪', false);
-      playCarFeedbackAudio('bad');
-
-      const corEl = document.getElementById('lcl-hud-correct');
-      const wrgEl = document.getElementById('lcl-hud-wrong');
-      const tCorEl = document.getElementById('lcl-tbar-correct');
-      const tWrgEl = document.getElementById('lcl-tbar-wrong');
-      if (corEl) corEl.textContent = `✅ الصحيحة: ${_correctCount}`;
-      if (wrgEl) wrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
-      if (tCorEl) tCorEl.textContent = `✅ الصحيحة: ${_correctCount}`;
-      if (tWrgEl) tWrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
     }
   }
 
@@ -1206,20 +1325,38 @@
             🚗 انطلق في مغامرة سيارة الحروف الآن!
           </button>
         </div>
+        ${remoteLockHtml()}
       </div>
     `;
 
+    const broadcastCfg = () => {
+      if (!isRemoteStudent()) {
+        saveCfg(_cfg);
+        pushRemoteSnapshot('cfg-update');
+      } else if (global.AyatGamesRemote) {
+        global.AyatGamesRemote.sendCommand('SET_CFG', {
+          cfg: {
+            level: _cfg.level,
+            questionCount: _cfg.questionCount,
+            selectedLetters: _cfg.selectedLetters.slice()
+          }
+        });
+      }
+    };
+
     document.querySelectorAll('#lcl-levels-grid [data-lcl-level]').forEach((btn) => {
       btn.onclick = () => {
+        if (isStudentControlBlocked()) return;
         _cfg.level = btn.getAttribute('data-lcl-level');
-        saveCfg(_cfg);
         document.querySelectorAll('#lcl-levels-grid [data-lcl-level]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        broadcastCfg();
       };
     });
 
     document.getElementById('lcl-qcount-sel').onchange = (e) => {
+      if (isStudentControlBlocked()) return;
       _cfg.questionCount = Math.max(3, Number(e.target.value) || 8);
-      saveCfg(_cfg);
+      broadcastCfg();
     };
 
     document.getElementById('lcl-setup-sound-btn').onclick = () => {
@@ -1231,12 +1368,13 @@
 
     document.querySelectorAll('[data-noor-group]').forEach((btn) => {
       btn.onclick = () => {
+        if (isStudentControlBlocked()) return;
         const gid = btn.getAttribute('data-noor-group');
         const g = NOOR_GROUPS.find((x) => x.id === gid);
         if (g) {
           _cfg.selectedLetters = g.chars.slice();
-          saveCfg(_cfg);
           render();
+          broadcastCfg();
           if (_cfg.soundEnabled && g.chars.length) {
             playTargetPhoneme({ letterCh: g.chars[0], form: 'fatha' });
           }
@@ -1245,13 +1383,15 @@
     });
 
     document.getElementById('lcl-btn-clear').onclick = () => {
+      if (isStudentControlBlocked()) return;
       _cfg.selectedLetters = ['أ'];
-      saveCfg(_cfg);
       render();
+      broadcastCfg();
     };
 
     document.querySelectorAll('#lcl-letters-grid [data-lcl-ch]').forEach((btn) => {
       btn.onclick = () => {
+        if (isStudentControlBlocked()) return;
         getAudioCtx();
         const ch = btn.getAttribute('data-lcl-ch');
         const next = new Set(_cfg.selectedLetters);
@@ -1261,10 +1401,10 @@
           next.add(ch);
         }
         _cfg.selectedLetters = Array.from(next);
-        saveCfg(_cfg);
         btn.classList.toggle('is-selected', next.has(ch));
         const cntEl = document.getElementById('lcl-selected-count');
         if (cntEl) cntEl.textContent = `(المختار: ${next.size})`;
+        broadcastCfg();
         if (_cfg.soundEnabled) {
           playTargetPhoneme({ letterCh: ch, form: 'fatha' });
         }
@@ -1310,7 +1450,7 @@
 
           <div class="lcl-teacher-bar" id="lcl-teacher-bar">
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-              <strong style="font-size:0.86rem;color:#334155;">🎛️ تحكم المعلمة السريع:</strong>
+              <strong style="font-size:0.86rem;color:#334155;">${isRemoteStudent() ? '🎮 تحكم اللعبة عن بُعد:' : '🎛️ تحكم المعلمة السريع:'}</strong>
               <select id="lcl-live-level" class="lcl-select" style="width:auto;padding:5px 10px;font-size:0.84rem;">
                 ${LEVEL_DEFS.map((lv) => `<option value="${lv.id}" ${_cfg.level === lv.id ? 'selected' : ''}>${lv.label}</option>`).join('')}
               </select>
@@ -1327,22 +1467,36 @@
             </div>
           </div>
         </div>
+        ${remoteLockHtml()}
       </div>
     `;
 
     document.getElementById('lcl-hear-btn').onclick = () => {
+      if (isStudentControlBlocked()) return;
       getAudioCtx();
       speakCurrentTarget();
+      if (isRemoteStudent() && global.AyatGamesRemote) {
+        global.AyatGamesRemote.sendCommand('SPEAK_TARGET', {});
+      } else {
+        pushRemoteSnapshot('speak', { at: Date.now() });
+      }
     };
     document.getElementById('lcl-live-level').onchange = (e) => {
+      if (isStudentControlBlocked()) return;
       _cfg.level = LEVEL_DEFS.some((lv) => lv.id === e.target.value) ? e.target.value : 'level1';
-      saveCfg(_cfg);
+      if (!isRemoteStudent()) saveCfg(_cfg);
       startNewRound();
     };
     document.getElementById('lcl-live-qcount').onchange = (e) => {
+      if (isStudentControlBlocked()) return;
       _cfg.questionCount = Math.max(3, Number(e.target.value) || 8);
-      saveCfg(_cfg);
-      renderPlayUiOnly();
+      if (isRemoteStudent() && global.AyatGamesRemote) {
+        global.AyatGamesRemote.sendCommand('SET_CFG', { cfg: { ..._cfg, selectedLetters: _cfg.selectedLetters.slice() } });
+      } else {
+        saveCfg(_cfg);
+        renderPlayUiOnly();
+        pushRemoteSnapshot('cfg-update');
+      }
     };
     document.getElementById('lcl-live-sound-btn').onclick = (e) => {
       getAudioCtx();
@@ -1351,8 +1505,14 @@
       if (_cfg.soundEnabled) speakCurrentTarget();
     };
     document.getElementById('lcl-live-edit-btn').onclick = () => {
+      if (isStudentControlBlocked()) return;
+      if (isRemoteStudent() && global.AyatGamesRemote) {
+        global.AyatGamesRemote.sendCommand('OPEN_SETUP', {});
+        return;
+      }
       _screenMode = 'setup';
       render();
+      pushRemoteSnapshot('setup');
     };
     document.getElementById('lcl-live-restart-btn').onclick = startNewRound;
 
@@ -1425,17 +1585,178 @@
               🔄 إعادة اللعب
             </button>
             <button type="button" id="lcl-win-setup" class="btn-3d btn-sm btn-3d--sky">
-              ⚙️ إعدادات المعلمة
+              ⚙️ ${isRemoteStudent() ? 'تغيير المستوى والحروف' : 'إعدادات المعلمة'}
             </button>
           </div>
         </div>
+        ${remoteLockHtml()}
       </div>
     `;
     document.getElementById('lcl-win-again').onclick = startNewRound;
     document.getElementById('lcl-win-setup').onclick = () => {
+      if (isStudentControlBlocked()) return;
+      if (isRemoteStudent() && global.AyatGamesRemote) {
+        global.AyatGamesRemote.sendCommand('OPEN_SETUP', {});
+        return;
+      }
       _screenMode = 'setup';
       render();
+      pushRemoteSnapshot('setup');
     };
+  }
+
+  function applyRemoteCfgObject(incomingCfg) {
+    if (!incomingCfg || typeof incomingCfg !== 'object') return;
+    if (LEVEL_DEFS.some((lv) => lv.id === incomingCfg.level)) _cfg.level = incomingCfg.level;
+    if (incomingCfg.questionCount) _cfg.questionCount = Math.max(3, Math.min(56, Number(incomingCfg.questionCount) || 8));
+    if (Array.isArray(incomingCfg.selectedLetters) && incomingCfg.selectedLetters.length) {
+      const validSet = new Set(ARABIC_LETTERS.map((x) => x.ch));
+      const clean = incomingCfg.selectedLetters.filter((ch) => validSet.has(ch));
+      if (clean.length) _cfg.selectedLetters = clean;
+    }
+  }
+
+  function applyRemoteSnapshot(msg) {
+    updateStudentLockOverlay();
+    const s = msg && msg.snapshot;
+    if (!s || !isRemoteStudent()) return;
+    if (s.roundId === _lastAppliedRoundId && Number(s.seq) <= _lastAppliedSeq) return;
+    _lastAppliedRoundId = String(s.roundId || '');
+    _lastAppliedSeq = Number(s.seq) || 0;
+
+    const prevMode = _screenMode;
+    const prevRound = _roundId;
+    const prevQIdx = _qIdx;
+    const prevTargetKey = _currentTarget ? _currentTarget.key : '';
+
+    applyRemoteCfgObject(s.cfg);
+    _roundId = String(s.roundId || _roundId);
+    _screenMode = (s.screenMode === 'play' || s.screenMode === 'win') ? s.screenMode : 'setup';
+    _qIdx = Math.max(0, Number(s.qIdx) || 0);
+    _points = Math.max(0, Number(s.points) || 0);
+    _correctCount = Math.max(0, Number(s.correctCount) || 0);
+    _wrongCount = Math.max(0, Number(s.wrongCount) || 0);
+    _questionSolved = Boolean(s.questionSolved);
+    _currentTarget = s.currentTarget ? { ...s.currentTarget } : null;
+    _currentChoices = Array.isArray(s.currentChoices) ? s.currentChoices.map((c) => ({ ...c })) : [];
+
+    if (_screenMode !== 'play') {
+      _localAnimatedAnswer = null;
+      render();
+      return;
+    }
+
+    const qChanged = prevMode !== 'play' || !_scene3d || prevRound !== _roundId || prevQIdx !== _qIdx || prevTargetKey !== (_currentTarget ? _currentTarget.key : '');
+    if (prevMode !== 'play' || !_scene3d) {
+      _localAnimatedAnswer = null;
+      _carState = 'idle';
+      _carZ = 2.6;
+      _carLaneX = 0;
+      _carTargetX = 0;
+      _speedMult = 1.0;
+      _gatesZ = -5.2;
+      _gatesTargetZ = -5.2;
+      render();
+      if (_cfg.soundEnabled && msg.enabled) speakCurrentTarget();
+      return;
+    }
+
+    if (qChanged) {
+      _localAnimatedAnswer = null;
+      _carState = 'idle';
+      _carZ = 2.6;
+      _carTargetX = 0;
+      _speedMult = 1.0;
+      _gatesZ = -21.0;
+      _gatesTargetZ = -5.2;
+      renderPlayUiOnly();
+      rebuild3DGates();
+      updateStudentLockOverlay();
+      if (_cfg.soundEnabled && msg.enabled) {
+        clearTimeout(_nextPromptTimer);
+        _nextPromptTimer = setTimeout(() => speakCurrentTarget(), 180);
+      }
+      return;
+    }
+
+    // Same question status/feedback sync
+    const qEl = document.getElementById('lcl-hud-q');
+    const pEl = document.getElementById('lcl-hud-pts');
+    const cEl = document.getElementById('lcl-hud-correct');
+    const wEl = document.getElementById('lcl-hud-wrong');
+    const tCorEl = document.getElementById('lcl-tbar-correct');
+    const tWrgEl = document.getElementById('lcl-tbar-wrong');
+    const fillEl = document.getElementById('lcl-progress-fill');
+    if (qEl) qEl.textContent = `السؤال ${_qIdx + 1} من ${_cfg.questionCount}`;
+    if (pEl) pEl.textContent = `🏆 النقاط: ${_points}`;
+    if (cEl) cEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (wEl) wEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
+    if (tCorEl) tCorEl.textContent = `✅ الصحيحة: ${_correctCount}`;
+    if (tWrgEl) tWrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
+    if (fillEl) fillEl.style.width = `${Math.round(((_questionSolved ? _qIdx + 1 : _qIdx) / Math.max(1, _cfg.questionCount)) * 100)}%`;
+
+    if (s.actionTag === 'answer-ok' && s.actionMeta) {
+      const matched = Boolean(
+        _localAnimatedAnswer
+        && _localAnimatedAnswer.roundId === _roundId
+        && _localAnimatedAnswer.qIdx === _qIdx
+        && _localAnimatedAnswer.choiceKey === s.actionMeta.choiceKey
+        && _localAnimatedAnswer.ok
+      );
+      if (!matched) applyCorrectVisuals(Number(s.actionMeta.choiceIdx) || 0);
+    } else if (s.actionTag === 'answer-wrong' && s.actionMeta) {
+      const matchedW = Boolean(
+        _localAnimatedAnswer
+        && _localAnimatedAnswer.roundId === _roundId
+        && _localAnimatedAnswer.qIdx === _qIdx
+        && _localAnimatedAnswer.choiceKey === s.actionMeta.choiceKey
+        && !_localAnimatedAnswer.ok
+      );
+      if (!matchedW) applyWrongVisuals(Number(s.actionMeta.choiceIdx) || 0);
+      _localAnimatedAnswer = null;
+    } else if (s.actionTag === 'speak' && msg.enabled) {
+      speakCurrentTarget();
+    }
+    updateStudentLockOverlay();
+  }
+
+  function applyRemoteCommand(cmd) {
+    if (!cmd || !cmd.type || isRemoteStudent()) return;
+    if (!global.AyatGamesRemote || !global.AyatGamesRemote.isEnabled()) return;
+    const p = cmd.payload || {};
+    if (cmd.type === 'ANSWER') {
+      if (_screenMode !== 'play' || Number(p.qIdx) !== _qIdx) return;
+      const idx = Number(p.choiceIdx);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= _currentChoices.length) return;
+      handleAnswer(p.choiceKey, idx, { fromRemoteCommand: true });
+    } else if (cmd.type === 'SPEAK_TARGET') {
+      if (_screenMode === 'play') speakCurrentTarget();
+    } else if (cmd.type === 'SET_CFG') {
+      applyRemoteCfgObject(p.cfg);
+      saveCfg(_cfg);
+      if (_screenMode === 'setup') render();
+      else if (_screenMode === 'play') renderPlayUiOnly();
+      pushRemoteSnapshot('cfg-update');
+    } else if (cmd.type === 'START_ROUND') {
+      if (p.cfg) {
+        applyRemoteCfgObject(p.cfg);
+        saveCfg(_cfg);
+      }
+      startNewRound();
+    } else if (cmd.type === 'OPEN_SETUP') {
+      _screenMode = 'setup';
+      render();
+      pushRemoteSnapshot('setup');
+    }
+  }
+
+  function bindRemoteOnce() {
+    if (_remoteBound || !global.AyatGamesRemote) return;
+    _remoteBound = true;
+    global.AyatGamesRemote.ensureStarted();
+    global.AyatGamesRemote.onCommand(applyRemoteCommand);
+    global.AyatGamesRemote.onState(applyRemoteSnapshot);
+    global.AyatGamesRemote.onStatus(() => updateStudentLockOverlay());
   }
 
   function render() {
@@ -1444,11 +1765,16 @@
     if (_screenMode === 'play') renderPlayView(mount);
     else if (_screenMode === 'win') renderWinView(mount);
     else renderSetupView(mount);
+    updateStudentLockOverlay();
   }
 
   function mountInGamesSection(containerId) {
     if (containerId) _mountId = containerId;
+    bindRemoteOnce();
     render();
+    if (!isRemoteStudent()) {
+      pushRemoteSnapshot('mount');
+    }
   }
 
   global.addEventListener('ayat:sound-changed', (ev) => {
@@ -1465,6 +1791,7 @@
     mountInGamesSection,
     dispose: dispose3DScene,
     startNewRound,
+    pushRemoteSnapshot,
     getStateSnapshot() {
       return {
         gameName: 'car-letters-3d',

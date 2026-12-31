@@ -6,15 +6,23 @@
 
   let _toastTimer = 0;
 
+  function isRemoteStudentMode() {
+    return Boolean(
+      (global.AyatGamesRemote && global.AyatGamesRemote.isStudentMode())
+      || (global.AyatAuthGate && typeof global.AyatAuthGate.isGamesRemoteMode === 'function' && global.AyatAuthGate.isGamesRemoteMode())
+    );
+  }
+
   function showView(viewName) {
+    const targetView = isRemoteStudentMode() ? 'games' : viewName;
     ['start', 'game', 'games', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
-      if (el) el.classList.toggle('hidden', name !== viewName);
+      if (el) el.classList.toggle('hidden', name !== targetView);
     });
-    if (viewName !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
+    if (targetView !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
       global.AyatGamesScreen.disposeGamesSection();
     }
-    if (viewName !== 'whiteboard' && global.WBRewards) {
+    if (targetView !== 'whiteboard' && global.WBRewards) {
       global.WBRewards.stopButterflies();
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -158,6 +166,19 @@
   }
 
   function syncNavAccessUi() {
+    if (isRemoteStudentMode()) {
+      document.body.classList.add('is-student-remote-mode');
+      const userPill = document.getElementById('nav-user-pill');
+      const logoutBtn = document.getElementById('nav-logout-btn');
+      const wbBar = document.getElementById('wb-owner-bar');
+      if (userPill) {
+        userPill.textContent = '📡 وضع تحكم الطالب عن بُعد';
+        userPill.classList.remove('hidden');
+      }
+      if (logoutBtn) logoutBtn.classList.add('hidden');
+      if (wbBar) wbBar.classList.add('hidden');
+      return;
+    }
     if (!global.AyatAuthGate) return;
     global.AyatAuthGate.applyProtectionLocks();
     const owner = global.AyatAuthGate.isOwner();
@@ -208,8 +229,16 @@
     global.RNTeacherPanel.bindEvents();
     global.RNGameShell.bindShellControls();
     refreshTopBar();
-    showView('start');
-    global.RNStartScreen.render();
+    if (isRemoteStudentMode()) {
+      document.body.classList.add('is-student-remote-mode');
+      showView('games');
+      if (global.AyatGamesScreen && typeof global.AyatGamesScreen.refreshGamesSection === 'function') {
+        global.AyatGamesScreen.refreshGamesSection();
+      }
+    } else {
+      showView('start');
+      global.RNStartScreen.render();
+    }
 
       if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
       if (global.AyatAuthGate.getCurrentUserSync && global.AyatAuthGate.getCurrentUserSync()) {
@@ -220,6 +249,13 @@
         onReady: () => {
           syncNavAccessUi();
           refreshTopBar();
+          if (isRemoteStudentMode()) {
+            showView('games');
+            if (global.AyatGamesScreen && typeof global.AyatGamesScreen.refreshGamesSection === 'function') {
+              global.AyatGamesScreen.refreshGamesSection();
+            }
+            return;
+          }
           global.RNStartScreen.render();
           try {
             const sp = new URLSearchParams(global.location ? global.location.search : '');
