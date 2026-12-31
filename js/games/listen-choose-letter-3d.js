@@ -6,8 +6,8 @@
  * - True Three.js 3D Cartoon Street Scene: moving road dashes, green lawns, flowers,
  *   scrolling green trees, floating white clouds, glowing sun, cute 3D pink cartoon car
  *   with spinning 3D wheels & cheerful driver, steering & driving underneath 3 wide 3D road gates!
- * - Real human-recorded Arabic phonetic letter MP3s (MIT licensed bundle in assets/audio/letters/)
- *   + seamless Web Audio buffer splicing for Sukoon & Tanween + Car/Feedback SFX (zero TTS freeze!)
+ * - Dedicated verified clear Arabic phonetic MP3s for every letter across all 7 forms
+ *   (Fatha, Kasra, Damma, Sukoon, Tanween Fath/Kasr/Damm) with Web Audio clarity boost (zero TTS freeze!)
  * - 4 Pedagogical Levels:
  *   1. المستوى الأول: الحروف المتشابهة في السهولة (بصوت الفتحة)
  *   2. المستوى الثاني: جميع الحروف العربية (28 حرفاً كاملة بالصوت الصحيح)
@@ -21,6 +21,7 @@
 
   const LS_CFG_KEY = 'ayat_car_letters_3d_cfg_v2';
   const AUDIO_BASE = 'assets/audio/letters/';
+  const AUDIO_VER = '?v=20261231b';
 
   // Ordered in standard Arabic Hijai order for UI; `audioId` maps explicitly to the verified human MP3s.
   const ARABIC_LETTERS = [
@@ -169,10 +170,13 @@
 
   // Audio Tracking & Decode Cache
   let _localCtx = null;
+  let _audioOutNode = null;
   const _bufferCache = new Map();
   let _activeBufferSources = [];
   let _activeHtmlAudio = null;
   let _audioPlayCount = 0;
+  let _playReqToken = 0;
+  let _nextPromptTimer = 0;
   let _lastAudioInfo = { src: '', mode: 'none', form: '' };
 
   function shuffle(list) {
@@ -201,6 +205,28 @@
       return _localCtx;
     } catch (_e) {
       return null;
+    }
+  }
+
+  function getAudioOutNode(ctx) {
+    if (!ctx) return null;
+    if (_audioOutNode && _audioOutNode.context === ctx) return _audioOutNode;
+    try {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-14, ctx.currentTime);
+      comp.knee.setValueAtTime(12, ctx.currentTime);
+      comp.ratio.setValueAtTime(3.2, ctx.currentTime);
+      comp.attack.setValueAtTime(0.004, ctx.currentTime);
+      comp.release.setValueAtTime(0.14, ctx.currentTime);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(1.18, ctx.currentTime);
+      master.connect(comp);
+      comp.connect(ctx.destination);
+      _audioOutNode = master;
+      return _audioOutNode;
+    } catch (_e) {
+      return ctx.destination;
     }
   }
 
@@ -235,11 +261,16 @@
 
   function warmUpAudioBuffers(lettersList) {
     if (global.location && global.location.protocol === 'file:') return;
-    const subset = (lettersList || ARABIC_LETTERS.slice(0, 6)).slice(0, 12);
-    loadDecodedMp3(`${AUDIO_BASE}01_f.mp3`);
-    loadDecodedMp3(`${AUDIO_BASE}25_f.mp3`);
+    const subset = (lettersList || ARABIC_LETTERS.slice(0, 8)).slice(0, 14);
+    const suffixes = _cfg.level === 'level4'
+      ? ['s', 'tf', 'tk', 'td']
+      : _cfg.level === 'level3'
+        ? ['f', 'k', 'd']
+        : ['f'];
     subset.forEach((l) => {
-      loadDecodedMp3(`${AUDIO_BASE}${l.audioId}_f.mp3`);
+      suffixes.forEach((sfx) => {
+        loadDecodedMp3(`${AUDIO_BASE}${l.audioId}_${sfx}.mp3${AUDIO_VER}`);
+      });
     });
   }
 
@@ -328,9 +359,9 @@
     const safeDur = Math.max(0.05, Math.min(durationSec || buffer.duration, buffer.duration - safeOffset));
 
     gain.gain.setValueAtTime(0.0001, atTimeSec);
-    gain.gain.linearRampToValueAtTime(1.0, atTimeSec + Math.max(0.012, fadeInSec || 0.018));
+    gain.gain.linearRampToValueAtTime(1.0, atTimeSec + Math.max(0.004, fadeInSec || 0.006));
     if (fadeOutSec > 0) {
-      gain.gain.setValueAtTime(1.0, Math.max(atTimeSec + 0.02, atTimeSec + safeDur - fadeOutSec));
+      gain.gain.setValueAtTime(1.0, Math.max(atTimeSec + 0.015, atTimeSec + safeDur - fadeOutSec));
       gain.gain.linearRampToValueAtTime(0.0001, atTimeSec + safeDur);
     }
 
@@ -343,92 +374,52 @@
     } else {
       src.connect(gain);
     }
-    gain.connect(ctx.destination);
+    gain.connect(getAudioOutNode(ctx) || ctx.destination);
     src.start(atTimeSec, safeOffset, safeDur);
     _activeBufferSources.push(src);
     return safeDur;
+  }
+
+  function resolveFormSuffix(form) {
+    if (form === 'kasra') return 'k';
+    if (form === 'damma') return 'd';
+    if (form === 'sukun') return 's';
+    if (form === 'tanF') return 'tf';
+    if (form === 'tanK') return 'tk';
+    if (form === 'tanD') return 'td';
+    return 'f';
   }
 
   async function playTargetPhoneme(item) {
     if (!item || !_cfg.soundEnabled) return;
     const meta = LETTER_MAP.get(item.letterCh) || ARABIC_LETTERS[0];
     const form = item.form || 'fatha';
-    const suffix = form === 'kasra' || form === 'tanK' ? 'k' : form === 'damma' || form === 'tanD' ? 'd' : 'f';
-    const primaryUrl = `${AUDIO_BASE}${meta.audioId}_${suffix}.mp3`;
+    const suffix = resolveFormSuffix(form);
+    const primaryUrl = `${AUDIO_BASE}${meta.audioId}_${suffix}.mp3${AUDIO_VER}`;
 
+    const myToken = ++_playReqToken;
     _audioPlayCount += 1;
     const ctx = getAudioCtx();
     stopCurrentSpeechAudio();
+    _lastAudioInfo = { src: primaryUrl, mode: 'mp3', form };
 
-    // Level 1, 2, 3: pure untouched MIT human MP3 for the letter + Fatha/Kasra/Damma!
-    if (form === 'fatha' || form === 'kasra' || form === 'damma') {
-      _lastAudioInfo = { src: primaryUrl, mode: 'mp3', form };
-      const buf = await loadDecodedMp3(primaryUrl);
-      if (buf && ctx) {
-        if (ctx.state === 'suspended') {
-          try { await ctx.resume(); } catch (_e) {}
-        }
-        try {
-          scheduleDecodedSlice(ctx, buf, 0, buf.duration, ctx.currentTime + 0.01, 0.008, 0.02, 0);
-          return;
-        } catch (_e) {}
-      }
-      const played = await playHtmlAudioFile(primaryUrl, 0);
-      if (!played) {
-        _lastAudioInfo = { src: primaryUrl, mode: 'webaudio-fallback', form };
-        playFormantFallback(item);
-      }
-      return;
-    }
-
-    // Level 4A — Sukoon (e.g. أَبْ / أَسْ / أَمْ): join human "أَ" (01_f) + consonant hold from target letter MP3
-    if (form === 'sukun') {
-      const aUrl = `${AUDIO_BASE}01_f.mp3`;
-      const consUrl = `${AUDIO_BASE}${meta.audioId}_f.mp3`;
-      _lastAudioInfo = { src: `${aUrl}+${consUrl}`, mode: 'mp3-splice', form };
-
-      const [bufA, bufC] = await Promise.all([loadDecodedMp3(aUrl), loadDecodedMp3(consUrl)]);
-      if (bufA && bufC && ctx) {
-        if (ctx.state === 'suspended') {
-          try { await ctx.resume(); } catch (_e) {}
-        }
-        try {
-          const t0 = ctx.currentTime + 0.015;
-          const aLen = Math.min(0.21, bufA.duration * 0.62);
-          scheduleDecodedSlice(ctx, bufA, 0.02, aLen, t0, 0.01, 0.035, 0);
-
-          const consHold = meta.sType === 'fric' || meta.sType === 'nasal' ? 0.165 : meta.sType === 'liq' ? 0.15 : 0.125;
-          const t1 = t0 + aLen - 0.025;
-          scheduleDecodedSlice(ctx, bufC, 0.01, consHold, t1, 0.015, 0.045, 0);
-          return;
-        } catch (_e) {}
-      }
-      const ok = await playHtmlAudioFile(consUrl, 190);
-      if (!ok) {
-        _lastAudioInfo = { src: consUrl, mode: 'webaudio-fallback', form };
-        playFormantFallback(item);
-      }
-      return;
-    }
-
-    // Level 4B — Tanween (بًا / بٍ / بٌ): join base vowel human MP3 + soft nasal /n/ coda from 25_f (na)
-    const nasalUrl = `${AUDIO_BASE}25_f.mp3`;
-    _lastAudioInfo = { src: `${primaryUrl}+${nasalUrl}`, mode: 'mp3-splice', form };
-    const [bufBase, bufN] = await Promise.all([loadDecodedMp3(primaryUrl), loadDecodedMp3(nasalUrl)]);
-    if (bufBase && bufN && ctx) {
+    // Play the dedicated, verified native Arabic phoneme MP3 (Fatha, Kasra, Damma, Sukoon, or Tanween)
+    const buf = await loadDecodedMp3(primaryUrl);
+    if (myToken !== _playReqToken) return;
+    if (buf && ctx) {
       if (ctx.state === 'suspended') {
         try { await ctx.resume(); } catch (_e) {}
       }
+      if (myToken !== _playReqToken) return;
       try {
-        const t0 = ctx.currentTime + 0.015;
-        const baseHold = Math.min(0.27, bufBase.duration * 0.72);
-        scheduleDecodedSlice(ctx, bufBase, 0.01, baseHold, t0, 0.01, 0.04, 0);
-        scheduleDecodedSlice(ctx, bufN, 0.02, 0.155, t0 + baseHold - 0.035, 0.028, 0.085, 780);
+        scheduleDecodedSlice(ctx, buf, 0, buf.duration, ctx.currentTime + 0.01, 0.004, 0.014, 0);
         return;
       } catch (_e) {}
     }
-    const ok = await playHtmlAudioFile(primaryUrl, 0);
-    if (!ok) {
+
+    const played = await playHtmlAudioFile(primaryUrl, 0);
+    if (myToken !== _playReqToken) return;
+    if (!played) {
       _lastAudioInfo = { src: primaryUrl, mode: 'webaudio-fallback', form };
       playFormantFallback(item);
     }
@@ -449,19 +440,19 @@
           const now = ctx.currentTime;
           const eng = ctx.createOscillator();
           const gain = ctx.createGain();
-          eng.type = 'sawtooth';
-          eng.frequency.setValueAtTime(115, now);
-          eng.frequency.exponentialRampToValueAtTime(245, now + 0.36);
+          eng.type = 'triangle';
+          eng.frequency.setValueAtTime(140, now);
+          eng.frequency.exponentialRampToValueAtTime(260, now + 0.22);
           const lp = ctx.createBiquadFilter();
           lp.type = 'lowpass';
-          lp.frequency.value = 460;
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          lp.frequency.value = 520;
+          gain.gain.setValueAtTime(0.025, now);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.24);
           eng.connect(lp);
           lp.connect(gain);
           gain.connect(ctx.destination);
           eng.start(now);
-          eng.stop(now + 0.44);
+          eng.stop(now + 0.26);
         } catch (_e) {}
       };
       if (ctx.state === 'suspended') ctx.resume().then(run).catch(() => {});
@@ -567,6 +558,7 @@
   ========================================================= */
 
   function startNewRound() {
+    clearTimeout(_nextPromptTimer);
     getAudioCtx(); // Synchronous unlock on click!
     if (!getActiveLettersPool().length) {
       _cfg.selectedLetters = ARABIC_LETTERS.map((x) => x.ch);
@@ -662,7 +654,8 @@
         }
       } catch (_e) {}
 
-      setTimeout(() => {
+      clearTimeout(_nextPromptTimer);
+      _nextPromptTimer = setTimeout(() => {
         if (_screenMode !== 'play') return;
         if (_qIdx + 1 >= _cfg.questionCount) {
           _screenMode = 'win';
@@ -679,9 +672,9 @@
           _gatesTargetZ = -5.2;
           renderPlayUiOnly();
           rebuild3DGates();
-          setTimeout(() => speakCurrentTarget(), 120);
+          _nextPromptTimer = setTimeout(() => speakCurrentTarget(), 240);
         }
-      }, 1050);
+      }, 1150);
     } else {
       _wrongCount += 1;
       _carState = 'shaking';
@@ -721,6 +714,8 @@
   ========================================================= */
 
   function dispose3DScene() {
+    clearTimeout(_nextPromptTimer);
+    stopCurrentSpeechAudio();
     if (_rafId) {
       global.cancelAnimationFrame(_rafId);
       _rafId = 0;
