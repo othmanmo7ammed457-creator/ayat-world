@@ -8,6 +8,17 @@
 
   let _mounted = false;
   let _statusBound = false;
+  let _remotePanelOpen = false;
+  let _outsideBound = false;
+
+  function setRemotePanelOpen(nextOpen) {
+    _remotePanelOpen = Boolean(nextOpen);
+    const bar = document.getElementById('games-remote-bar');
+    const orb = document.getElementById('games-remote-fab-btn');
+    if (bar) bar.classList.toggle('hidden', !_remotePanelOpen);
+    if (orb) orb.setAttribute('aria-expanded', _remotePanelOpen ? 'true' : 'false');
+    if (orb) orb.classList.toggle('is-open', _remotePanelOpen);
+  }
 
   function renderRemoteStatusUi(st) {
     const r = global.AyatGamesRemote;
@@ -20,9 +31,17 @@
       remoteUrl: ''
     };
     const isStu = Boolean(status.isStudent);
+    const orbWrap = document.getElementById('games-remote-orb-wrap');
+    const orbBtn = document.getElementById('games-remote-fab-btn');
     const tBar = document.getElementById('games-remote-bar');
     const sBar = document.getElementById('games-student-remote-bar');
-    if (tBar) tBar.classList.toggle('hidden', isStu);
+    if (orbWrap) orbWrap.classList.toggle('hidden', isStu);
+    if (orbBtn) {
+      orbBtn.classList.toggle('is-enabled', Boolean(status.enabled));
+      orbBtn.classList.toggle('is-student-online', Boolean(status.studentOnline));
+      orbBtn.setAttribute('title', status.enabled ? 'التحكم عن بُعد (مفعّل)' : 'التحكم عن بُعد (متوقف)');
+    }
+    if (tBar) tBar.classList.toggle('hidden', isStu || !_remotePanelOpen);
     if (sBar) sBar.classList.toggle('hidden', !isStu);
 
     if (!isStu) {
@@ -96,31 +115,39 @@
               <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="سيارة الحروف" style="height:24px;width:auto;" />
               <span>مغامرة سيارة الحروف 3D</span>
             </button>
-          </div>
-        </div>
+            <div id="games-remote-orb-wrap" class="games-remote-orb-wrap ${isStu ? 'hidden' : ''}" dir="rtl">
+              <button type="button" id="games-remote-fab-btn" class="games-remote-orb-btn" aria-expanded="false" aria-controls="games-remote-bar" title="التحكم عن بُعد للطالب">
+                <span class="games-remote-orb-shine" aria-hidden="true"></span>
+                <span class="games-remote-orb-ico" aria-hidden="true">📡</span>
+                <span class="games-remote-orb-dot" aria-hidden="true"></span>
+              </button>
 
-        <!-- لوحة تحكم المعلمة في رابط الريموت الثابت للطالب -->
-        <div id="games-remote-bar" class="games-remote-card ${isStu ? 'hidden' : ''}" dir="rtl">
-          <div class="games-remote-top">
-            <div class="games-remote-head">
-              <strong>📡 رابط التحكم عن بُعد للطالب (يعمل على الموبايل واللابتوب)</strong>
-              <span>هذا الرابط واحد وثابت لا يتغير أبداً — أرسليه للطالب ليتحكم في اللعبة كأنها مفتوحة عنده، ويمكنكِ إيقافه أو السماح به وتفعيله في أي وقت.</span>
-            </div>
-            <div class="games-remote-badges">
-              <span id="games-remote-status-badge" class="games-remote-badge is-off">⛔ الريموت متوقف حالياً</span>
-              <span id="games-remote-student-badge" class="games-remote-badge is-wait">⚪ في انتظار دخول الطالب</span>
-            </div>
-          </div>
+              <!-- لوحة تحكم المعلمة المنبثقة من الدائرة ثلاثية الأبعاد -->
+              <div id="games-remote-bar" class="games-remote-card games-remote-popover hidden" dir="rtl">
+                <div class="games-remote-top">
+                  <div class="games-remote-head">
+                    <strong>📡 رابط التحكم عن بُعد للطالب</strong>
+                    <span>رابط ثابت واحد يعمل على الموبايل واللابتوب.</span>
+                  </div>
+                  <div class="games-remote-badges">
+                    <span id="games-remote-status-badge" class="games-remote-badge is-off">⛔ الريموت متوقف حالياً</span>
+                    <span id="games-remote-student-badge" class="games-remote-badge is-wait">⚪ في انتظار دخول الطالب</span>
+                    <button type="button" id="games-remote-close-btn" class="games-remote-close-x" aria-label="إغلاق">✕</button>
+                  </div>
+                </div>
 
-          <div class="games-remote-actions">
-            <div class="games-remote-link-wrap">
-              <input id="games-remote-url" type="text" readonly dir="ltr" class="games-remote-url-inp" value="${fixedUrl.replace(/"/g, '&quot;')}" aria-label="رابط الريموت الثابت للطالب" />
-              <button type="button" id="games-remote-copy-btn" class="lcl-small-btn games-remote-btn-copy">📋 نسخ الرابط الثابت</button>
-              <button type="button" id="games-remote-wa-btn" class="lcl-small-btn games-remote-btn-wa">💬 إرسال واتساب</button>
-            </div>
-            <div class="games-remote-switch-wrap">
-              <button type="button" id="games-remote-allow-btn" class="games-remote-toggle-btn is-allow">✅ السماح وتفعيل الريموت</button>
-              <button type="button" id="games-remote-stop-btn" class="games-remote-toggle-btn is-stop">⛔ إيقاف الريموت فوراً</button>
+                <div class="games-remote-actions">
+                  <div class="games-remote-link-wrap">
+                    <input id="games-remote-url" type="text" readonly dir="ltr" class="games-remote-url-inp" value="${fixedUrl.replace(/"/g, '&quot;')}" aria-label="رابط الريموت الثابت للطالب" />
+                    <button type="button" id="games-remote-copy-btn" class="lcl-small-btn games-remote-btn-copy">📋 نسخ الرابط الثابت</button>
+                    <button type="button" id="games-remote-wa-btn" class="lcl-small-btn games-remote-btn-wa">💬 إرسال واتساب</button>
+                  </div>
+                  <div class="games-remote-switch-wrap">
+                    <button type="button" id="games-remote-allow-btn" class="games-remote-toggle-btn is-allow">✅ السماح وتفعيل الريموت</button>
+                    <button type="button" id="games-remote-stop-btn" class="games-remote-toggle-btn is-stop">⛔ إيقاف الريموت فوراً</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -140,6 +167,27 @@
         global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
       }
     });
+
+    document.getElementById('games-remote-fab-btn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setRemotePanelOpen(!_remotePanelOpen);
+    });
+
+    document.getElementById('games-remote-close-btn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setRemotePanelOpen(false);
+    });
+
+    if (!_outsideBound) {
+      _outsideBound = true;
+      document.addEventListener('click', (ev) => {
+        if (!_remotePanelOpen) return;
+        const wrap = document.getElementById('games-remote-orb-wrap');
+        if (wrap && !wrap.contains(ev.target)) {
+          setRemotePanelOpen(false);
+        }
+      });
+    }
 
     document.getElementById('games-remote-copy-btn')?.addEventListener('click', async () => {
       const inp = document.getElementById('games-remote-url');
