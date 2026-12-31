@@ -11,7 +11,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <script src="js/auth-gate.js?v=20261230w"></script>
+  <script src="js/auth-gate.js?v=20261230y"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
   <style>
     * { box-sizing: border-box; }
@@ -145,6 +145,7 @@
           <select id="ow-user-filter" onchange="refreshOwnerUi()" class="inp" style="width:auto;">
             <option value="all">الكل</option>
             <option value="active">🟢 مفعّل</option>
+            <option value="pending">⏳ معلق / بانتظار السماح</option>
             <option value="stopped">⛔ اشتراك موقوف</option>
             <option value="suspended">🔒 حساب موقوف بالكامل</option>
             <option value="expired">⌛ منتهي الصلاحية</option>
@@ -171,6 +172,7 @@
         <div id="ow-allow-list" style="display:grid;gap:6px;margin-bottom:14px;"></div>
 
         <h4 style="margin:10px 0 6px;">👥 المستخدمون المسجلون (<span id="ow-users-count">0</span>)</h4>
+        <div id="ow-users-msg" class="alert hidden" style="margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;"></div>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>الاسم والإيميل والنوع والواتساب</th><th>الحالة والباقة</th><th>المتبقي</th><th>التحكم</th></tr></thead>
@@ -295,15 +297,60 @@
     </section>
   </main>
 
+  <div id="ow-toast" class="hidden" style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:16px;font-weight:900;font-size:13px;box-shadow:0 12px 28px rgba(0,0,0,0.22);border:2px solid;"></div>
+
   <script>
+    let _owToastTid = 0;
     function showOwAlert(msg, ok) {
       const el = document.getElementById('ow-alert');
-      if (!msg) { el.classList.add('hidden'); return; }
-      el.style.background = ok ? '#ecfdf5' : '#fef2f2';
-      el.style.borderColor = ok ? '#6ee7b7' : '#fca5a5';
-      el.style.color = ok ? '#065f46' : '#991b1b';
-      el.textContent = msg;
-      el.classList.remove('hidden');
+      const toast = document.getElementById('ow-toast');
+      if (!msg) {
+        if (el) el.classList.add('hidden');
+        if (toast) toast.classList.add('hidden');
+        return;
+      }
+      const bg = ok ? '#ecfdf5' : '#fef2f2';
+      const bd = ok ? '#6ee7b7' : '#fca5a5';
+      const fg = ok ? '#065f46' : '#991b1b';
+      if (el) {
+        el.style.background = bg;
+        el.style.borderColor = bd;
+        el.style.color = fg;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+      if (toast) {
+        toast.style.background = bg;
+        toast.style.borderColor = bd;
+        toast.style.color = fg;
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(_owToastTid);
+        _owToastTid = setTimeout(() => toast.classList.add('hidden'), 5500);
+      }
+    }
+    function showOwUsersFeedback(msg, ok, showCloudBtn) {
+      showOwAlert(msg, ok);
+      const box = document.getElementById('ow-users-msg');
+      if (!box) return;
+      if (!msg) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.style.background = ok ? '#ecfdf5' : '#fef2f2';
+      box.style.borderColor = ok ? '#6ee7b7' : '#fca5a5';
+      box.style.color = ok ? '#065f46' : '#991b1b';
+      box.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = msg;
+      box.appendChild(span);
+      if (showCloudBtn) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-violet';
+        b.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+        b.textContent = '☁️ ربط السحابة الآن ليعمل على كل الأجهزة';
+        b.onclick = () => connectOwnerCloudSync();
+        box.appendChild(b);
+      }
+      box.classList.remove('hidden');
     }
     function switchOwTab(t) {
       const isIn = t === 'in';
@@ -425,13 +472,36 @@
       _selectedOwEmail = email;
       refreshOwnerUi();
     }
-    async function owStopSub(email) {
-      try { await AyatAuthGate.adminStopSubscription(email); showOwAlert(`⛔ تم إيقاف اشتراك (${email}) فوراً مع حفظ بياناته.`, true); refreshOwnerUi(); }
-      catch (err) { showOwAlert(err.message, false); }
+    async function owStopSub(email, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        await AyatAuthGate.adminStopSubscription(email);
+        showOwUsersFeedback(`⛔ تم إيقاف اشتراك (${email}) فوراً مع حفظ بياناته.`, true, false);
+        refreshOwnerUi();
+      } catch (err) {
+        showOwUsersFeedback(err.message || 'تعذر إيقاف الاشتراك.', false, false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
-    async function owReactivateSub(email) {
-      try { await AyatAuthGate.adminReactivateSubscription(email); showOwAlert(`✅ تمت إعادة تفعيل اشتراك (${email}).`, true); refreshOwnerUi(); }
-      catch (err) { showOwAlert(err.message, false); }
+    async function owReactivateSub(email, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await AyatAuthGate.adminReactivateSubscription(email);
+        const needCloud = Boolean(!res.cloudSynced && AyatAuthGate.getFirebaseHandles && AyatAuthGate.getFirebaseHandles().db && !AyatAuthGate.isCloudAdminVerified());
+        showOwUsersFeedback(
+          needCloud
+            ? `✅ تم تفعيل (${email}) على هذا الجهاز! لتفعيل دخوله من أي جهاز آخر اضغطي ربط السحابة:`
+            : `✅ تم تفعيل اشتراك (${email}) بنجاح ✓`,
+          true,
+          needCloud
+        );
+        refreshOwnerUi();
+      } catch (err) {
+        showOwUsersFeedback(err.message || 'تعذر تفعيل المستخدم.', false, false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
     async function owExtendSub(email) {
       try {
@@ -587,8 +657,8 @@
             const fn = btn.getAttribute('data-ow-fn');
             const a1 = btn.getAttribute('data-ow-a1') || '';
             const a2 = btn.getAttribute('data-ow-a2') || '';
-            if (fn === 'owStopSub') owStopSub(a1);
-            else if (fn === 'owReactivateSub') owReactivateSub(a1);
+            if (fn === 'owStopSub') owStopSub(a1, btn);
+            else if (fn === 'owReactivateSub') owReactivateSub(a1, btn);
             else if (fn === 'owSuspendAccount') owSuspendAccount(a1, a2 === 'true');
             else if (fn === 'owExtendSub') owExtendSub(a1);
             else if (fn === 'owGrantFree') owGrantFree(a1);
@@ -666,8 +736,8 @@
           const fn = btn.getAttribute('data-ow-fn');
           const a1 = btn.getAttribute('data-ow-a1') || '';
           if (fn === 'selectOwUser') selectOwUser(a1);
-          else if (fn === 'owStopSub') owStopSub(a1);
-          else if (fn === 'owReactivateSub') owReactivateSub(a1);
+          else if (fn === 'owStopSub') owStopSub(a1, btn);
+          else if (fn === 'owReactivateSub') owReactivateSub(a1, btn);
         });
       }
       usersTbEl.innerHTML = filteredUsers.map(usr => `

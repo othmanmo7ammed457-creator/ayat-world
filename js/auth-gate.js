@@ -475,20 +475,50 @@
     }
     if (!cur || !cur.email || cur.role === 'admin') return cur;
     const e = normEmail(cur.email);
-    const [uSnap, aSnap] = await Promise.all([
-      getDoc(doc(_fbDb, 'ayat_users', e)).catch(() => null),
-      getDoc(doc(_fbDb, 'ayat_allow', e)).catch(() => null)
-    ]);
+    const [uSnap, aSnap] = await withNetTimeout(
+      Promise.all([
+        getDoc(doc(_fbDb, 'ayat_users', e)).catch(() => null),
+        getDoc(doc(_fbDb, 'ayat_allow', e)).catch(() => null)
+      ]),
+      6000,
+      'FIRESTORE_TIMEOUT'
+    ).catch(() => [null, null]);
     const users = getUsersMap();
     if (uSnap && uSnap.exists()) {
-      users[e] = { ...(users[e] || {}), ...uSnap.data() };
-      saveUsersMap(users);
-      _currentUser = users[e];
+      const cData = uSnap.data();
+      const locTs = Number((users[e] && users[e].updatedAt) || 0);
+      const cldTs = Number((cData && cData.updatedAt) || 0);
+      if (!users[e] || cldTs >= locTs) {
+        users[e] = { ...(users[e] || {}), ...cData };
+      }
     }
     if (aSnap && aSnap.exists()) {
+      const allowRec = aSnap.data();
       const allowMap = getAllowMap();
-      allowMap[e] = aSnap.data();
+      allowMap[e] = allowRec;
       saveAllowMap(allowMap);
+      if (users[e] && users[e].role !== 'admin') {
+        const allowTs = Number(allowRec.updatedAt || 0);
+        const userTs = Number(users[e].updatedAt || 0);
+        if (allowRec.allowed === false) {
+          users[e].status = 'suspended';
+        } else if (allowRec.allowed === true && allowTs >= userTs) {
+          const d = Number(allowRec.days || 0);
+          const end = d === 0 ? null : allowTs + d * 86400000;
+          users[e].status = 'active';
+          users[e].subscriptionStopped = false;
+          users[e].subscriptionStoppedAt = null;
+          users[e].plan = allowRec.label || (d === 0 ? 'سماح مفتوح من المالكة' : `تصريح (${d} يوم)`);
+          users[e].subscriptionStartedAt = users[e].subscriptionStartedAt || allowTs;
+          users[e].subscriptionEndsAt = end;
+          users[e].expiresAt = end;
+          users[e].updatedAt = allowTs;
+        }
+      }
+    }
+    if (users[e]) {
+      saveUsersMap(users);
+      _currentUser = users[e];
     }
     return getCurrentUserSync();
   }
@@ -916,10 +946,72 @@
     if (!isOwner()) throw new Error('للمالكة فقط.');
   }
 
-  function persistUserCloud(u) {
-    if (_fbDb && _fbMods && u && u.email) {
+  function findUserEntry(users, email) {
+    const e = normEmail(email);
+    if (!e || !users) return null;
+    if (users[e]) return { key: e, user: users[e] };
+    for (const k of Object.keys(users)) {
+      const u = users[k];
+      if (normEmail(k) === e || (u && normEmail(u.email) === e)) {
+        return { key: k, user: u };
+      }
+    }
+    return null;
+  }
+
+  function sanitizeCloudUserDoc(u) {
+    if (!u || !u.email) return null;
+    const e = normEmail(u.email);
+    const now = Date.now();
+    const rawStatus = String(u.status || 'active');
+    const cleanStatus = (rawStatus === 'pending' || rawStatus === 'suspended') ? rawStatus : 'active';
+    const rawPlan = String(u.plan || 'مفعّل').replace(/[\r\n<>]/g, ' ').trim().slice(0, 120) || 'مفعّل';
+    const out = {
+      email: e,
+      name: String(u.name || e.split('@')[0]).replace(/[\r\n<>]/g, ' ').trim().slice(0, 120) || e.split('@')[0],
+      accountType: u.accountType === 'parent' ? 'parent' : 'teacher',
+      authProvider: (u.authProvider === 'google' || u.authProvider === 'owner-direct') ? u.authProvider : 'password',
+      role: u.role === 'admin' ? 'admin' : 'subscriber',
+      status: cleanStatus,
+      plan: rawPlan,
+      expiresAt: u.expiresAt == null ? null : Number(u.expiresAt),
+      trialUsed: Boolean(u.trialUsed),
+      trialStartedAt: u.trialStartedAt == null ? null : Number(u.trialStartedAt),
+      trialEndsAt: u.trialEndsAt == null ? null : Number(u.trialEndsAt),
+      subscriptionStartedAt: u.subscriptionStartedAt == null ? null : Number(u.subscriptionStartedAt),
+      subscriptionEndsAt: u.subscriptionEndsAt == null ? null : Number(u.subscriptionEndsAt),
+      subscriptionStopped: Boolean(u.subscriptionStopped),
+      subscriptionStoppedAt: u.subscriptionStoppedAt == null ? null : Number(u.subscriptionStoppedAt),
+      createdAt: Number(u.createdAt) || now,
+      updatedAt: Number(u.updatedAt) || now
+    };
+    if (u.subscriptionPlanId) out.subscriptionPlanId = String(u.subscriptionPlanId).replace(/[\r\n<>]/g, '').slice(0, 40);
+    if (u.uid) out.uid = String(u.uid).replace(/[\r\n<>]/g, '').slice(0, 128);
+    if (u.whatsapp) {
+      const wa = formatWaDigits(u.whatsapp);
+      if (wa && wa.length >= 6) {
+        out.whatsapp = wa;
+        out.whatsappRaw = String(u.whatsappRaw || wa).replace(/[\r\n<>]/g, '').slice(0, 36);
+        out.whatsappOptIn = Boolean(u.whatsappOptIn !== false);
+        out.whatsappUpdatedAt = Number(u.whatsappUpdatedAt) || now;
+      }
+    }
+    return out;
+  }
+
+  async function persistUserCloud(u) {
+    const clean = sanitizeCloudUserDoc(u);
+    if (!_fbDb || !_fbMods || !clean) return false;
+    try {
       const { doc, setDoc } = _fbMods;
-      setDoc(doc(_fbDb, 'ayat_users', u.email), u, { merge: true }).catch(() => {});
+      await withNetTimeout(
+        setDoc(doc(_fbDb, 'ayat_users', clean.email), clean, { merge: true }),
+        4500,
+        'FIRESTORE_WRITE_TIMEOUT'
+      );
+      return true;
+    } catch (_e) {
+      return false;
     }
   }
 
@@ -929,51 +1021,57 @@
     const cur = getCurrentUserSync();
     if (cur && e === cur.email) throw new Error('لا يمكن إيقاف حساب المالكة.');
     const users = getUsersMap();
-    const u = users[e];
-    if (!u) throw new Error('المستخدم غير موجود.');
+    const found = findUserEntry(users, e);
+    if (!found) throw new Error('المستخدم غير موجود.');
+    const u = { ...found.user, email: e };
     if (u.role === 'admin') throw new Error('حساب المالكة مستثنى من الإيقاف.');
     const now = Date.now();
     u.subscriptionStopped = true;
     u.subscriptionStoppedAt = now;
     u.updatedAt = now;
+    if (found.key !== e) delete users[found.key];
     users[e] = u;
     saveUsersMap(users);
     await loadFirebaseIfConfigured();
-    persistUserCloud(u);
+    const cloudSynced = await persistUserCloud(u);
     appendAuditLog({ targetEmail: e, action: 'stop_subscription', actionLabel: 'إيقاف الاشتراك فورًا', details: `أُوقف الاشتراك مع حفظ البيانات (${u.plan})` });
-    return normalizeUserStatus(u);
+    return { ...normalizeUserStatus(u), cloudSynced };
   }
 
   async function adminReactivateSubscription(email, days) {
     adminAssertOwner();
     const e = normEmail(email);
     const users = getUsersMap();
-    const u = users[e];
-    if (!u) throw new Error('المستخدم غير موجود.');
+    const found = findUserEntry(users, e);
+    if (!found) throw new Error('المستخدم غير موجود.');
+    const u = { ...found.user, email: e };
     const now = Date.now();
+    const targetDays = (days && Number(days) > 0) ? Math.max(1, Math.min(3650, Math.round(Number(days)))) : 30;
+    const end = now + targetDays * 86400000;
+    const cleanExistingPlan = String(u.plan || '').trim();
+    const activeLabel = (days && Number(days) > 0)
+      ? `إعادة تفعيل (${targetDays} يوم)`
+      : (!cleanExistingPlan || /بانتظار|ممنوع|موقوف|معلق|انتهت/.test(cleanExistingPlan)
+        ? `تفعيل من المالكة (${targetDays} يوم)`
+        : cleanExistingPlan);
+
     u.status = 'active';
     u.subscriptionStopped = false;
     u.subscriptionStoppedAt = null;
-    if (days && Number(days) > 0) {
-      const d = Math.max(1, Math.min(3650, Math.round(Number(days))));
-      const end = now + d * 86400000;
-      u.plan = `إعادة تفعيل (${d} يوم)`;
-      u.subscriptionStartedAt = u.subscriptionStartedAt || now;
-      u.subscriptionEndsAt = end;
-      u.expiresAt = end;
-    } else if (u.expiresAt && u.expiresAt <= now) {
-      const end = now + 30 * 86400000;
-      u.plan = 'إعادة تفعيل (30 يوم)';
+    if (!u.expiresAt || u.expiresAt <= now || (days && Number(days) > 0) || found.user.status !== 'active') {
+      u.plan = activeLabel;
       u.subscriptionStartedAt = u.subscriptionStartedAt || now;
       u.subscriptionEndsAt = end;
       u.expiresAt = end;
     }
     u.updatedAt = now;
+    if (found.key !== e) delete users[found.key];
     users[e] = u;
     saveUsersMap(users);
-    await adminAllowOrBlockEmail({ email: e, allowed: true, days: 30, label: u.plan, _skipAudit: true });
+    const allowRes = await adminAllowOrBlockEmail({ email: e, allowed: true, days: targetDays, label: u.plan, _skipAudit: true });
     appendAuditLog({ targetEmail: e, action: 'reactivate_subscription', actionLabel: 'إعادة تفعيل الاشتراك', details: u.plan });
-    return normalizeUserStatus(u);
+    const latest = findUserEntry(getUsersMap(), e);
+    return { ...normalizeUserStatus(latest ? latest.user : u), cloudSynced: Boolean(allowRes && allowRes.cloudSynced) };
   }
 
   async function adminExtendSubscription(email, amount, unit) {
@@ -1105,31 +1203,61 @@
     const finalLabel = allowed ? (label || (d === 0 ? 'سماح مفتوح من المالكة' : `تصريح (${d} يوم)`)) : 'مطرود / ممنوع من الدخول';
 
     const allowMap = getAllowMap();
-    allowMap[e] = { email: e, allowed: Boolean(allowed), days: d, label: finalLabel, updatedAt: now };
+    const cleanAllow = {
+      email: e,
+      allowed: Boolean(allowed),
+      days: d,
+      label: String(finalLabel).replace(/[\r\n<>]/g, ' ').trim().slice(0, 160) || 'تصريح من المالكة',
+      updatedAt: now
+    };
+    allowMap[e] = cleanAllow;
     saveAllowMap(allowMap);
 
     const users = getUsersMap();
-    if (users[e]) {
+    const foundUser = findUserEntry(users, e);
+    if (foundUser) {
+      const u = { ...foundUser.user, email: e };
       if (allowed) {
-        users[e].status = 'active';
-        users[e].subscriptionStopped = false;
-        users[e].subscriptionStoppedAt = null;
-        users[e].plan = finalLabel;
-        users[e].subscriptionStartedAt = users[e].subscriptionStartedAt || now;
-        users[e].subscriptionEndsAt = d === 0 ? null : now + d * 86400000;
-        users[e].expiresAt = users[e].subscriptionEndsAt;
-      } else if (users[e].role !== 'admin') {
-        users[e].status = 'suspended';
+        u.status = 'active';
+        u.subscriptionStopped = false;
+        u.subscriptionStoppedAt = null;
+        u.plan = cleanAllow.label;
+        u.subscriptionStartedAt = u.subscriptionStartedAt || now;
+        u.subscriptionEndsAt = d === 0 ? null : now + d * 86400000;
+        u.expiresAt = u.subscriptionEndsAt;
+      } else if (u.role !== 'admin') {
+        u.status = 'suspended';
       }
-      users[e].updatedAt = now;
+      u.updatedAt = now;
+      if (foundUser.key !== e) delete users[foundUser.key];
+      users[e] = u;
       saveUsersMap(users);
     }
 
     await loadFirebaseIfConfigured();
+    let cloudSynced = false;
     if (_fbDb && _fbMods) {
       const { doc, setDoc } = _fbMods;
-      await setDoc(doc(_fbDb, 'ayat_allow', e), allowMap[e]).catch(() => {});
-      if (users[e]) await setDoc(doc(_fbDb, 'ayat_users', e), users[e], { merge: true }).catch(() => {});
+      try {
+        await withNetTimeout(
+          setDoc(doc(_fbDb, 'ayat_allow', e), cleanAllow),
+          4500,
+          'FIRESTORE_WRITE_TIMEOUT'
+        );
+        if (users[e]) {
+          const cleanU = sanitizeCloudUserDoc(users[e]);
+          if (cleanU) {
+            await withNetTimeout(
+              setDoc(doc(_fbDb, 'ayat_users', e), cleanU, { merge: true }),
+              4500,
+              'FIRESTORE_WRITE_TIMEOUT'
+            );
+          }
+        }
+        cloudSynced = true;
+      } catch (_e) {
+        cloudSynced = false;
+      }
     }
     if (!_skipAudit) {
       appendAuditLog({
@@ -1139,7 +1267,7 @@
         details: finalLabel
       });
     }
-    return allowMap[e];
+    return { ...allowMap[e], cloudSynced };
   }
 
   function logout() {
@@ -1934,20 +2062,36 @@
     await loadFirebaseIfConfigured();
     if (!_fbDb || !_fbMods || !_fbMods.collection || !_fbMods.getDocs) return false;
     try {
-      const [uSnap, aSnap] = await Promise.all([
-        _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_users')),
-        _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_allow'))
-      ]);
+      const [uSnap, aSnap] = await withNetTimeout(
+        Promise.all([
+          _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_users')),
+          _fbMods.getDocs(_fbMods.collection(_fbDb, 'ayat_allow'))
+        ]),
+        7000,
+        'FIRESTORE_READ_TIMEOUT'
+      );
       const users = getUsersMap();
       uSnap.forEach((d) => {
         const val = d.data();
-        if (val && val.email) users[normEmail(val.email)] = val;
+        if (val && val.email) {
+          const em = normEmail(val.email);
+          const localRec = users[em];
+          if (!localRec || Number(val.updatedAt || 0) >= Number(localRec.updatedAt || 0)) {
+            users[em] = val;
+          }
+        }
       });
       saveUsersMap(users);
       const allow = getAllowMap();
       aSnap.forEach((d) => {
         const val = d.data();
-        if (val && val.email) allow[normEmail(val.email)] = val;
+        if (val && val.email) {
+          const em = normEmail(val.email);
+          const localAllow = allow[em];
+          if (!localAllow || Number(val.updatedAt || 0) >= Number(localAllow.updatedAt || 0)) {
+            allow[em] = val;
+          }
+        }
       });
       saveAllowMap(allow);
       return true;
