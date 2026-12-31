@@ -105,92 +105,205 @@
     if (existing) existing.remove();
     if (!_state.calcOpen) return;
 
+    if (global.WBMathMaster && typeof global.WBMathMaster.ensureReady === 'function') {
+      global.WBMathMaster.ensureReady().then(() => updateSciCalcDisplay());
+    }
+
     const wrap = document.createElement('div');
     wrap.id = 'wb-calc-widget';
-    wrap.className = 'wb-tool-widget wb-calc';
-    wrap.style.left = '36px';
-    wrap.style.top = '30px';
+    wrap.className = 'wb-tool-widget wb-calc wb-calc--sci';
+    const stageW = layer.clientWidth || 640;
+    const calcModel = {
+      x: Math.max(12, Math.min(stageW - 324, _state.calcX ?? (stageW > 560 ? 210 : 12))),
+      y: Math.max(10, _state.calcY ?? 14),
+      angleUnit: _state.calcAngle || 'deg',
+      shift: false,
+      frac: false,
+      collapsed: false
+    };
+    wrap.style.left = `${calcModel.x}px`;
+    wrap.style.top = `${calcModel.y}px`;
 
-    let exprStr = '';
-    let valStr = '0';
+    let exprStr = _state.calcExpr || '';
+    let valStr = _state.calcVal || '0';
+    let lastAns = valStr;
+
+    const evalSci = (raw, isFinal) => {
+      if (global.WBMathMaster && typeof global.WBMathMaster.evaluateQuick === 'function') {
+        const res = global.WBMathMaster.evaluateQuick(raw, calcModel.angleUnit, calcModel.frac);
+        if (res && res.ok) return { ok: true, display: res.display, exactText: res.exactText || '' };
+      }
+      if (!isFinal) return { ok: false };
+      const basic = safeCompute(raw);
+      return { ok: basic !== 'خطأ', display: basic, exactText: '' };
+    };
+
+    const updateSciCalcDisplay = () => {
+      const exEl = wrap.querySelector('#wb-calc-expr');
+      const vEl = wrap.querySelector('#wb-calc-val');
+      const liveEl = wrap.querySelector('#wb-calc-live');
+      const modeEl = wrap.querySelector('#wb-calc-mode-meta');
+      if (!exEl || !vEl) return;
+      exEl.textContent = exprStr || ' ';
+      vEl.textContent = valStr || '0';
+      if (modeEl) modeEl.textContent = `CAS · ${calcModel.angleUnit.toUpperCase()} · ${calcModel.shift ? '2nd' : 'SCI'}${calcModel.frac ? ' · a/b' : ''}`;
+      if (liveEl) {
+        const q = evalSci(exprStr, false);
+        liveEl.textContent = q.ok ? `≈ ${q.display}` : '';
+      }
+    };
+
+    const drawKeypad = () => {
+      const grid = wrap.querySelector('#wb-calc-keys-grid');
+      if (!grid) return;
+      const s = calcModel.shift;
+      const keys = [
+        { k: 'SHIFT', label: s ? '2nd✓' : '2nd', cls: s ? 'eq' : 'op' },
+        { k: '(', cls: 'fn' }, { k: ')', cls: 'fn' },
+        { k: s ? '^2' : '^', label: s ? 'x²' : 'xʸ', cls: 'fn' },
+        { k: s ? 'cbrt(' : '√(', label: s ? '∛' : '√', cls: 'fn' },
+
+        { k: s ? 'asin(' : 'sin(', cls: 'fn' },
+        { k: s ? 'acos(' : 'cos(', cls: 'fn' },
+        { k: s ? 'atan(' : 'tan(', cls: 'fn' },
+        { k: s ? '10^' : 'log(', label: s ? '10ˣ' : 'log', cls: 'fn' },
+        { k: s ? 'e^' : 'ln(', label: s ? 'eˣ' : 'ln', cls: 'fn' },
+
+        { k: '7' }, { k: '8' }, { k: '9' }, { k: 'B', label: '⌫', cls: 'op' }, { k: 'C', cls: 'op' },
+        { k: '4' }, { k: '5' }, { k: '6' }, { k: '×', cls: 'op' }, { k: '÷', cls: 'op' },
+        { k: '1' }, { k: '2' }, { k: '3' }, { k: '+', cls: 'op' }, { k: '−', cls: 'op' },
+        { k: '0' }, { k: '.' }, { k: s ? 'e' : 'π', label: s ? 'e' : 'π', cls: 'fn' }, { k: s ? '!' : '%', label: s ? 'n!' : '%', cls: 'fn' }, { k: '=', cls: 'eq' }
+      ];
+      grid.innerHTML = keys.map((item) => `
+        <button type="button" class="wb-calc-key ${item.cls ? 'wb-calc-key--' + item.cls : ''}" data-k="${item.k}">${item.label || item.k}</button>
+      `).join('');
+      grid.querySelectorAll('[data-k]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-k');
+          if (k === 'SHIFT') {
+            calcModel.shift = !calcModel.shift;
+            drawKeypad();
+            updateSciCalcDisplay();
+            return;
+          }
+          if (k === 'C') {
+            exprStr = '';
+            valStr = '0';
+          } else if (k === 'B') {
+            exprStr = exprStr.slice(0, -1);
+            valStr = exprStr || '0';
+          } else if (k === '=') {
+            const target = exprStr || valStr;
+            const out = evalSci(target, true);
+            valStr = out.ok ? out.display : 'خطأ';
+            if (out.ok) {
+              lastAns = valStr;
+              exprStr = target;
+            }
+          } else {
+            exprStr += k;
+          }
+          _state.calcExpr = exprStr;
+          _state.calcVal = valStr;
+          updateSciCalcDisplay();
+        });
+      });
+    };
 
     wrap.innerHTML = `
       <span class="plush-bow-badge wb-calc-bow"><span class="plush-bow-knot"></span></span>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;cursor:grab;">
-        <span style="font-weight:900;font-size:0.82rem;color:#B62467;">🧮 حاسبة آيات</span>
-        <button type="button" class="wb-obj-ctrl-btn" id="wb-calc-close">✕</button>
+      <div class="wb-calc-head" style="cursor:grab;">
+        <span style="font-weight:900;font-size:0.74rem;color:#B62467;white-space:nowrap;">🧮 الحاسبة</span>
+        <div class="wb-calc-head-btns">
+          <button type="button" class="wb-calc-pill-btn" id="wb-calc-deg-btn">${calcModel.angleUnit.toUpperCase()}</button>
+          <button type="button" class="wb-calc-pill-btn" id="wb-calc-frac-btn">a/b</button>
+          <button type="button" class="wb-calc-pill-btn wb-calc-pill-btn--sky" id="wb-calc-stamp-btn" title="إدراج النتيجة على السبورة">📌 للسبورة</button>
+          <button type="button" class="wb-calc-pill-btn wb-calc-pill-btn--pink" id="wb-calc-master-btn" title="فتح المعمل الخارق CAS و 3D">⚡ 3D</button>
+          <button type="button" class="wb-obj-ctrl-btn" id="wb-calc-min-btn">▾</button>
+          <button type="button" class="wb-obj-ctrl-btn" id="wb-calc-close">✕</button>
+        </div>
       </div>
-      <div class="wb-calc-screen">
+      <div class="wb-calc-screen wb-calc-screen--oled">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.66rem;color:#7dd3fc;font-weight:800;">
+          <span id="wb-calc-mode-meta">CAS · DEG · SCI</span>
+          <span id="wb-calc-live" style="color:#a7f3d0;"></span>
+        </div>
         <div class="wb-calc-expr" id="wb-calc-expr"></div>
         <div class="wb-calc-val" id="wb-calc-val">0</div>
       </div>
-      <div class="wb-calc-keys">
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="C">C</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="B">⌫</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="√">√</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="÷">÷</button>
-        <button type="button" class="wb-calc-key" data-k="7">7</button>
-        <button type="button" class="wb-calc-key" data-k="8">8</button>
-        <button type="button" class="wb-calc-key" data-k="9">9</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="×">×</button>
-        <button type="button" class="wb-calc-key" data-k="4">4</button>
-        <button type="button" class="wb-calc-key" data-k="5">5</button>
-        <button type="button" class="wb-calc-key" data-k="6">6</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="-">−</button>
-        <button type="button" class="wb-calc-key" data-k="1">1</button>
-        <button type="button" class="wb-calc-key" data-k="2">2</button>
-        <button type="button" class="wb-calc-key" data-k="3">3</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="+">+</button>
-        <button type="button" class="wb-calc-key" data-k="0">0</button>
-        <button type="button" class="wb-calc-key" data-k=".">.</button>
-        <button type="button" class="wb-calc-key wb-calc-key--op" data-k="%">%</button>
-        <button type="button" class="wb-calc-key wb-calc-key--eq" data-k="=">=</button>
+      <div class="wb-calc-body-collapse" id="wb-calc-body-collapse">
+        <div style="display:flex;gap:5px;margin-bottom:6px;">
+          <input type="text" id="wb-calc-text-inp" dir="ltr" placeholder="sin(30)+sqrt(16)..." value="${exprStr.replace(/"/g, '&quot;')}" style="flex:1;padding:5px 9px;border-radius:11px;border:1.5px solid #f9a8d4;font-size:0.78rem;font-weight:800;outline:none;" />
+          <button type="button" class="wb-calc-pill-btn" id="wb-calc-ans-btn">ANS</button>
+        </div>
+        <div class="wb-calc-keys wb-calc-keys--sci" id="wb-calc-keys-grid"></div>
       </div>
     `;
 
-    const calcModel = { x: 36, y: 30 };
     makeDraggable(wrap, calcModel, () => {
+      _state.calcX = calcModel.x;
+      _state.calcY = calcModel.y;
       wrap.style.left = `${calcModel.x}px`;
       wrap.style.top = `${calcModel.y}px`;
     });
 
-    const exEl = wrap.querySelector('#wb-calc-expr');
-    const vEl = wrap.querySelector('#wb-calc-val');
     wrap.querySelector('#wb-calc-close').addEventListener('click', () => {
       _state.calcOpen = false;
       wrap.remove();
     });
-
-    wrap.querySelectorAll('[data-k]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const k = btn.getAttribute('data-k');
-        if (k === 'C') {
-          exprStr = '';
-          valStr = '0';
-        } else if (k === 'B') {
-          exprStr = exprStr.slice(0, -1);
-          valStr = exprStr || '0';
-        } else if (k === '√') {
-          const cur = Number(safeCompute(exprStr || valStr));
-          const res = cur >= 0 ? Math.round(Math.sqrt(cur) * 1e6) / 1e6 : 'خطأ';
-          exEl.textContent = `√(${exprStr || valStr})`;
-          exprStr = String(res);
-          valStr = String(res);
-          vEl.textContent = valStr;
-          return;
-        } else if (k === '=') {
-          exEl.textContent = exprStr;
-          valStr = safeCompute(exprStr || valStr);
-          exprStr = valStr === 'خطأ' ? '' : valStr;
-        } else {
-          exprStr += k;
-          valStr = exprStr;
-        }
-        exEl.textContent = exprStr;
-        vEl.textContent = valStr;
-      });
+    wrap.querySelector('#wb-calc-min-btn').addEventListener('click', () => {
+      calcModel.collapsed = !calcModel.collapsed;
+      wrap.querySelector('#wb-calc-body-collapse').classList.toggle('hidden', calcModel.collapsed);
+    });
+    wrap.querySelector('#wb-calc-deg-btn').addEventListener('click', () => {
+      calcModel.angleUnit = calcModel.angleUnit === 'deg' ? 'rad' : 'deg';
+      _state.calcAngle = calcModel.angleUnit;
+      wrap.querySelector('#wb-calc-deg-btn').textContent = calcModel.angleUnit.toUpperCase();
+      updateSciCalcDisplay();
+    });
+    wrap.querySelector('#wb-calc-frac-btn').addEventListener('click', () => {
+      calcModel.frac = !calcModel.frac;
+      const out = evalSci(exprStr || valStr, true);
+      if (out.ok) valStr = out.display;
+      updateSciCalcDisplay();
+    });
+    wrap.querySelector('#wb-calc-stamp-btn').addEventListener('click', () => {
+      if (global.WBMathMaster && typeof global.WBMathMaster.stampResultCard === 'function') {
+        const ok = global.WBMathMaster.stampResultCard('🧮 الحاسبة الحديثة', exprStr || valStr, valStr);
+        if (ok && global.RNApp) global.RNApp.showToast('تم تثبيت المسألة على السبورة ✓', 'success');
+      }
+    });
+    wrap.querySelector('#wb-calc-master-btn').addEventListener('click', () => {
+      if (global.WBMathMaster && typeof global.WBMathMaster.open === 'function') {
+        global.WBMathMaster.open('basic');
+      }
+    });
+    wrap.querySelector('#wb-calc-ans-btn').addEventListener('click', () => {
+      exprStr += lastAns;
+      const inp = wrap.querySelector('#wb-calc-text-inp');
+      if (inp) inp.value = exprStr;
+      updateSciCalcDisplay();
+    });
+    const textInp = wrap.querySelector('#wb-calc-text-inp');
+    textInp.addEventListener('pointerdown', (e) => e.stopPropagation());
+    textInp.addEventListener('input', () => {
+      exprStr = textInp.value;
+      _state.calcExpr = exprStr;
+      updateSciCalcDisplay();
+    });
+    textInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const out = evalSci(exprStr || valStr, true);
+        valStr = out.ok ? out.display : 'خطأ';
+        if (out.ok) lastAns = valStr;
+        _state.calcVal = valStr;
+        updateSciCalcDisplay();
+      }
     });
 
+    drawKeypad();
+    updateSciCalcDisplay();
     layer.appendChild(wrap);
   }
 
@@ -554,6 +667,10 @@
     },
     toggleQuickCalculator() {
       _state.calcOpen = !_state.calcOpen;
+      renderAll();
+    },
+    openQuickCalculator() {
+      _state.calcOpen = true;
       renderAll();
     },
     toggleRuler() { _state.rulerOpen = !_state.rulerOpen; renderAll(); },

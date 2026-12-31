@@ -107,6 +107,7 @@
     setText('wb-title-heading', t('title'));
     setText('wb-subtitle-text', t('subtitle'));
     setText('wb-lang-btn', t('langBtn'));
+    setText('wb-top-calc-btn', t('topCalcBtn'));
     setText('wb-undo-btn', t('undo'));
     setText('wb-redo-btn', t('redo'));
     setText('wb-new-page-btn', t('newPage'));
@@ -686,6 +687,10 @@
       }
     });
 
+    document.getElementById('wb-top-calc-btn')?.addEventListener('click', () => {
+      closePopover();
+      global.WBMath.toggleQuickCalculator();
+    });
     document.getElementById('wb-undo-btn')?.addEventListener('click', () => global.WBCanvas.undo());
     document.getElementById('wb-redo-btn')?.addEventListener('click', () => global.WBCanvas.redo());
 

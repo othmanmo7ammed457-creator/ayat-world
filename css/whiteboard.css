@@ -791,6 +791,66 @@
   color: #422006;
   box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.72), 0 4px 0 #B45309;
 }
+.wb-calc--sci {
+  width: min(314px, calc(100vw - 24px));
+  max-height: calc(100% - 22px);
+  overflow-y: auto;
+  padding: 13px 13px 12px;
+  border-radius: 26px;
+}
+.wb-calc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.wb-calc-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.wb-calc-pill-btn {
+  border: 1.5px solid #FBCFE8;
+  background: #FFF1F7;
+  color: #9D174D;
+  border-radius: 9px;
+  padding: 2px 6px;
+  font-size: 0.67rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.wb-calc-pill-btn--sky {
+  background: #E0F2FE;
+  border-color: #7DD3FC;
+  color: #0369A1;
+}
+.wb-calc-pill-btn--pink {
+  background: linear-gradient(135deg, #EC4899, #DB2777);
+  border-color: #BE185D;
+  color: #FFFFFF;
+}
+.wb-calc-screen--oled {
+  background: linear-gradient(145deg, #0F172A, #1E293B);
+  border: 2px solid #38BDF8;
+  padding: 8px 11px;
+  margin-bottom: 8px;
+}
+.wb-calc-keys--sci {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.wb-calc--sci .wb-calc-key {
+  height: 33px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+.wb-calc-key--fn {
+  background: radial-gradient(circle at 35% 30%, #A78BFA, #7C3AED);
+  color: #FFFFFF;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.4), 0 3px 0 #5B21B6;
+}
 
 /* كاميرا المعلم العائمة */
 .wb-cam-pip {

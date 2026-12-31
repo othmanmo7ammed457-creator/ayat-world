@@ -17,7 +17,13 @@
   let _lastStepsHtml = '';
   let _basicExpr = '';
   let _basicDisplay = '0';
+  let _basicLivePreview = '';
   let _basicFracMode = false;
+  let _shiftMode = false;
+  let _unitCat = 'length';
+  let _unitVal = 100;
+  let _unitFrom = 'cm';
+  let _unitTo = 'm';
   let _history = loadHistory();
 
   // Three.js viewers cleanup refs
@@ -110,9 +116,15 @@
       .replace(/÷/g, '/')
       .replace(/−/g, '-')
       .replace(/π/g, 'pi')
+      .replace(/∛\(/g, 'cbrt(')
       .replace(/√\(/g, 'sqrt(')
       .replace(/√([0-9a-zA-Z.]+)/g, 'sqrt($1)')
-      .replace(/\b(ln|log)\(/gi, (_, fn) => (fn.toLowerCase() === 'ln' ? 'log(' : 'log10('))
+      .replace(/\b(ln|log|log2)\(/gi, (_, fn) => {
+        const low = fn.toLowerCase();
+        if (low === 'ln') return 'log(';
+        if (low === 'log2') return 'log2(';
+        return 'log10(';
+      })
       .replace(/(\d)(?![eE][+-]?\d)\s*([a-zA-Z])/g, '$1*$2')
       .trim();
   }
@@ -126,8 +138,8 @@
     return String(nd.solveEquations(eq, variable));
   }
 
-  function buildScope(extra = {}) {
-    const isDeg = _angleUnit === 'deg';
+  function buildScope(extra = {}, customAngleUnit) {
+    const isDeg = (customAngleUnit || _angleUnit) === 'deg';
     const base = {
       sin: (x) => Math.sin(isDeg ? (x * Math.PI) / 180 : x),
       cos: (x) => Math.cos(isDeg ? (x * Math.PI) / 180 : x),
@@ -135,11 +147,146 @@
       asin: (x) => (isDeg ? (Math.asin(x) * 180) / Math.PI : Math.asin(x)),
       acos: (x) => (isDeg ? (Math.acos(x) * 180) / Math.PI : Math.acos(x)),
       atan: (x) => (isDeg ? (Math.atan(x) * 180) / Math.PI : Math.atan(x)),
+      sinh: Math.sinh,
+      cosh: Math.cosh,
+      tanh: Math.tanh,
+      cbrt: Math.cbrt,
+      log2: Math.log2,
       ln: Math.log,
       log10: Math.log10,
-      abs: Math.abs
+      abs: Math.abs,
+      mod: (a, b) => a % b,
+      nCr: (n, r) => (global.math ? global.math.combinations(n, r) : NaN),
+      nPr: (n, r) => (global.math ? global.math.permutations(n, r) : NaN)
     };
     return Object.assign(base, extra);
+  }
+
+  const UNIT_SYSTEMS = {
+    length: { labelAr: 'الطول', labelEn: 'Length', units: { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048 } },
+    mass:   { labelAr: 'الكتلة', labelEn: 'Mass', units: { mg: 0.001, g: 1, kg: 1000, lb: 453.592 } },
+    area:   { labelAr: 'المساحة', labelEn: 'Area', units: { cm2: 0.0001, m2: 1, ha: 10000, km2: 1000000 } },
+    temp:   { labelAr: 'الحرارة', labelEn: 'Temp', custom: true },
+    angle:  { labelAr: 'الزوايا', labelEn: 'Angle', units: { deg: 1, rad: 180 / Math.PI, grad: 0.9 } }
+  };
+
+  function convertUnitValue(cat, val, fromU, toU) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '—';
+    if (cat === 'temp') {
+      const toC = fromU === 'F' ? ((num - 32) * 5) / 9 : fromU === 'K' ? num - 273.15 : num;
+      const out = toU === 'F' ? (toC * 9) / 5 + 32 : toU === 'K' ? toC + 273.15 : toC;
+      return fmtNum(out);
+    }
+    const map = (UNIT_SYSTEMS[cat] && UNIT_SYSTEMS[cat].units) || UNIT_SYSTEMS.length.units;
+    const f = map[fromU] || 1;
+    const t = map[toU] || 1;
+    return fmtNum((num * f) / t);
+  }
+
+  function formatBasesLine(val) {
+    if (typeof val !== 'number' || !Number.isFinite(val) || !Number.isInteger(val)) return '';
+    if (Math.abs(val) > 0xffffffff) return '';
+    const absHex = (val >>> 0).toString(16).toUpperCase();
+    const binStr = val >= 0 && val <= 65535 ? val.toString(2) : null;
+    const octStr = val >= 0 ? val.toString(8) : '-' + Math.abs(val).toString(8);
+    return `DEC ${val} · HEX 0x${absHex} · OCT ${octStr}${binStr !== null ? ` · BIN ${binStr}` : ''}`;
+  }
+
+  function evaluateQuick(rawExpr, angleUnitOverride, wantFrac) {
+    const cleaned = normalizeExpr(rawExpr);
+    if (!cleaned || !global.math) return { ok: false };
+    try {
+      const val = global.math.evaluate(cleaned, buildScope({}, angleUnitOverride));
+      if (typeof val === 'number') {
+        if (!Number.isFinite(val)) return { ok: false };
+        let exactText = '';
+        try {
+          const fr = global.math.fraction(val);
+          if (fr && fr.d && fr.d <= 10000 && fr.d > 1) exactText = `${fr.s * fr.n}/${fr.d}`;
+        } catch (_e) {}
+        return {
+          ok: true,
+          numVal: val,
+          exactText,
+          display: (wantFrac && exactText) ? exactText : fmtNum(val)
+        };
+      }
+      const txt = val && typeof val.toString === 'function' ? val.toString() : String(val);
+      return { ok: true, numVal: null, exactText: txt, display: txt };
+    } catch (_e) {
+      return { ok: false };
+    }
+  }
+
+  function stampResultCard(title, exprText, resText) {
+    if (!global.WBObjects || typeof global.WBObjects.addImageDataUrl !== 'function') return false;
+    const cv = document.createElement('canvas');
+    cv.width = 680;
+    cv.height = 240;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 680, 240);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(4, 4, 672, 232, 28);
+    else ctx.rect(4, 4, 672, 232);
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ec4899';
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 20px "Cairo", Tahoma, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(title || '🧮 نتيجة الحاسبة الحديثة', 644, 44);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 26px ui-monospace, Consolas, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(String(exprText || '').slice(0, 42), 34, 108);
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 46px ui-monospace, Consolas, sans-serif';
+    ctx.fillText('= ' + String(resText || '0').slice(0, 26), 34, 184);
+
+    global.WBObjects.addImageDataUrl(cv.toDataURL('image/png'), title || 'بطاقة حاسبة', 340, 120);
+    return true;
+  }
+
+  function sendActiveToWhiteboard() {
+    if (!global.WBObjects || typeof global.WBObjects.addImageDataUrl !== 'function') return false;
+    if (_activeTab === 'graph') {
+      const gCanvas = document.getElementById('mm-graph-canvas');
+      if (gCanvas) {
+        const out = document.createElement('canvas');
+        out.width = gCanvas.width;
+        out.height = gCanvas.height + 54;
+        const octx = out.getContext('2d');
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, out.width, out.height);
+        octx.fillStyle = '#0f172a';
+        octx.font = 'bold 18px ui-monospace, Consolas, sans-serif';
+        octx.fillText('f(x): ' + (_g2.fnsText || '').slice(0, 65), 14, 34);
+        octx.drawImage(gCanvas, 0, 50);
+        global.WBObjects.addImageDataUrl(out.toDataURL('image/png'), 'رسم بياني 2D', 380, Math.round((out.height / out.width) * 380));
+        close();
+        if (global.RNApp) global.RNApp.showToast(T('تم إدراج الرسم البياني على السبورة ✓', '2D Graph inserted onto board ✓'), 'success');
+        return true;
+      }
+    }
+    const exprLabel = _activeTab === 'basic'
+      ? (_basicExpr || _lastResultText)
+      : _activeTab === 'ai'
+        ? (document.getElementById('mm-ai-inp')?.value || 'AI Solver')
+        : (document.getElementById('mm-cas-a')?.value || _activeTab.toUpperCase());
+    const ok = stampResultCard('🧮 Math Master', exprLabel, _lastResultText || _basicDisplay);
+    if (ok) {
+      close();
+      if (global.RNApp) global.RNApp.showToast(T('تم إدراج الحل على السبورة ✓', 'Result inserted onto board ✓'), 'success');
+    }
+    return ok;
   }
 
   function buildGraphScope(extra = {}) {
@@ -820,6 +967,8 @@
           <button type="button" class="mm-btn" id="mm-angle-btn">${_angleUnit.toUpperCase()}</button>
           <button type="button" class="mm-btn" id="mm-theme-btn">${_theme === 'dark' ? T('☀️ فاتح', '☀️ Light') : T('🌙 داكن', '🌙 Dark')}</button>
           <button type="button" class="mm-btn" id="mm-lang-btn">${_lang === 'ar' ? '🌐 English' : '🌐 العربية'}</button>
+          <button type="button" class="mm-btn mm-btn--sky" id="mm-send-wb-btn">📌 ${T('إدراج بالسبورة', 'Send to Board')}</button>
+          <button type="button" class="mm-btn" id="mm-dock-mini-btn">📱 ${T('مصغرة', 'Floating')}</button>
           <button type="button" class="mm-btn mm-btn--sky" id="mm-copy-btn">📋 ${T('نسخ النتيجة', 'Copy')}</button>
           <button type="button" class="mm-btn mm-btn--primary" id="mm-pdf-btn">📄 ${T('تصدير PDF', 'Export PDF')}</button>
           <button type="button" class="mm-btn" id="mm-close-btn">✕</button>
@@ -855,6 +1004,13 @@
       const btn = shell.querySelector('#mm-copy-btn');
       if (btn) { btn.textContent = '✓ ' + T('تم النسخ', 'Copied'); setTimeout(() => { btn.textContent = '📋 ' + T('نسخ النتيجة', 'Copy'); }, 1400); }
     };
+    shell.querySelector('#mm-send-wb-btn').onclick = sendActiveToWhiteboard;
+    shell.querySelector('#mm-dock-mini-btn').onclick = () => {
+      close();
+      if (global.WBMath && typeof global.WBMath.openQuickCalculator === 'function') {
+        global.WBMath.openQuickCalculator();
+      }
+    };
     shell.querySelector('#mm-pdf-btn').onclick = exportPdfReport;
 
     shell.querySelectorAll('[data-mm-tab]').forEach((btn) => {
@@ -884,36 +1040,60 @@
     if (_surf3dCleanup) { _surf3dCleanup(); _surf3dCleanup = null; }
 
     if (_activeTab === 'basic') {
+      const s = _shiftMode;
       const keys = [
-        { k: 'C', cls: 'op' }, { k: '⌫', cls: 'op' }, { k: '(', cls: 'fn' }, { k: ')', cls: 'fn' }, { k: '^', cls: 'fn' }, { k: '√(', cls: 'fn' },
-        { k: 'sin(', cls: 'fn' }, { k: 'cos(', cls: 'fn' }, { k: 'tan(', cls: 'fn' }, { k: 'log(', cls: 'fn' }, { k: 'ln(', cls: 'fn' }, { k: '÷', cls: 'op' },
-        { k: '7' }, { k: '8' }, { k: '9' }, { k: 'π', cls: 'fn' }, { k: 'e', cls: 'fn' }, { k: '×', cls: 'op' },
-        { k: '4' }, { k: '5' }, { k: '6' }, { k: 'abs(', cls: 'fn' }, { k: '!', cls: 'fn' }, { k: '−', cls: 'op' },
-        { k: '1' }, { k: '2' }, { k: '3' }, { k: '%', cls: 'op' }, { k: 'frac', label: 'a/b', cls: 'fn' }, { k: '+', cls: 'op' },
-        { k: '0' }, { k: '.' }, { k: '10^', cls: 'fn' }, { k: 'sqrt(', label: 'ⁿ√', cls: 'fn' }, { k: 'ANS', cls: 'fn' }, { k: '=', cls: 'eq' }
+        { k: 'SHIFT', label: s ? '2nd✓' : '2nd', cls: s ? 'eq' : 'op' }, { k: 'C', cls: 'op' }, { k: '⌫', cls: 'op' }, { k: '(', cls: 'fn' }, { k: ')', cls: 'fn' }, { k: s ? 'cbrt(' : '√(', label: s ? '∛' : '√', cls: 'fn' },
+        { k: s ? 'asin(' : 'sin(', cls: 'fn' }, { k: s ? 'acos(' : 'cos(', cls: 'fn' }, { k: s ? 'atan(' : 'tan(', cls: 'fn' }, { k: s ? '10^' : 'log(', label: s ? '10ˣ' : 'log', cls: 'fn' }, { k: s ? 'e^' : 'ln(', label: s ? 'eˣ' : 'ln', cls: 'fn' }, { k: '÷', cls: 'op' },
+        { k: '7' }, { k: '8' }, { k: '9' }, { k: s ? 'sinh(' : '^', label: s ? 'sinh' : 'xʸ', cls: 'fn' }, { k: s ? 'cosh(' : 'π', label: s ? 'cosh' : 'π', cls: 'fn' }, { k: '×', cls: 'op' },
+        { k: '4' }, { k: '5' }, { k: '6' }, { k: s ? 'tanh(' : 'abs(', label: s ? 'tanh' : '|x|', cls: 'fn' }, { k: s ? 'log2(' : '!', label: s ? 'log₂' : 'n!', cls: 'fn' }, { k: '−', cls: 'op' },
+        { k: '1' }, { k: '2' }, { k: '3' }, { k: s ? 'mod(' : '%', label: s ? 'mod' : '%', cls: 'op' }, { k: 'frac', label: 'S⇔D', cls: 'fn' }, { k: '+', cls: 'op' },
+        { k: '0' }, { k: '.' }, { k: s ? 'nCr(' : 'e', label: s ? 'nCr' : 'e', cls: 'fn' }, { k: s ? 'nPr(' : '^2', label: s ? 'nPr' : 'x²', cls: 'fn' }, { k: 'ANS', cls: 'fn' }, { k: '=', cls: 'eq' }
       ];
+      const baseNum = Number(_basicDisplay);
+      const baseLine = formatBasesLine(baseNum);
+      const uOpts = _unitCat === 'temp' ? ['C', 'F', 'K'] : Object.keys(UNIT_SYSTEMS[_unitCat].units);
+      if (!uOpts.includes(_unitFrom)) _unitFrom = uOpts[0];
+      if (!uOpts.includes(_unitTo)) _unitTo = uOpts[Math.min(1, uOpts.length - 1)];
+
       body.innerHTML = `
         <div class="mm-grid-2">
           <div class="mm-panel-box">
             <div class="mm-screen">
-              <div class="mm-screen-meta"><span>CAS · ${_angleUnit.toUpperCase()}</span><span>${_basicFracMode ? 'FRAC' : 'DEC'}</span></div>
+              <div class="mm-screen-meta"><span>CAS · ${_angleUnit.toUpperCase()} · ${s ? '2ND' : 'NORM'}</span><span>${_basicFracMode ? 'FRAC a/b' : 'DEC'}</span></div>
               <div class="mm-screen-expr" id="mm-b-expr">${esc(_basicExpr || ' ')}</div>
               <div class="mm-screen-res" id="mm-b-res">${esc(_basicDisplay)}</div>
+              <div class="mm-screen-live" id="mm-b-live">${esc(_basicLivePreview)}</div>
             </div>
             <input id="mm-b-inp" type="text" class="mm-inp" dir="ltr" value="${esc(_basicExpr)}" placeholder="e.g. (3 + 4)^2 / sqrt(49) + sin(30)" />
             <div class="mm-keypad">
               ${keys.map((item) => `<button type="button" class="mm-k ${item.cls ? 'mm-k--' + item.cls : ''}" data-mm-k="${item.k}">${item.label || item.k}</button>`).join('')}
             </div>
+            <div class="mm-bases-bar" id="mm-b-bases">${esc(baseLine || T('أدخل عدداً صحيحاً لعرض التحويل الفوري (HEX / OCT / BIN)', 'Enter an integer to preview HEX / OCT / BIN bases'))}</div>
           </div>
 
           <div class="mm-panel-box">
             <strong style="color:var(--mm-accent);">${T('📝 خطوات الحل والتحقق من الدقة', '📝 Evaluation Steps & Precision')}</strong>
             <div id="mm-b-steps" class="mm-steps-box">${_lastStepsHtml || T('أدخل أي عملية واضغط = لعرض الخطوات والكسور المكافئة.', 'Enter any expression and press = to inspect steps.')}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+
+            <div class="mm-unit-box">
+              <strong style="font-size:0.8rem;color:var(--mm-accent2);">🔄 ${T('محول الوحدات السريع', 'Quick Unit Converter')}</strong>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <select id="mm-u-cat" class="mm-sel" style="flex:1;min-width:90px;">
+                  ${Object.entries(UNIT_SYSTEMS).map(([id, m]) => `<option value="${id}" ${_unitCat === id ? 'selected' : ''}>${_lang === 'en' ? m.labelEn : m.labelAr}</option>`).join('')}
+                </select>
+                <input id="mm-u-val" type="number" step="any" class="mm-inp" style="width:82px;" value="${esc(_unitVal)}" />
+                <select id="mm-u-from" class="mm-sel" style="width:72px;">${uOpts.map((u) => `<option value="${u}" ${_unitFrom === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+                <span>→</span>
+                <select id="mm-u-to" class="mm-sel" style="width:72px;">${uOpts.map((u) => `<option value="${u}" ${_unitTo === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+                <strong id="mm-u-res" style="color:var(--mm-accent);font-size:0.95rem;">${esc(convertUnitValue(_unitCat, _unitVal, _unitFrom, _unitTo))} ${esc(_unitTo)}</strong>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
               <strong>🕒 ${T('سجل العمليات السابق', 'History')} (${_history.length})</strong>
               <button type="button" class="mm-btn" id="mm-clear-hist">${T('مسح السجل', 'Clear')}</button>
             </div>
-            <div class="mm-table-wrap" id="mm-b-hist-list" style="max-height:175px;padding:6px;display:grid;gap:4px;">
+            <div class="mm-table-wrap" id="mm-b-hist-list" style="max-height:140px;padding:6px;display:grid;gap:4px;">
               ${_history.slice(0, 12).map((h, i) => `
                 <button type="button" class="mm-btn" data-mm-hist="${i}" style="text-align:right;display:flex;justify-content:space-between;">
                   <span dir="ltr">${esc(h.input)}</span><strong>${esc(h.result)}</strong>
@@ -925,6 +1105,16 @@
       `;
 
       const inp = body.querySelector('#mm-b-inp');
+      const refreshLive = (rawStr) => {
+        body.querySelector('#mm-b-expr').textContent = rawStr;
+        const q = evaluateQuick(rawStr, _angleUnit, _basicFracMode);
+        const liveEl = body.querySelector('#mm-b-live');
+        if (liveEl) {
+          liveEl.textContent = q.ok ? `≈ ${q.display}` : '';
+        }
+        _basicLivePreview = q.ok ? `≈ ${q.display}` : '';
+      };
+
       const runBasic = () => {
         const res = evaluateBasicExpression(inp.value);
         if (!res.ok) {
@@ -935,26 +1125,42 @@
         _basicDisplay = res.display;
         _lastResultText = res.display;
         _lastStepsHtml = res.steps.join('<br/>');
+        _basicLivePreview = res.exactText && !_basicFracMode ? `${T('كسر:', 'Frac:')} ${res.exactText}` : '';
         body.querySelector('#mm-b-expr').textContent = _basicExpr;
         body.querySelector('#mm-b-res').textContent = _basicDisplay;
+        body.querySelector('#mm-b-live').textContent = _basicLivePreview;
         body.querySelector('#mm-b-steps').innerHTML = _lastStepsHtml;
+        const bLine = formatBasesLine(Number(_basicDisplay));
+        const bEl = body.querySelector('#mm-b-bases');
+        if (bEl) bEl.textContent = bLine || T('أدخل عدداً صحيحاً لعرض التحويل الفوري (HEX / OCT / BIN)', 'Enter an integer to preview HEX / OCT / BIN bases');
         saveHistoryItem('Basic', _basicExpr, _basicDisplay);
       };
 
-      inp.oninput = () => { _basicExpr = inp.value; body.querySelector('#mm-b-expr').textContent = _basicExpr; };
+      inp.oninput = () => { _basicExpr = inp.value; refreshLive(inp.value); };
       inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); runBasic(); } };
       body.querySelectorAll('[data-mm-k]').forEach((b) => {
         b.onclick = () => {
           const k = b.getAttribute('data-mm-k');
-          if (k === 'C') { inp.value = ''; _basicExpr = ''; _basicDisplay = '0'; body.querySelector('#mm-b-res').textContent = '0'; body.querySelector('#mm-b-expr').textContent = ''; }
+          if (k === 'SHIFT') { _shiftMode = !_shiftMode; renderWorkspace(); return; }
+          if (k === 'C') { inp.value = ''; _basicExpr = ''; _basicDisplay = '0'; _basicLivePreview = ''; body.querySelector('#mm-b-res').textContent = '0'; refreshLive(''); return; }
           else if (k === '⌫') { inp.value = inp.value.slice(0, -1); _basicExpr = inp.value; }
           else if (k === 'frac') { _basicFracMode = !_basicFracMode; runBasic(); return; }
           else if (k === 'ANS') { inp.value += String(_lastResultText || ''); }
           else if (k === '=') { runBasic(); return; }
           else { inp.value += k; _basicExpr = inp.value; }
-          body.querySelector('#mm-b-expr').textContent = inp.value;
+          refreshLive(inp.value);
         };
       });
+      const updateUnit = () => {
+        _unitVal = Number(body.querySelector('#mm-u-val').value) || 0;
+        _unitFrom = body.querySelector('#mm-u-from').value;
+        _unitTo = body.querySelector('#mm-u-to').value;
+        body.querySelector('#mm-u-res').textContent = `${convertUnitValue(_unitCat, _unitVal, _unitFrom, _unitTo)} ${_unitTo}`;
+      };
+      body.querySelector('#mm-u-cat').onchange = (e) => { _unitCat = e.target.value; renderWorkspace(); };
+      body.querySelector('#mm-u-val').oninput = updateUnit;
+      body.querySelector('#mm-u-from').onchange = updateUnit;
+      body.querySelector('#mm-u-to').onchange = updateUnit;
       body.querySelector('#mm-clear-hist').onclick = () => { _history = []; saveHistoryItem(); renderWorkspace(); };
       body.querySelectorAll('[data-mm-hist]').forEach((hb) => {
         hb.onclick = () => {
@@ -1324,8 +1530,10 @@
       `;
       const runAi = () => {
         const res = runSmartAssistant(body.querySelector('#mm-ai-inp').value);
-        body.querySelector('#mm-ai-out').innerHTML = res.html;
+        const outEl = body.querySelector('#mm-ai-out');
+        outEl.innerHTML = res.html;
         _lastStepsHtml = res.html;
+        _lastResultText = (outEl.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 80) || _lastResultText;
       };
       body.querySelector('#mm-ai-run').onclick = runAi;
       body.querySelectorAll('[data-ai-ex]').forEach((btn) => {
@@ -1363,6 +1571,9 @@
     open,
     close,
     isOpen,
+    ensureReady: ensureMathLibraries,
+    evaluateQuick,
+    stampResultCard,
     toggle(tabId) {
       if (isOpen()) close();
       else open(tabId);

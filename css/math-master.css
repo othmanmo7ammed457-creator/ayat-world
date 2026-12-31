@@ -218,6 +218,34 @@
   word-break: break-word;
 }
 
+.mm-screen-live {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #86efac;
+  min-height: 18px;
+}
+
+.mm-bases-bar {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--mm-accent2);
+  background: var(--mm-card);
+  border: 1.5px solid var(--mm-border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  direction: ltr;
+  text-align: center;
+}
+
+.mm-unit-box {
+  background: var(--mm-card);
+  border: 1.5px solid var(--mm-border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+
 .mm-inp,
 .mm-sel,
 .mm-textarea {
