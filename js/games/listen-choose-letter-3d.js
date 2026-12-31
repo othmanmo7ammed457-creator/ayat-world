@@ -21,7 +21,7 @@
 
   const LS_CFG_KEY = 'ayat_car_letters_3d_cfg_v2';
   const AUDIO_BASE = 'assets/audio/letters/';
-  const AUDIO_VER = '?v=20261231b';
+  const AUDIO_VER = '?v=20261231c';
 
   // Ordered in standard Arabic Hijai order for UI; `audioId` maps explicitly to the verified human MP3s.
   const ARABIC_LETTERS = [
