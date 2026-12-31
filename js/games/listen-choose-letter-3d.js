@@ -162,6 +162,7 @@
   let _gateNodes = [];
   let _roadStripes = [];
   let _trees = [];
+  let _treeTextureLoaded = false;
   let _flowers = [];
   let _clouds = [];
   let _carRig = null;
@@ -867,6 +868,7 @@
     _gateNodes = [];
     _roadStripes = [];
     _trees = [];
+    _treeTextureLoaded = false;
     _flowers = [];
     _clouds = [];
     _carRig = null;
@@ -1034,27 +1036,49 @@
       }
     });
 
-    // Scrolling Green Trees & Cartoon Flowers on both sides of the street
-    const trunkMat = new T.MeshLambertMaterial({ color: 0x92400e });
-    const leafMats = [
-      new T.MeshLambertMaterial({ color: 0x16a34a }),
-      new T.MeshLambertMaterial({ color: 0x15803d }),
-      new T.MeshLambertMaterial({ color: 0x4ade80 })
-    ];
+    // Scrolling Exact Cartoon Trees & Cartoon Flowers on both sides of the street
+    const treeTexLoader = new T.TextureLoader();
+    const treeTex = treeTexLoader.load('assets/images/tree-cartoon.png?v=20261231t', (tex) => {
+      if ('colorSpace' in tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      tex.needsUpdate = true;
+      _treeTextureLoaded = true;
+    });
+    if ('colorSpace' in treeTex && T.SRGBColorSpace) treeTex.colorSpace = T.SRGBColorSpace;
+
+    const treeMat = new T.MeshBasicMaterial({
+      map: treeTex,
+      transparent: true,
+      alphaTest: 0.14,
+      side: T.DoubleSide
+    });
+    const treePlaneGeo = new T.PlaneGeometry(1, 1);
+    const treeShadowMat = new T.MeshBasicMaterial({
+      color: 0x0f172a,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false
+    });
+    const treeShadowGeo = new T.CircleGeometry(1, 18);
+    const flowerStemMat = new T.MeshLambertMaterial({ color: 0x16a34a });
     const flowerColors = [0xff3d94, 0xfacc15, 0xf472b6, 0x38bdf8];
 
     for (let i = 0; i < 12; i++) {
       const zPos = 8 - i * 4.8;
       [-1, 1].forEach((side, sIdx) => {
         const tg = new T.Group();
-        const trunk = new T.Mesh(new T.CylinderGeometry(0.24, 0.34, 1.7, 8), trunkMat);
-        trunk.position.y = 0.85;
-        const top1 = new T.Mesh(new T.SphereGeometry(1.15, 12, 10), leafMats[(i + sIdx) % 3]);
-        top1.position.y = 2.15;
-        const top2 = new T.Mesh(new T.SphereGeometry(0.78, 10, 10), leafMats[(i + sIdx + 1) % 3]);
-        top2.position.set(0.35 * side, 2.65, 0);
-        tg.add(trunk, top1, top2);
-        tg.position.set(side * (8.6 + (i % 2) * 1.4), 0, zPos);
+        const treeH = 3.95 + ((i + sIdx) % 3) * 0.25;
+        const treeW = treeH * 0.7681;
+        const tShadow = new T.Mesh(treeShadowGeo, treeShadowMat);
+        tShadow.rotation.x = -Math.PI / 2;
+        tShadow.scale.set(treeW * 0.44, treeW * 0.3, 1);
+        tShadow.position.y = 0.015;
+        const tSprite = new T.Mesh(treePlaneGeo, treeMat);
+        tSprite.scale.set(treeW, treeH, 1);
+        tSprite.position.y = treeH * 0.5 - 0.05;
+        tg.add(tShadow, tSprite);
+        const tx = side * (8.55 + (i % 2) * 1.45);
+        tg.position.set(tx, 0, zPos);
+        tg.rotation.y = Math.atan2(-tx, 10.9 - zPos);
         scene.add(tg);
         _trees.push(tg);
 
@@ -1065,7 +1089,7 @@
           new T.MeshBasicMaterial({ color: flowerColors[(i + sIdx) % flowerColors.length] })
         );
         fHead.position.y = 0.28;
-        const fStem = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.26, 6), leafMats[0]);
+        const fStem = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.26, 6), flowerStemMat);
         fStem.position.y = 0.13;
         fl.add(fStem, fHead);
         fl.position.set(side * 6.9, 0, zPos - 1.8);
@@ -1170,6 +1194,7 @@
         for (const tr of _trees) {
           tr.position.z += _driveSpeed * dt;
           if (tr.position.z > 11) tr.position.z -= 57.6;
+          tr.rotation.y = Math.atan2(-tr.position.x, 10.9 - tr.position.z);
         }
         for (const fl of _flowers) {
           fl.position.z += _driveSpeed * dt;
@@ -1864,6 +1889,8 @@
         carZ: _carZ,
         driveSpeed: _driveSpeed,
         carTextureLoaded: Boolean(_carRig && _carRig.userData && _carRig.userData.carTextureLoaded),
+        treeTextureLoaded: _treeTextureLoaded,
+        treeCount: _trees.length,
         audioPlayCount: _audioPlayCount,
         lastAudioInfo: { ..._lastAudioInfo }
       };

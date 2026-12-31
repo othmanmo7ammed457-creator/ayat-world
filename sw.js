@@ -4,7 +4,7 @@
    page views avoid hammering origin servers while keeping HTML fresh.
    ========================================================================== */
 const CACHE_PREFIX = 'ayat-world-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v20261231k';
+const CACHE_NAME = CACHE_PREFIX + 'v20261231l';
 
 const CORE_PRECACHE = [
   'vendor/three/three.min.js',
@@ -13,7 +13,8 @@ const CORE_PRECACHE = [
   'data/reciters-catalog.js',
   'css/main.css?v=20261230e',
   'assets/images/brand-ayat-academy.jpg?v=20261230d',
-  'assets/images/car-yellow-rear.png?v=20261230w'
+  'assets/images/car-yellow-rear.png?v=20261230w',
+  'assets/images/tree-cartoon.png?v=20261231t'
 ];
 
 self.addEventListener('install', (event) => {
