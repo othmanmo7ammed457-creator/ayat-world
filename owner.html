@@ -11,7 +11,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <script src="js/auth-gate.js?v=20261230y"></script>
+  <script src="js/auth-gate.js?v=20261231a"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261230d"></script>
   <style>
     * { box-sizing: border-box; }
@@ -156,7 +156,8 @@
         <div id="ow-search-quick-box" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:#fef3c7;border:1.5px solid #fbbf24;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;"></div>
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <input id="ow-allow-email" type="email" class="inp" style="flex:1;min-width:200px;" placeholder="أدخلي إيميل الزائر: student@gmail.com" dir="ltr" />
+          <input id="ow-allow-email" type="email" class="inp" style="flex:1.2;min-width:190px;" placeholder="أدخلي إيميل الزائر: student@gmail.com" dir="ltr" />
+          <input id="ow-allow-owner-name" type="text" class="inp" style="flex:0.9;min-width:165px;" maxlength="80" placeholder="اسم صاحب الإيميل (اختياري)..." />
           <select id="ow-allow-days" class="inp" style="width:auto;">
             <option value="7">تجربة 7 أيام</option>
             <option value="14">تجربة 14 يوم</option>
@@ -397,9 +398,11 @@
     async function owEmailRule(allowed) {
       try {
         const email = document.getElementById('ow-allow-email').value;
+        const ownerName = document.getElementById('ow-allow-owner-name')?.value || '';
         const days = Number(document.getElementById('ow-allow-days').value);
-        await AyatAuthGate.adminAllowOrBlockEmail({ email, allowed, days });
+        await AyatAuthGate.adminAllowOrBlockEmail({ email, ownerName, allowed, days });
         document.getElementById('ow-allow-email').value = '';
+        if (document.getElementById('ow-allow-owner-name')) document.getElementById('ow-allow-owner-name').value = '';
         showOwAlert(allowed ? 'تم السماح للإيميل بالدخول ✓' : 'تم طرد ومنع الإيميل من الدخول فوراً ✓', true);
         refreshOwnerUi();
       } catch (err) { showOwAlert(err.message, false); }
@@ -622,21 +625,30 @@
 
       const allowList = document.getElementById('ow-allow-list');
       const allowMap = AyatAuthGate.getAllowMap();
-      const rules = Object.values(allowMap).filter((r) => !searchQ || String(r.email || '').toLowerCase().includes(searchQ));
-      allowList.innerHTML = rules.map(r => `
+      const getOwEmailNote = (em) => (AyatAuthGate.getEmailOwnerName ? AyatAuthGate.getEmailOwnerName(em) : '');
+      const rules = Object.values(allowMap).filter((r) => {
+        if (!searchQ) return true;
+        const oName = (getOwEmailNote(r.email) || r.ownerName || '').toLowerCase();
+        return String(r.email || '').toLowerCase().includes(searchQ) || oName.includes(searchQ);
+      });
+      allowList.innerHTML = rules.map(r => {
+        const oName = getOwEmailNote(r.email) || r.ownerName || '';
+        return `
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;">
-          <span><strong dir="ltr">${escOw(r.email)}</strong> — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '🟢 المنصة مفتوحة له' : '🔒 المنصة مقفولة عليه'}</span> (${escOw(r.label)})</span>
+          <span><strong dir="ltr">${escOw(r.email)}</strong>${oName ? ` <span style="padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;">👤 ${escOw(oName)}</span>` : ''} — <span style="color:${r.allowed ? '#059669' : '#dc2626'};font-weight:800;">${r.allowed ? '🟢 المنصة مفتوحة له' : '🔒 المنصة مقفولة عليه'}</span> (${escOw(r.label)})</span>
           <div style="display:flex;gap:5px;">
             <button type="button" data-ow-open="${escOw(r.email)}" class="btn btn-teal" style="padding:3px 9px;font-size:11px;">🔓 فتح</button>
             <button type="button" data-ow-lock="${escOw(r.email)}" class="btn btn-red" style="padding:3px 9px;font-size:11px;">🔒 قفل</button>
           </div>
         </div>
-      `).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد قرارات إيميلات مطابقة.</div>';
+      `;
+      }).join('') || '<div style="color:#64748b;font-size:12px;">لا توجد قرارات إيميلات مطابقة.</div>';
 
       const allUsers = Object.values(AyatAuthGate.getUsersMap()).map(AyatAuthGate.normalizeUserStatus);
       const filteredUsers = allUsers.filter((usr) => {
         if (searchQ) {
-          const hay = `${usr.email} ${usr.name}`.toLowerCase();
+          const oName = getOwEmailNote(usr.email);
+          const hay = `${usr.email} ${usr.name} ${oName}`.toLowerCase();
           if (!hay.includes(searchQ)) return false;
         }
         if (filterStatus !== 'all' && usr.status !== filterStatus) return false;
@@ -672,9 +684,10 @@
           selBox.classList.remove('hidden');
           const stLabel = selUser.role === 'admin' ? '👑 مالكة دائمة' : selUser.status === 'active' ? '✅ مفعّل' : selUser.status === 'stopped' ? '⛔ اشتراك موقوف فورا' : selUser.status === 'suspended' ? '🔒 حساب موقوف بالكامل' : '⌛ منتهي الصلاحية';
           const selWaDigits = String(selUser.whatsapp || '').replace(/\D+/g, '');
+          const selOwNote = getOwEmailNote(selUser.email);
           selBox.innerHTML = `
             <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-weight:900;">
-              <span>${escOw(selUser.name)} (<span dir="ltr">${escOw(selUser.email)}</span>)</span>
+              <span>${escOw(selUser.name)} (<span dir="ltr">${escOw(selUser.email)}</span>)${selOwNote ? ` — 👤 ${escOw(selOwNote)}` : ''}</span>
               <span>${stLabel}</span>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;font-size:12px;">
@@ -739,10 +752,33 @@
           else if (fn === 'owStopSub') owStopSub(a1, btn);
           else if (fn === 'owReactivateSub') owReactivateSub(a1, btn);
         });
+        usersTbEl.addEventListener('change', (ev) => {
+          const inp = ev.target.closest('[data-ow-name-for]');
+          if (!inp || !AyatAuthGate.setEmailOwnerName) return;
+          const targetEmail = inp.getAttribute('data-ow-name-for') || '';
+          const saved = AyatAuthGate.setEmailOwnerName(targetEmail, inp.value);
+          inp.value = saved;
+          showOwUsersFeedback(saved ? `✅ تم حفظ اسم صاحب الإيميل «${saved}» لـ (${targetEmail})` : `✅ تم مسح اسم الملاحظة لـ (${targetEmail})`, true, false);
+        });
+        usersTbEl.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && ev.target && ev.target.closest('[data-ow-name-for]')) {
+            ev.preventDefault();
+            ev.target.blur();
+          }
+        });
       }
-      usersTbEl.innerHTML = filteredUsers.map(usr => `
+      usersTbEl.innerHTML = filteredUsers.map(usr => {
+        const owNote = getOwEmailNote(usr.email);
+        return `
         <tr>
-          <td><strong>${escOw(usr.name)}</strong> ${usr.role === 'admin' ? '👑' : ''}<br><span dir="ltr" style="color:#64748b;">${escOw(usr.email)}</span> • <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span>${usr.whatsapp ? `<br><span dir="ltr" style="color:#059669;font-weight:800;">📱 ${escOw(usr.whatsapp)}</span>` : ''}</td>
+          <td>
+            <strong>${escOw(usr.name)}</strong> ${usr.role === 'admin' ? '👑' : ''}
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:3px 0;">
+              <span dir="ltr" style="color:#64748b;">${escOw(usr.email)}</span>
+              ${usr.role !== 'admin' ? `<input type="text" data-ow-name-for="${escAttrId(usr.email)}" class="inp" value="${escOw(owNote)}" maxlength="80" placeholder="اسم صاحب الإيميل (اختياري)..." style="flex:1;min-width:140px;max-width:210px;padding:3px 8px;font-size:11.5px;border-color:#e9d5ff;background:#faf5ff;" />` : ''}
+            </div>
+            <span>${usr.accountType === 'parent' ? 'ولي أمر' : 'معلم'}</span>${usr.whatsapp ? ` • <span dir="ltr" style="color:#059669;font-weight:800;">📱 ${escOw(usr.whatsapp)}</span>` : ''}
+          </td>
           <td>${usr.status === 'active' ? '🟢 مفعّل' : usr.status === 'stopped' ? '⛔ اشتراك موقوف' : usr.status === 'suspended' ? '🔒 حساب موقوف' : usr.status === 'expired' ? '⌛ منتهي الصلاحية' : '⏳ معلق'} — ${escOw(usr.plan)}</td>
           <td>${usr.role === 'admin' ? 'دائم' : (usr.daysLeft == null ? 'مفتوح' : Number(usr.daysLeft) + ' يوم')}</td>
           <td>
@@ -753,7 +789,8 @@
             </div>
           </td>
         </tr>
-      `).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا يوجد زوار مطابقون للبحث الحالي.</td></tr>';
+      `;
+      }).join('') || '<tr><td colspan="4" style="text-align:center;color:#64748b;">لا يوجد زوار مطابقون للبحث الحالي.</td></tr>';
 
       const waSubs = AyatAuthGate.getWhatsAppSubscribers();
       const waCountEl = document.getElementById('ow-wa-count');

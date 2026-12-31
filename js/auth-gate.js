@@ -8,6 +8,7 @@
   const OWNER_KEY_HASH = '4204ebaf1f2211cf69d56bd638ee28fb514c2b5eed1d678994b9498114502fb5';
   const LS_USERS = 'ayat_gate_users_v1';
   const LS_ALLOW = 'ayat_gate_allow_v1';
+  const LS_EMAIL_OWNER_NAMES = 'ayat_gate_email_owner_names_v1';
   const LS_CODES = 'ayat_gate_codes_v1';
   const LS_SETTINGS = 'ayat_gate_settings_v1';
   const LS_SESSION = 'ayat_gate_session_v1';
@@ -287,6 +288,25 @@
   function saveUsersMap(m) { writeJson(LS_USERS, m); }
   function getAllowMap() { return readJson(LS_ALLOW, {}); }
   function saveAllowMap(m) { writeJson(LS_ALLOW, m); }
+  function getEmailOwnerNamesMap() {
+    const raw = readJson(LS_EMAIL_OWNER_NAMES, {});
+    return raw && typeof raw === 'object' ? raw : {};
+  }
+  function getEmailOwnerName(email) {
+    const e = normEmail(email);
+    if (!e) return '';
+    return String(getEmailOwnerNamesMap()[e] || '').trim();
+  }
+  function setEmailOwnerName(email, ownerName) {
+    const e = normEmail(email);
+    if (!e) return '';
+    const clean = String(ownerName || '').replace(/[\r\n<>]/g, ' ').trim().slice(0, 80);
+    const map = getEmailOwnerNamesMap();
+    if (clean) map[e] = clean;
+    else delete map[e];
+    writeJson(LS_EMAIL_OWNER_NAMES, map);
+    return clean;
+  }
   function getCodesMap() { return readJson(LS_CODES, {}); }
   function saveCodesMap(m) { writeJson(LS_CODES, m); }
   function getAuditLogs() { return readJson(LS_AUDIT, []); }
@@ -562,7 +582,7 @@
         cloudChanged = true;
       }
       if (cloudChanged) {
-        await setDoc(userRef, existing, { merge: true }).catch(() => {});
+        await withNetTimeout(setDoc(userRef, existing, { merge: true }), 5000, 'FIRESTORE_WRITE_TIMEOUT').catch(() => {});
       }
       if (existing.status === 'suspended' && existing.role !== 'admin') {
         throw new Error('تم إيقاف أو إخراج هذا الحساب بقرار مالكة المنصة.');
@@ -622,7 +642,7 @@
       createdAt: now,
       updatedAt: now
     };
-    await setDoc(userRef, created).catch(() => {});
+    await withNetTimeout(setDoc(userRef, created), 5000, 'FIRESTORE_WRITE_TIMEOUT').catch(() => {});
     return created;
   }
 
@@ -1192,7 +1212,7 @@
     return normalizeUserStatus(u);
   }
 
-  async function adminAllowOrBlockEmail({ email, allowed, days, label, _skipAudit }) {
+  async function adminAllowOrBlockEmail({ email, ownerName, allowed, days, label, _skipAudit }) {
     if (!isOwner()) throw new Error('للمالكة فقط.');
     const e = normEmail(email);
     if (!validEmail(e)) throw new Error('صيغة البريد الإلكتروني غير صحيحة.');
@@ -1201,6 +1221,10 @@
     const now = Date.now();
     const d = Number(days) === 0 ? 0 : Math.max(1, Math.min(3650, Number(days) || 30));
     const finalLabel = allowed ? (label || (d === 0 ? 'سماح مفتوح من المالكة' : `تصريح (${d} يوم)`)) : 'مطرود / ممنوع من الدخول';
+    if (ownerName !== undefined) {
+      setEmailOwnerName(e, ownerName);
+    }
+    const savedOwnerName = getEmailOwnerName(e);
 
     const allowMap = getAllowMap();
     const cleanAllow = {
@@ -1210,7 +1234,7 @@
       label: String(finalLabel).replace(/[\r\n<>]/g, ' ').trim().slice(0, 160) || 'تصريح من المالكة',
       updatedAt: now
     };
-    allowMap[e] = cleanAllow;
+    allowMap[e] = savedOwnerName ? { ...cleanAllow, ownerName: savedOwnerName } : cleanAllow;
     saveAllowMap(allowMap);
 
     const users = getUsersMap();
@@ -2122,6 +2146,9 @@
     saveUsersMap,
     getAllowMap,
     saveAllowMap,
+    getEmailOwnerNamesMap,
+    getEmailOwnerName,
+    setEmailOwnerName,
     getCodesMap,
     saveCodesMap,
     getAuditLogs,
