@@ -738,7 +738,7 @@ body.is-student-remote-mode #nav-logout-btn,
 body.is-student-remote-mode .active-child-pill,
 body.is-student-remote-mode #games-remote-bar,
 body.is-student-remote-mode .games-sec-hero,
-body.is-student-remote-mode #ayat-wa-floating-wrap {
+body.is-student-remote-mode #ayat-wa-float-link {
   display: none !important;
 }
 
