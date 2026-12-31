@@ -12,6 +12,8 @@
   let _lang = 'ar'; // 'ar' | 'en'
   let _theme = 'light'; // 'light' | 'dark'
   let _angleUnit = 'deg'; // 'deg' | 'rad'
+  let _floatMode = false; // false = full studio, true = docked floating over whiteboard
+  let _floatPos = { x: 204, y: 74 };
   let _activeTab = 'basic';
   let _lastResultText = '0';
   let _lastStepsHtml = '';
@@ -117,6 +119,7 @@
       .replace(/−/g, '-')
       .replace(/π/g, 'pi')
       .replace(/∛\(/g, 'cbrt(')
+      .replace(/∛([0-9a-zA-Z.-]+)/g, 'cbrt($1)')
       .replace(/√\(/g, 'sqrt(')
       .replace(/√([0-9a-zA-Z.]+)/g, 'sqrt($1)')
       .replace(/\b(ln|log|log2)\(/gi, (_, fn) => {
@@ -151,6 +154,13 @@
       cosh: Math.cosh,
       tanh: Math.tanh,
       cbrt: Math.cbrt,
+      nthRoot: (x, n) => {
+        const exp = n || 3;
+        if (x < 0 && Math.abs(exp % 2) === 1) return -Math.pow(-x, 1 / exp);
+        return global.math ? global.math.nthRoot(x, exp) : Math.pow(x, 1 / exp);
+      },
+      gcd: (a, b) => (global.math ? global.math.gcd(Math.round(a), Math.round(b)) : 1),
+      lcm: (a, b) => (global.math ? global.math.lcm(Math.round(a), Math.round(b)) : 1),
       log2: Math.log2,
       ln: Math.log,
       log10: Math.log10,
@@ -162,10 +172,30 @@
     return Object.assign(base, extra);
   }
 
+  function primeFactorizeInt(num) {
+    const n = Math.round(num);
+    if (!Number.isInteger(num) || n < 2 || n > 10000000) return '';
+    let rem = n;
+    const parts = [];
+    for (let p = 2; p * p <= rem; p++) {
+      if (rem % p === 0) {
+        let cnt = 0;
+        while (rem % p === 0) { rem /= p; cnt += 1; }
+        parts.push(cnt > 1 ? `${p}^${cnt}` : String(p));
+      }
+    }
+    if (rem > 1) parts.push(String(rem));
+    return parts.join(' × ');
+  }
+
   const UNIT_SYSTEMS = {
     length: { labelAr: 'الطول', labelEn: 'Length', units: { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, ft: 0.3048 } },
-    mass:   { labelAr: 'الكتلة', labelEn: 'Mass', units: { mg: 0.001, g: 1, kg: 1000, lb: 453.592 } },
     area:   { labelAr: 'المساحة', labelEn: 'Area', units: { cm2: 0.0001, m2: 1, ha: 10000, km2: 1000000 } },
+    volume: { labelAr: 'الحجم', labelEn: 'Volume', units: { ml: 0.001, cm3: 0.001, L: 1, m3: 1000 } },
+    mass:   { labelAr: 'الكتلة', labelEn: 'Mass', units: { mg: 0.001, g: 1, kg: 1000, ton: 1000000, lb: 453.592 } },
+    speed:  { labelAr: 'السرعة', labelEn: 'Speed', units: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704 } },
+    time:   { labelAr: 'الزمن', labelEn: 'Time', units: { sec: 1, min: 60, hr: 3600, day: 86400 } },
+    data:   { labelAr: 'البيانات', labelEn: 'Data', units: { B: 1, KB: 1024, MB: 1048576, GB: 1073741824 } },
     temp:   { labelAr: 'الحرارة', labelEn: 'Temp', custom: true },
     angle:  { labelAr: 'الزوايا', labelEn: 'Angle', units: { deg: 1, rad: 180 / Math.PI, grad: 0.9 } }
   };
@@ -351,11 +381,13 @@
 
       const steps = [
         `${T('1) الصيغة الأصلية:', '1) Original expression:')} <code>${esc(rawExpr)}</code>`,
-        `${T('2) ترتيب الأولوية (الأقواس ← الأسس والجذور ← الضرب والقسمة ← الجمع والطرح):', '2) Order of operations (Parentheses -> Powers/Roots -> Mult/Div -> Add/Sub):')} <code>${esc(cleaned)}</code>`
+        `${T('2) ترتيب الأولوية (الأقواس ← الجذور والأسس ← الضرب والقسمة ← الجمع والطرح):', '2) Order of operations (Parentheses -> Roots/Powers -> Mult/Div -> Add/Sub):')} <code>${esc(cleaned)}</code>`
       ];
       if (numVal !== null) {
+        const pf = primeFactorizeInt(numVal);
+        const rootHint = numVal >= 0 ? ` | √=${fmtNum(Math.sqrt(numVal))} · ∛=${fmtNum(Math.cbrt(numVal))}` : ` | ∛=${fmtNum(Math.cbrt(numVal))}`;
         if (isExact) {
-          steps.push(`3) <span class="mm-badge-exact">${T('نتيجة دقيقة Exact', 'Exact Result')}</span> = <strong>${fmtNum(numVal)}</strong>${exactText ? ` (${T('كسر مكافئ:', 'Fraction:')} ${exactText})` : ''}`);
+          steps.push(`3) <span class="mm-badge-exact">${T('نتيجة دقيقة Exact', 'Exact Result')}</span> = <strong>${fmtNum(numVal)}</strong>${exactText ? ` (${T('كسر مكافئ:', 'Fraction:')} ${exactText})` : ''}${pf ? ` | ${T('تحليل:', 'Factors:')} <code>${pf}</code>` : ''}${rootHint}`);
         } else {
           steps.push(`3) <span class="mm-badge-approx">${T('نتيجة تقريبية Approx', 'Approximate Result')}</span> ≈ <strong>${fmtNum(numVal)}</strong>${exactText ? ` | ${T('كسر تقريبي:', 'Fraction:')} ${exactText}` : ''}`);
         }
@@ -940,13 +972,23 @@
   }
 
   function renderWorkspace() {
+    const bd = document.getElementById('wb-math-master-backdrop');
     const shell = document.getElementById('mm-shell');
     if (!shell) return;
+    if (bd) bd.classList.toggle('is-floating', _floatMode);
+    shell.classList.toggle('is-floating', _floatMode);
+    if (_floatMode) {
+      shell.style.left = `${Math.max(8, Math.min((global.innerWidth || 1200) - 430, _floatPos.x))}px`;
+      shell.style.top = `${Math.max(8, Math.min((global.innerHeight || 800) - 220, _floatPos.y))}px`;
+    } else {
+      shell.style.left = '';
+      shell.style.top = '';
+    }
     shell.setAttribute('data-mm-theme', _theme);
     shell.setAttribute('dir', _lang === 'ar' ? 'rtl' : 'ltr');
 
     const tabs = [
-      { id: 'basic',    ar: '🧮 الأساسية والعلمية', en: '🧮 Scientific' },
+      { id: 'basic',    ar: '🧮 العلمية والجذور', en: '🧮 Scientific & Roots' },
       { id: 'cas',      ar: '📐 الجبر والتفاضل CAS', en: '📐 Algebra & Calculus' },
       { id: 'geometry', ar: '📏 الهندسة والـ 3D', en: '📏 Geometry & 3D' },
       { id: 'stats',    ar: '📊 الإحصاء والاحتمالات', en: '📊 Stats & Prob' },
@@ -955,12 +997,12 @@
     ];
 
     shell.innerHTML = `
-      <div class="mm-header">
+      <div class="mm-header" id="mm-drag-handle" style="${_floatMode ? 'cursor:grab;' : ''}">
         <div class="mm-brand">
           <span class="mm-brand-badge">CAS LAB</span>
           <div>
-            <h2 class="mm-brand-title">MATH MASTER – ULTIMATE CALCULATOR</h2>
-            <div class="mm-brand-sub">${T('معمل رياضيات متكامل مستوحى من Casio fx-CG500 & TI-Nspire CAS', 'Full Symbolic CAS, 2D/3D Graphing & Smart Solver')}</div>
+            <h2 class="mm-brand-title">${T('الآلة الحاسبة الحديثة المتكاملة', 'MATH MASTER – UNIFIED CALCULATOR')}</h2>
+            <div class="mm-brand-sub">${T('الجذور (√ / ∛ / ⁿ√) · الكسور · CAS · الهندسة والرسوم 2D/3D', 'Roots (√ / ∛ / ⁿ√), Fractions, Symbolic CAS & 2D/3D Graphing')}</div>
           </div>
         </div>
         <div class="mm-head-actions">
@@ -968,7 +1010,7 @@
           <button type="button" class="mm-btn" id="mm-theme-btn">${_theme === 'dark' ? T('☀️ فاتح', '☀️ Light') : T('🌙 داكن', '🌙 Dark')}</button>
           <button type="button" class="mm-btn" id="mm-lang-btn">${_lang === 'ar' ? '🌐 English' : '🌐 العربية'}</button>
           <button type="button" class="mm-btn mm-btn--sky" id="mm-send-wb-btn">📌 ${T('إدراج بالسبورة', 'Send to Board')}</button>
-          <button type="button" class="mm-btn" id="mm-dock-mini-btn">📱 ${T('مصغرة', 'Floating')}</button>
+          <button type="button" class="mm-btn" id="mm-float-btn">${_floatMode ? T('⛶ توسيع كامل', '⛶ Expand') : T('🪟 وضع عائم', '🪟 Floating')}</button>
           <button type="button" class="mm-btn mm-btn--sky" id="mm-copy-btn">📋 ${T('نسخ النتيجة', 'Copy')}</button>
           <button type="button" class="mm-btn mm-btn--primary" id="mm-pdf-btn">📄 ${T('تصدير PDF', 'Export PDF')}</button>
           <button type="button" class="mm-btn" id="mm-close-btn">✕</button>
@@ -1005,12 +1047,31 @@
       if (btn) { btn.textContent = '✓ ' + T('تم النسخ', 'Copied'); setTimeout(() => { btn.textContent = '📋 ' + T('نسخ النتيجة', 'Copy'); }, 1400); }
     };
     shell.querySelector('#mm-send-wb-btn').onclick = sendActiveToWhiteboard;
-    shell.querySelector('#mm-dock-mini-btn').onclick = () => {
-      close();
-      if (global.WBMath && typeof global.WBMath.openQuickCalculator === 'function') {
-        global.WBMath.openQuickCalculator();
-      }
+    shell.querySelector('#mm-float-btn').onclick = () => {
+      _floatMode = !_floatMode;
+      renderWorkspace();
     };
+    const dragHead = shell.querySelector('#mm-drag-handle');
+    if (dragHead) {
+      dragHead.onpointerdown = (e) => {
+        if (!_floatMode || e.target.closest('button')) return;
+        const sx = e.clientX, sy = e.clientY;
+        const ox = _floatPos.x, oy = _floatPos.y;
+        dragHead.setPointerCapture(e.pointerId);
+        const onMove = (ev) => {
+          _floatPos.x = Math.max(8, ox + (ev.clientX - sx));
+          _floatPos.y = Math.max(8, oy + (ev.clientY - sy));
+          shell.style.left = `${_floatPos.x}px`;
+          shell.style.top = `${_floatPos.y}px`;
+        };
+        const onUp = () => {
+          dragHead.removeEventListener('pointermove', onMove);
+          dragHead.removeEventListener('pointerup', onUp);
+        };
+        dragHead.addEventListener('pointermove', onMove);
+        dragHead.addEventListener('pointerup', onUp);
+      };
+    }
     shell.querySelector('#mm-pdf-btn').onclick = exportPdfReport;
 
     shell.querySelectorAll('[data-mm-tab]').forEach((btn) => {
@@ -1042,12 +1103,13 @@
     if (_activeTab === 'basic') {
       const s = _shiftMode;
       const keys = [
-        { k: 'SHIFT', label: s ? '2nd✓' : '2nd', cls: s ? 'eq' : 'op' }, { k: 'C', cls: 'op' }, { k: '⌫', cls: 'op' }, { k: '(', cls: 'fn' }, { k: ')', cls: 'fn' }, { k: s ? 'cbrt(' : '√(', label: s ? '∛' : '√', cls: 'fn' },
-        { k: s ? 'asin(' : 'sin(', cls: 'fn' }, { k: s ? 'acos(' : 'cos(', cls: 'fn' }, { k: s ? 'atan(' : 'tan(', cls: 'fn' }, { k: s ? '10^' : 'log(', label: s ? '10ˣ' : 'log', cls: 'fn' }, { k: s ? 'e^' : 'ln(', label: s ? 'eˣ' : 'ln', cls: 'fn' }, { k: '÷', cls: 'op' },
-        { k: '7' }, { k: '8' }, { k: '9' }, { k: s ? 'sinh(' : '^', label: s ? 'sinh' : 'xʸ', cls: 'fn' }, { k: s ? 'cosh(' : 'π', label: s ? 'cosh' : 'π', cls: 'fn' }, { k: '×', cls: 'op' },
-        { k: '4' }, { k: '5' }, { k: '6' }, { k: s ? 'tanh(' : 'abs(', label: s ? 'tanh' : '|x|', cls: 'fn' }, { k: s ? 'log2(' : '!', label: s ? 'log₂' : 'n!', cls: 'fn' }, { k: '−', cls: 'op' },
-        { k: '1' }, { k: '2' }, { k: '3' }, { k: s ? 'mod(' : '%', label: s ? 'mod' : '%', cls: 'op' }, { k: 'frac', label: 'S⇔D', cls: 'fn' }, { k: '+', cls: 'op' },
-        { k: '0' }, { k: '.' }, { k: s ? 'nCr(' : 'e', label: s ? 'nCr' : 'e', cls: 'fn' }, { k: s ? 'nPr(' : '^2', label: s ? 'nPr' : 'x²', cls: 'fn' }, { k: 'ANS', cls: 'fn' }, { k: '=', cls: 'eq' }
+        { k: 'SHIFT', label: s ? '2nd✓' : '2nd', cls: s ? 'eq' : 'op' }, { k: 'C', cls: 'op' }, { k: '⌫', cls: 'op' }, { k: '(', cls: 'fn' }, { k: ')', cls: 'fn' }, { k: '^', label: 'xʸ', cls: 'fn' },
+        { k: '√(', label: '√', cls: 'fn' }, { k: '∛(', label: '∛', cls: 'fn' }, { k: 'nthRoot(', label: 'ⁿ√', cls: 'fn' }, { k: '^2', label: 'x²', cls: 'fn' }, { k: '^3', label: 'x³', cls: 'fn' }, { k: '÷', cls: 'op' },
+        { k: s ? 'asin(' : 'sin(', cls: 'fn' }, { k: s ? 'acos(' : 'cos(', cls: 'fn' }, { k: s ? 'atan(' : 'tan(', cls: 'fn' }, { k: s ? '10^' : 'log(', label: s ? '10ˣ' : 'log', cls: 'fn' }, { k: s ? 'e^' : 'ln(', label: s ? 'eˣ' : 'ln', cls: 'fn' }, { k: '×', cls: 'op' },
+        { k: '7' }, { k: '8' }, { k: '9' }, { k: s ? 'sinh(' : 'π', label: s ? 'sinh' : 'π', cls: 'fn' }, { k: s ? 'cosh(' : 'e', label: s ? 'cosh' : 'e', cls: 'fn' }, { k: '−', cls: 'op' },
+        { k: '4' }, { k: '5' }, { k: '6' }, { k: s ? 'tanh(' : 'abs(', label: s ? 'tanh' : '|x|', cls: 'fn' }, { k: s ? 'log2(' : '!', label: s ? 'log₂' : 'n!', cls: 'fn' }, { k: '+', cls: 'op' },
+        { k: '1' }, { k: '2' }, { k: '3' }, { k: s ? 'mod(' : '%', label: s ? 'mod' : '%', cls: 'op' }, { k: 'frac', label: 'S⇔D', cls: 'fn' }, { k: 'ANS', cls: 'fn' },
+        { k: '0' }, { k: '.' }, { k: ',', cls: 'fn' }, { k: s ? 'nCr(' : 'gcd(', cls: 'fn' }, { k: s ? 'nPr(' : 'lcm(', cls: 'fn' }, { k: '=', cls: 'eq' }
       ];
       const baseNum = Number(_basicDisplay);
       const baseLine = formatBasesLine(baseNum);

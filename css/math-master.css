@@ -19,6 +19,52 @@
   display: none !important;
 }
 
+.mm-backdrop.is-floating {
+  pointer-events: none;
+  background: transparent;
+  backdrop-filter: none;
+  padding: 0;
+}
+
+.mm-shell.is-floating {
+  pointer-events: auto;
+  position: fixed;
+  width: min(440px, calc(100vw - 20px));
+  max-width: 440px;
+  height: auto;
+  max-height: 82vh;
+  border-radius: 22px;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.34);
+}
+
+.mm-shell.is-floating .mm-grid-2 {
+  grid-template-columns: 1fr;
+}
+
+.mm-shell.is-floating .mm-tabs {
+  padding: 6px 10px;
+  gap: 4px;
+}
+
+.mm-shell.is-floating .mm-tab {
+  padding: 5px 8px;
+  font-size: 0.74rem;
+}
+
+.mm-shell.is-floating .mm-header {
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.mm-shell.is-floating .mm-k {
+  padding: 5px 2px;
+  font-size: 0.8rem;
+}
+
+.mm-shell.is-floating .mm-screen {
+  padding: 8px 10px;
+}
+
 .mm-shell {
   --mm-bg: #f8fafc;
   --mm-panel: #ffffff;
@@ -187,9 +233,9 @@
   color: var(--mm-screen-text);
   border: 2px solid #38bdf8;
   border-radius: 16px;
-  padding: 12px 14px;
+  padding: 9px 12px;
   display: grid;
-  gap: 6px;
+  gap: 4px;
   direction: ltr;
   text-align: right;
   box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.35);
@@ -269,13 +315,13 @@
 }
 
 .mm-k {
-  padding: 9px 4px;
+  padding: 7px 4px;
   border-radius: 11px;
   border: 1.5px solid var(--mm-border);
   background: var(--mm-card);
   color: var(--mm-text);
   font-weight: 900;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
 }
 
