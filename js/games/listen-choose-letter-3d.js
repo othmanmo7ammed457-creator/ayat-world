@@ -78,9 +78,9 @@
   // Rightmost gate (+3.7), Center (0), Leftmost (-3.7) matching RTL 3-column choices row!
   const LANE_X = [3.7, 0, -3.7];
   const GATE_THEMES = [
-    { hex: '#FF3D94', pillar: 0xFF3D94, top: 0xDB1D74, label: 'البوابة الوردية' },
-    { hex: '#0EA5E9', pillar: 0x0EA5E9, top: 0x0284C7, label: 'البوابة السماوية' },
-    { hex: '#F59E0B', pillar: 0xF59E0B, top: 0xD97706, label: 'البوابة الذهبية' }
+    { hex: '#FF3D94', btnBot: '#DB1D74', pillar: 0xFF3D94, top: 0xDB1D74 },
+    { hex: '#0EA5E9', btnBot: '#0284C7', pillar: 0x0EA5E9, top: 0x0284C7 },
+    { hex: '#F59E0B', btnBot: '#D97706', pillar: 0xF59E0B, top: 0xD97706 }
   ];
 
   function loadCfg() {
@@ -157,6 +157,8 @@
   let _rafId = 0;
   let _feedbackTimer = 0;
   let _gatesGroup = null;
+  let _passedGatesGroup = null;
+  let _passedGatesZ = 0;
   let _gateNodes = [];
   let _roadStripes = [];
   let _trees = [];
@@ -165,13 +167,14 @@
   let _carRig = null;
   let _carWheels = [];
   let _starsFx = [];
-  let _carState = 'idle'; // 'idle' | 'driving' | 'shaking'
+  let _carState = 'idle'; // 'idle' | 'driving' | 'approaching' | 'shaking'
   let _carLaneX = 0;
   let _carTargetX = 0;
   let _carZ = 2.6;
   let _carShakeT = 0;
   let _gatesZ = -5.2;
   let _gatesTargetZ = -5.2;
+  let _driveSpeed = 0;
   let _speedMult = 1.0;
 
   // Audio Tracking & Decode Cache
@@ -667,6 +670,7 @@
     _carTargetX = 0;
     _gatesZ = -5.2;
     _gatesTargetZ = -5.2;
+    _driveSpeed = 0;
     _speedMult = 1.0;
     _screenMode = 'play';
     warmUpAudioBuffers(getActiveLettersPool());
@@ -746,6 +750,26 @@
     if (tWrgEl) tWrgEl.textContent = `❌ الخاطئة: ${_wrongCount}`;
   }
 
+  function transitionToNextGatesSmoothly() {
+    if (_scene3d && _gatesGroup && _passedGatesGroup) {
+      while (_passedGatesGroup.children.length) {
+        _passedGatesGroup.remove(_passedGatesGroup.children[0]);
+      }
+      while (_gatesGroup.children.length) {
+        _passedGatesGroup.add(_gatesGroup.children[0]);
+      }
+      _passedGatesZ = _gatesZ;
+      _passedGatesGroup.position.z = _passedGatesZ;
+      _passedGatesGroup.visible = true;
+    }
+    // Keep car continuously moving forward in its current lane into the next gates!
+    _carState = 'approaching';
+    _gatesZ = -26.0;
+    _gatesTargetZ = -5.2;
+    renderPlayUiOnly();
+    rebuild3DGates();
+  }
+
   function handleAnswer(choiceKey, choiceIdx, opts) {
     if (_screenMode !== 'play' || _questionSolved || _carState === 'driving' || !_currentTarget) return;
     if (!(opts && opts.fromRemoteState) && isStudentControlBlocked()) return;
@@ -797,18 +821,11 @@
         } else {
           _qIdx += 1;
           drawNextQuestion();
-          _carState = 'idle';
-          _carZ = 2.6;
-          _carTargetX = 0;
-          _speedMult = 1.0;
-          _gatesZ = -21.0;
-          _gatesTargetZ = -5.2;
-          renderPlayUiOnly();
-          rebuild3DGates();
+          transitionToNextGatesSmoothly();
           pushRemoteSnapshot('next-question');
-          _nextPromptTimer = setTimeout(() => speakCurrentTarget(), 240);
+          _nextPromptTimer = setTimeout(() => speakCurrentTarget(), 220);
         }
-      }, 1150);
+      }, 900);
     } else {
       _wrongCount += 1;
       applyWrongVisuals(choiceIdx);
@@ -844,6 +861,9 @@
     }
     _scene3d = null;
     _gatesGroup = null;
+    _passedGatesGroup = null;
+    _passedGatesZ = 0;
+    _driveSpeed = 0;
     _gateNodes = [];
     _roadStripes = [];
     _trees = [];
@@ -1077,10 +1097,14 @@
     _carRig.position.set(_carLaneX, 0, _carZ);
     scene.add(_carRig);
 
-    // 3 Wide Road Gates Container
+    // 3 Wide Road Gates Container + seamless passed-gates layer
     _gatesGroup = new T.Group();
     _gatesGroup.position.z = _gatesZ;
     scene.add(_gatesGroup);
+
+    _passedGatesGroup = new T.Group();
+    _passedGatesGroup.visible = false;
+    scene.add(_passedGatesGroup);
 
     _scene3d = { T, renderer, scene, camera, canvas };
     rebuild3DGates();
@@ -1127,29 +1151,56 @@
         camera.updateProjectionMatrix();
       }
 
-      // Clouds drift
+      // Clouds drift gently
       for (const cg of _clouds) {
         cg.group.position.x += cg.speed * dt;
         if (cg.group.position.x > 18) cg.group.position.x = -18;
       }
 
-      // Endless Forward Driving Illusion: Road stripes, trees, flowers scroll toward camera!
-      const roadSpeed = 7.5 * _speedMult;
-      for (const st of _roadStripes) {
-        st.position.z += roadSpeed * dt;
-        if (st.position.z > 11) st.position.z -= 58.8;
-      }
-      for (const tr of _trees) {
-        tr.position.z += roadSpeed * dt;
-        if (tr.position.z > 11) tr.position.z -= 57.6;
-      }
-      for (const fl of _flowers) {
-        fl.position.z += roadSpeed * dt;
-        if (fl.position.z > 11) fl.position.z -= 57.6;
+      // Steady road while waiting; accelerates smoothly forward only as car drives gate-to-gate!
+      const targetRoadSpeed = _carState === 'driving' ? 22.0 : _carState === 'approaching' ? 16.5 : 0;
+      _driveSpeed += (targetRoadSpeed - _driveSpeed) * Math.min(1, dt * (_carState === 'idle' ? 7.5 : 8.5));
+      if (_carState === 'idle' && _driveSpeed < 0.05) _driveSpeed = 0;
+
+      if (_driveSpeed > 0.01) {
+        for (const st of _roadStripes) {
+          st.position.z += _driveSpeed * dt;
+          if (st.position.z > 11) st.position.z -= 58.8;
+        }
+        for (const tr of _trees) {
+          tr.position.z += _driveSpeed * dt;
+          if (tr.position.z > 11) tr.position.z -= 57.6;
+        }
+        for (const fl of _flowers) {
+          fl.position.z += _driveSpeed * dt;
+          if (fl.position.z > 11) fl.position.z -= 57.6;
+        }
       }
 
-      // Gates smoothly glide into place when spawning next question
-      _gatesZ += (_gatesTargetZ - _gatesZ) * Math.min(1, dt * 6.5);
+      // Passed gates keep gliding past behind camera so journey never appears to jump backward!
+      if (_passedGatesGroup && _passedGatesGroup.visible) {
+        _passedGatesZ += Math.max(14.0, _driveSpeed) * dt;
+        _passedGatesGroup.position.z = _passedGatesZ;
+        if (_passedGatesZ > 15) {
+          while (_passedGatesGroup.children.length) {
+            _passedGatesGroup.remove(_passedGatesGroup.children[0]);
+          }
+          _passedGatesGroup.visible = false;
+        }
+      }
+
+      // Gates position: active gate advances past car when driving; next gates cruise forward into place
+      if (_carState === 'driving') {
+        _gatesZ += Math.max(9.0, _driveSpeed * 0.55) * dt;
+      } else if (_carState === 'approaching') {
+        _gatesZ += (_gatesTargetZ - _gatesZ) * Math.min(1, dt * 7.2);
+        if (Math.abs(_gatesZ - _gatesTargetZ) < 0.32) {
+          _gatesZ = _gatesTargetZ;
+          _carState = 'idle';
+        }
+      } else {
+        _gatesZ += (_gatesTargetZ - _gatesZ) * Math.min(1, dt * 6.5);
+      }
       _gatesGroup.position.z = _gatesZ;
 
       for (const gn of _gateNodes) {
@@ -1161,7 +1212,7 @@
         }
       }
 
-      // Animate Car Steering, Driving Through Gate, Bobbing & Wheel Rotation!
+      // Smooth steering in current lane + forward surge under gate + gentle coast into chase distance
       _carLaneX += (_carTargetX - _carLaneX) * Math.min(1, dt * 8.5);
       let shakeX = 0;
       if (_carState === 'shaking' && _carShakeT > 0) {
@@ -1170,18 +1221,21 @@
         if (_carShakeT <= 0) _carState = 'idle';
       }
       if (_carState === 'driving') {
-        _carZ += (-7.8 - _carZ) * Math.min(1, dt * 4.4);
+        _carZ += (-0.65 - _carZ) * Math.min(1, dt * 6.6);
+      } else if (_carState === 'approaching') {
+        _carZ += (2.6 - _carZ) * Math.min(1, dt * 4.2);
       } else {
         _carZ += (2.6 - _carZ) * Math.min(1, dt * 5.0);
       }
 
       const steerDiff = _carTargetX - _carLaneX;
-      _carRig.position.set(_carLaneX + shakeX, Math.abs(Math.sin(sec * 14)) * 0.035, _carZ);
-      // Gentle lean & subtle turn while keeping rear car silhouette crisp & readable
+      const moveIntensity = Math.min(1, _driveSpeed / 12);
+      const bobY = Math.abs(Math.sin(sec * 16)) * 0.032 * moveIntensity;
+      _carRig.position.set(_carLaneX + shakeX, bobY, _carZ);
       _carRig.rotation.y = Math.max(-0.20, Math.min(0.20, -steerDiff * 0.09));
       _carRig.rotation.z = Math.max(-0.10, Math.min(0.10, steerDiff * 0.05));
 
-      const wheelSpin = dt * 11 * _speedMult;
+      const wheelSpin = dt * (_driveSpeed * 1.4);
       for (const w of _carWheels) {
         w.rotation.x -= wheelSpin;
       }
@@ -1551,9 +1605,8 @@
           class="lcl-choice-btn"
           data-lcl-choice="${item.key}"
           data-lcl-idx="${idx}"
-          style="background:linear-gradient(180deg, ${th.hex}, #1e293b 245%);">
+          style="background:linear-gradient(180deg, ${th.hex} 0%, ${th.btnBot} 100%);">
           <span>${item.display}</span>
-          <span style="font-size:0.78rem;font-weight:800;opacity:0.92;">🚗 ${th.label}</span>
         </button>
       `;
     }).join('');
@@ -1669,14 +1722,7 @@
 
     if (qChanged) {
       _localAnimatedAnswer = null;
-      _carState = 'idle';
-      _carZ = 2.6;
-      _carTargetX = 0;
-      _speedMult = 1.0;
-      _gatesZ = -21.0;
-      _gatesTargetZ = -5.2;
-      renderPlayUiOnly();
-      rebuild3DGates();
+      transitionToNextGatesSmoothly();
       updateStudentLockOverlay();
       if (_cfg.soundEnabled && msg.enabled) {
         clearTimeout(_nextPromptTimer);
@@ -1816,6 +1862,7 @@
         carLaneX: _carLaneX,
         carTargetX: _carTargetX,
         carZ: _carZ,
+        driveSpeed: _driveSpeed,
         carTextureLoaded: Boolean(_carRig && _carRig.userData && _carRig.userData.carTextureLoaded),
         audioPlayCount: _audioPlayCount,
         lastAudioInfo: { ..._lastAudioInfo }
