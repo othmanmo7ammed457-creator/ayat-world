@@ -101,6 +101,23 @@
         0% { transform: perspective(260px) rotateY(-8deg) scaleX(1); }
         100% { transform: perspective(260px) rotateY(-56deg) scaleX(0.66); }
       }
+      @media (max-width: 768px) {
+        .ayat-bf-item {
+          filter: none !important;
+          transform-style: flat !important;
+        }
+        .ayat-bf-svg {
+          transform-style: flat !important;
+        }
+        @keyframes ayatWingFlapL {
+          0% { transform: scaleX(1); }
+          100% { transform: scaleX(0.62); }
+        }
+        @keyframes ayatWingFlapR {
+          0% { transform: scaleX(1); }
+          100% { transform: scaleX(0.62); }
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         #${STAGE_ID} {
           display: none !important;
@@ -244,7 +261,7 @@
     stageEl.innerHTML = '';
     _pool = [];
     const w = window.innerWidth || 1280;
-    const count = w < 640 ? 8 : w < 1024 ? 12 : 16;
+    const count = w <= 768 ? 5 : w < 1024 ? 10 : 14;
 
     for (let i = 0; i < count; i++) {
       const el = document.createElement('div');
@@ -259,11 +276,17 @@
 
   function stepFrame(now) {
     _rafId = requestAnimationFrame(stepFrame);
-    if (_reducedMotion || document.hidden) {
+    const readerView = document.getElementById('lib-reader-view');
+    const readerActive = Boolean(readerView && !readerView.classList.contains('hidden'));
+    if (_reducedMotion || document.hidden || readerActive) {
       _lastTs = now;
       return;
     }
-    const dt = _lastTs ? Math.min(0.06, Math.max(0.001, (now - _lastTs) / 1000)) : 0.016;
+    const isMobile = (window.innerWidth || 1280) <= 768;
+    if (isMobile && _lastTs && (now - _lastTs) < 32) {
+      return;
+    }
+    const dt = _lastTs ? Math.min(0.08, Math.max(0.001, (now - _lastTs) / 1000)) : 0.016;
     _lastTs = now;
 
     for (let i = 0; i < _pool.length; i++) {

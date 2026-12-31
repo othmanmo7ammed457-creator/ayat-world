@@ -1428,6 +1428,24 @@
         font-weight: 900; font-size: 14px; cursor: pointer;
         box-shadow: 0 5px 0 #be185d;
       }
+      @media (max-width: 640px) {
+        #ayat-gate-backdrop {
+          padding: 10px !important;
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          background: rgba(255, 214, 236, 0.85) !important;
+        }
+        #ayat-gate-card {
+          padding: 16px 14px !important;
+          border-radius: 22px !important;
+          max-height: 92dvh;
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+        .ayat-g-inp { font-size: 15px; padding: 10px 12px; }
+        .ayat-pwd-icon-btn { width: 34px; height: 32px; }
+        .ayat-g-btn, .ayat-g-submit { min-height: 44px; font-size: 14px; }
+      }
     `;
     document.head.appendChild(style);
   }

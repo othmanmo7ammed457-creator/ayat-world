@@ -858,23 +858,50 @@ body.ayat-visitor-locked .lib-admin-only {
 
 @media (max-width: 768px) {
   .lib-reader-shell {
-    height: calc(100dvh - 110px);
-    min-height: 440px;
+    height: calc(100dvh - 88px);
+    min-height: 410px;
+    border-radius: 16px;
+  }
+  .lib-reader-topbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .lib-ctrl-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
   }
   .lib-sidebar {
-    width: 215px;
-    flex: 0 0 215px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 240px;
+    max-width: 80vw;
+    flex: none;
+    z-index: 30;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.2);
+  }
+  .lib-reader-body.is-sidebar-collapsed .lib-sidebar {
+    width: 0;
+    transform: translateX(100%);
+    opacity: 0;
+    pointer-events: none;
   }
   .lib-sidebar-edge-arrow {
-    right: 200px;
-    width: 28px;
-    height: 50px;
+    right: 224px;
+    width: 32px;
+    height: 52px;
+    z-index: 34;
+  }
+  .lib-reader-body.is-sidebar-collapsed .lib-sidebar-edge-arrow {
+    right: 4px;
   }
   .lib-reader-stage {
-    padding: 12px;
+    padding: 6px;
+    -webkit-overflow-scrolling: touch;
   }
   .lib-reader-title {
-    max-width: 155px;
-    font-size: 0.88rem;
+    max-width: 150px;
+    font-size: 0.86rem;
   }
 }

@@ -30,15 +30,17 @@
 
     const THREE = global.THREE;
     const isLowSpec = Boolean(global.RNStorage && global.RNStorage.getState().settings.lowSpecMode);
+    const isMobile = (global.innerWidth || 1280) <= 768;
+    const perfLow = isLowSpec || isMobile;
 
     let renderer = null;
     let fallbackCtx = null;
 
     if (THREE && canvasEl) {
       try {
-        renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: !isLowSpec, alpha: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(isLowSpec ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-        renderer.shadowMap.enabled = !isLowSpec;
+        renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: !perfLow, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(perfLow ? Math.min(window.devicePixelRatio || 1, 1.35) : Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = !perfLow;
         if (renderer.shadowMap.enabled) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       } catch (_webglErr) {
         renderer = null;
@@ -70,7 +72,7 @@
 
     const sun = new THREE.DirectionalLight(0xFFF3D1, 0.88);
     sun.position.set(16, 26, 18);
-    if (!isLowSpec) {
+    if (!perfLow) {
       sun.castShadow = true;
       sun.shadow.mapSize.width = 1024;
       sun.shadow.mapSize.height = 1024;
@@ -100,7 +102,7 @@
     const clouds = [];
     if (!opts.noClouds) {
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.9 });
-      const count = isLowSpec ? 3 : 6;
+      const count = perfLow ? 3 : 6;
       for (let i = 0; i < count; i++) {
         const grp = new THREE.Group();
         const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), cloudMat);
@@ -121,7 +123,7 @@
       const pos = origin || new THREE.Vector3(0, 3, 0);
       const starGeo = new THREE.OctahedronGeometry(0.28, 0);
       const palette = [0xFBBF24, 0x38BDF8, 0x22C55E, 0xFB7185, 0xFFFFFF];
-      const maxP = isLowSpec ? 14 : 28;
+      const maxP = perfLow ? 12 : 28;
       for (let i = 0; i < maxP; i++) {
         const mat = new THREE.MeshStandardMaterial({
           color: palette[i % palette.length],

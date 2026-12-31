@@ -107,7 +107,14 @@
     return Boolean(global.AyatDigitalLibrary && global.AyatDigitalLibrary.isCloudAdminReady());
   }
 
+  let _mobileSidebarCollapsed = true;
+
+  function isMobileViewport() {
+    return (global.innerWidth || 1280) <= 768;
+  }
+
   function readSidebarCollapsed() {
+    if (isMobileViewport()) return _mobileSidebarCollapsed;
     try {
       return global.localStorage.getItem(LS_SIDEBAR_COLLAPSED) === '1';
     } catch (_e) {
@@ -116,6 +123,10 @@
   }
 
   function saveSidebarCollapsed(collapsed) {
+    if (isMobileViewport()) {
+      _mobileSidebarCollapsed = Boolean(collapsed);
+      return;
+    }
     try {
       if (collapsed) global.localStorage.setItem(LS_SIDEBAR_COLLAPSED, '1');
       else global.localStorage.removeItem(LS_SIDEBAR_COLLAPSED);
@@ -324,7 +335,7 @@
       const next = !readSidebarCollapsed();
       saveSidebarCollapsed(next);
       applySidebarCollapsedState(next);
-      if (_fitWidth && _pdfDoc) {
+      if (_fitWidth && _pdfDoc && !isMobileViewport()) {
         setTimeout(() => scheduleRenderPage(), 350);
       }
     });
@@ -355,7 +366,8 @@
     if (!shell || shell.classList.contains('hidden')) return;
     const rect = shell.getBoundingClientRect();
     if (rect.top >= 0 && global.innerHeight > 420) {
-      const targetH = Math.max(660, Math.floor(global.innerHeight - rect.top - 12));
+      const minH = isMobileViewport() ? 420 : 660;
+      const targetH = Math.max(minH, Math.floor(global.innerHeight - rect.top - 10));
       shell.style.height = `${targetH}px`;
     }
   }
@@ -1915,7 +1927,8 @@
       }
     }
 
-    // Restore persisted collapse state
+    // Restore persisted collapse state (auto-collapse TOC on phones so Mushaf spans full screen width)
+    _mobileSidebarCollapsed = true;
     applySidebarCollapsedState(readSidebarCollapsed());
 
     const statusEl = document.getElementById('lib-reader-status');
@@ -2099,16 +2112,19 @@
         const stage = document.getElementById('lib-reader-stage');
         const cssW = getTargetCssWidth(stage);
         const total = _pdfDoc.numPages;
+        const mobileView = isMobileViewport();
+        const lookAhead = mobileView ? 1 : 2;
+        const keepRadius = mobileView ? 2 : 4;
         const targets = [curCenter];
-        for (let d = 1; d <= 2; d++) {
+        for (let d = 1; d <= lookAhead; d++) {
           if (curCenter + d <= total) targets.push(curCenter + d);
           if (curCenter - d >= 1) targets.push(curCenter - d);
         }
 
-        // Evict far-off canvases on massive books to keep memory steady
-        if (total > 12) {
+        // Evict far-off canvases on massive books to keep memory steady (especially tight on phones)
+        if (total > (mobileView ? 5 : 12)) {
           for (const p of Array.from(_renderedPages)) {
-            if (Math.abs(p - curCenter) > 4) {
+            if (Math.abs(p - curCenter) > keepRadius) {
               const oldSlot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
               if (oldSlot) {
                 const oldCv = oldSlot.querySelector('.lib-slot-canvas');
@@ -2219,6 +2235,10 @@
     listEl.querySelectorAll('[data-lib-toc-page]').forEach((btn) => {
       btn.onclick = () => {
         const p = Number(btn.getAttribute('data-lib-toc-page')) || 1;
+        if (isMobileViewport()) {
+          saveSidebarCollapsed(true);
+          applySidebarCollapsedState(true);
+        }
         goToPage(p);
       };
     });

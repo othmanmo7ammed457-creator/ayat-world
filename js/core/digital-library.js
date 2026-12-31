@@ -885,8 +885,15 @@
 
   async function renderPdfPageHd(pdfDoc, pageNum, canvas, zoom = 1.35) {
     const page = await pdfDoc.getPage(pageNum);
-    const dpr = Math.max(2, Math.min(3.5, (global.devicePixelRatio || 1) * 1.4));
+    const isMobile = (global.innerWidth || 1280) <= 768;
+    const rawDpr = global.devicePixelRatio || 1;
+    let dpr = isMobile ? Math.min(1.65, Math.max(1.2, rawDpr)) : Math.max(2, Math.min(3.5, rawDpr * 1.4));
     const viewport = page.getViewport({ scale: zoom });
+    const basePx = Math.max(1, viewport.width * viewport.height);
+    const maxPxBudget = isMobile ? 2200000 : 14000000;
+    if (basePx * dpr * dpr > maxPxBudget) {
+      dpr = Math.max(1, Math.sqrt(maxPxBudget / basePx));
+    }
     canvas.width = Math.round(viewport.width * dpr);
     canvas.height = Math.round(viewport.height * dpr);
     canvas.style.width = `${Math.round(viewport.width)}px`;

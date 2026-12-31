@@ -755,6 +755,18 @@
   }
 }
 
+@media (max-width: 768px) {
+  .cer-modal-backdrop {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 10px;
+  }
+  .cer-modal-box {
+    padding: 14px;
+    border-radius: 20px;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;

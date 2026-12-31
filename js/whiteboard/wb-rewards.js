@@ -319,8 +319,9 @@
         canvas.height = 600;
         ov.appendChild(canvas);
 
-        renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
+        const isMobile = (global.innerWidth || 1280) <= 768;
+        renderer = new T.WebGLRenderer({ canvas, antialias: !isMobile, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(isMobile ? Math.min(global.devicePixelRatio || 1, 1.35) : Math.min(global.devicePixelRatio || 1, 2));
         renderer.setSize(390, 300, false);
 
         const scene = new T.Scene();
@@ -539,15 +540,17 @@
     const h = stage.clientHeight || 520;
     const hues = [0, 320, 195, 45, 275, 160, 15];
 
-    if (_butterflies.length < 7) {
-      for (let i = 0; i < 7; i++) {
+    const isMobile = (global.innerWidth || 1280) <= 768;
+    const targetBf = isMobile ? 4 : 7;
+    if (_butterflies.length < targetBf) {
+      for (let i = 0; i < targetBf; i++) {
         const el = document.createElement('div');
         el.className = 'wb-flying-butterfly';
         const inner = document.createElement('img');
         inner.className = 'wb-butterfly-inner';
         inner.src = 'assets/images/plush/reward-butterfly.png';
         inner.alt = 'فراشة';
-        inner.style.filter = `hue-rotate(${hues[i % hues.length]}deg) drop-shadow(0 8px 14px rgba(236,72,153,0.28))`;
+        inner.style.filter = isMobile ? `hue-rotate(${hues[i % hues.length]}deg)` : `hue-rotate(${hues[i % hues.length]}deg) drop-shadow(0 8px 14px rgba(236,72,153,0.28))`;
         inner.onerror = () => {
           el.innerHTML = `<div class="wb-butterfly-inner" style="font-size:3.2rem;text-align:center;">🦋</div>`;
         };

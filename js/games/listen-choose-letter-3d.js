@@ -942,16 +942,17 @@
     const T = global.THREE;
     const width = Math.max(300, canvas.clientWidth || 780);
     const height = Math.max(240, canvas.clientHeight || 355);
+    const isCompactMobile = (global.innerWidth || 1280) <= 768;
 
     let renderer;
     try {
-      renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer = new T.WebGLRenderer({ canvas, antialias: !isCompactMobile, alpha: true, powerPreference: 'high-performance' });
     } catch (_e) {
       return;
     }
-    renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(isCompactMobile ? Math.min(global.devicePixelRatio || 1, 1.35) : Math.min(global.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isCompactMobile;
 
     const scene = new T.Scene();
     scene.background = new T.Color(0x6fd3ff);
@@ -1109,6 +1110,11 @@
     let lastT = performance.now();
     const animate = (now) => {
       if (!_scene3d) return;
+      if (document.hidden) {
+        lastT = now;
+        _rafId = global.requestAnimationFrame(animate);
+        return;
+      }
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
       const sec = now * 0.001;

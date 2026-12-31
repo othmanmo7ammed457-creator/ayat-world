@@ -131,7 +131,8 @@
   function resizeCanvasesIfNeeded() {
     const { wrap, masterInk, ink, prev } = els();
     if (!wrap || !ink || !prev) return false;
-    _dpr = Math.max(1, Math.min(2, global.devicePixelRatio || 1));
+    const isMobile = (global.innerWidth || 1280) <= 768;
+    _dpr = isMobile ? Math.min(1.5, Math.max(1, global.devicePixelRatio || 1)) : Math.max(1, Math.min(2, global.devicePixelRatio || 1));
     const targetW = Math.max(320, Math.round(wrap.clientWidth * _dpr));
     const targetH = Math.max(240, Math.round(wrap.clientHeight * _dpr));
     let changed = false;

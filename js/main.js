@@ -22,6 +22,9 @@
     if (targetView !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
       global.AyatGamesScreen.disposeGamesSection();
     }
+    if (targetView !== 'start' && global.RNStartScreen && typeof global.RNStartScreen.disposeStartScene === 'function') {
+      global.RNStartScreen.disposeStartScene();
+    }
     if (targetView !== 'whiteboard' && global.WBRewards) {
       global.WBRewards.stopButterflies();
     }

@@ -751,6 +751,14 @@ body.is-student-remote-mode .games-student-remote-card {
   border-radius: 14px;
 }
 
+@media (max-width: 768px) {
+  .lcl-remote-lock-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(15, 23, 42, 0.72);
+  }
+}
+
 @media (max-width: 640px) {
   .lcl-prompt-float {
     top: 6px;

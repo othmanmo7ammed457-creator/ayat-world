@@ -155,8 +155,11 @@
     const vp1 = page.getViewport({ scale: 1 });
     const cssW = Math.max(320, Number(targetCssWidth) || 920);
     const cssScale = cssW / vp1.width;
-    const ultraDpr = Math.max(3, Math.min(4, (global.devicePixelRatio || 1) * 2.5));
-    const maxPhysW = 9000;
+    const isMobile = (global.innerWidth || 1280) <= 768;
+    const ultraDpr = isMobile
+      ? Math.min(1.75, Math.max(1.25, global.devicePixelRatio || 1))
+      : Math.max(3, Math.min(4, (global.devicePixelRatio || 1) * 2.5));
+    const maxPhysW = isMobile ? 2200 : 9000;
     const renderScale = Math.min(maxPhysW / vp1.width, cssScale * ultraDpr);
     const vp = page.getViewport({ scale: renderScale });
 
