@@ -145,6 +145,8 @@ rules_version = '2';
 //   - cartoonAvatarSrc: string (required, '' or 1..160 chars ^assets/[a-zA-Z0-9_./-]+$)
 //   - publicConsent: bool (required)
 //   - hidePhotoInPublic: bool (required)
+//   - subjectId: string (optional, ^[a-z0-9_]{1,40}$)
+//   - subjectName: string (optional, 0..80 chars, single-line safe text)
 //   - achievementTypeId: string (required, ^[a-z0-9_]{1,40}$)
 //   - achievementTypeLabel: string (required, 0..80 chars, single-line safe text)
 //   - juzCount: int (required, 0..30)
@@ -843,6 +845,7 @@ service cloud.firestore {
         && hasOnlyAllowedFields([
           'id', 'childId', 'mode', 'certTheme', 'studentName', 'secondName', 'thirdName',
           'photoDataUrl', 'cartoonAvatarSrc', 'publicConsent', 'hidePhotoInPublic',
+          'subjectId', 'subjectName',
           'achievementTypeId', 'achievementTypeLabel', 'juzCount', 'surahCount', 'lessonsCount',
           'achievement', 'extraAchievement', 'sessionsCount', 'attendanceLevel', 'showAttendance',
           'honorTitle', 'teacherName', 'thanksTarget', 'thanksMessage',
@@ -876,6 +879,8 @@ service cloud.firestore {
             || (data.cartoonAvatarSrc.size() >= 1
                 && data.cartoonAvatarSrc.matches('^assets/[a-zA-Z0-9_./-]+$')
                 && !data.cartoonAvatarSrc.matches('.*\\.\\..*')))
+        && (!('subjectId' in data) || (data.subjectId is string && data.subjectId.matches('^[a-z0-9_]{1,40}$')))
+        && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 80 && isSafeSingleLineText(data.subjectName)))
         && data.achievementTypeId is string && data.achievementTypeId.matches('^[a-z0-9_]{1,40}$')
         && data.achievementTypeLabel is string && data.achievementTypeLabel.size() <= 80 && isSafeSingleLineText(data.achievementTypeLabel)
         && data.juzCount is int && data.juzCount >= 0 && data.juzCount <= 30

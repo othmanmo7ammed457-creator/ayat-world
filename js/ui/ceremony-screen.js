@@ -18,7 +18,15 @@
     '👑 تاج الحافظ المتميز',
     '🌟 نجم التجويد والأداء',
     '💎 فارس المراجعة الذهبي',
-    '🌺 وسام الأخلاق والقرآن'
+    '🌺 وسام الأخلاق والقرآن',
+    '🎓 بطل التميز والتفوق',
+    '📚 فارس اللغة العربية',
+    '🧮 نجم الرياضيات والذكاء',
+    '🌐 نجم اللغة الإنجليزية',
+    '🔬 عالم المستقبل الصغير',
+    '🕌 وسام الأخلاق والعلم',
+    '💡 مبدع المهارات والتقنية',
+    '🏅 وسام الطالب المثالي'
   ];
 
   const ACHIEVEMENT_TYPES = [
@@ -32,6 +40,11 @@
     { id: 'tafseer', label: 'التفسير' },
     { id: 'sharia', label: 'المواد الشرعية' },
     { id: 'arabic', label: 'اللغة العربية' },
+    { id: 'math', label: 'الرياضيات والحساب الذهني' },
+    { id: 'english', label: 'اللغة الإنجليزية' },
+    { id: 'science', label: 'العلوم والاكتشاف' },
+    { id: 'skills', label: 'البرمجة والحاسب والمهارات' },
+    { id: 'general_top', label: 'التفوق الدراسي العام' },
     { id: 'multi', label: 'إنجازات متعددة' },
     { id: 'other', label: 'مادة تعليمية أخرى' }
   ];
@@ -63,7 +76,7 @@
     },
     all: {
       label: 'الجميع',
-      speech: 'شكرًا من القلب لكل من شجعني ودعا لي وساندني في رحلتي المباركة مع كتاب الله.'
+      speech: 'شكرًا من القلب لكل من شجعني ودعا لي وساندني في رحلتي المباركة نحو التفوق والتميز.'
     },
     none: {
       label: 'بدون رسالة محددة',
@@ -71,14 +84,56 @@
     }
   };
 
+  function getTrackForUi(subjectId, subjectName) {
+    if (E().getSubjectTrackInfo) {
+      return E().getSubjectTrackInfo({ subjectId: subjectId || 'quran', subjectName: subjectName || '' });
+    }
+    return {
+      id: 'quran',
+      label: 'القرآن الكريم',
+      subjectLabel: 'القرآن الكريم',
+      shortBadge: 'بطل القرآن',
+      stageBanner: 'حفل تكريم أبطال رحاب القرآن',
+      heroCardTitle: '🌟 بطاقة بطل القرآن 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_القرآن',
+      defaultAchType: 'hifz_quran',
+      defaultBadge: HONOR_BADGES[0],
+      defaultAchievement: 'حفظ القرآن الكريم وإتقان التلاوة بتفوق',
+      footerTagline: 'هنا تُزرع بذور الإنجاز وتُحتفى بأهل القرآن',
+      sessionUnit: 'حصة مباركة',
+      attendancePlace: 'الحلقات',
+      isQuran: true,
+      u1Label: 'الأجزاء',
+      u2Label: 'السور',
+      u3Label: 'الدروس',
+      announcerIntro: DEFAULT_ANNOUNCER.intro,
+      announcerAch: DEFAULT_ANNOUNCER.ach,
+      announcerOutro: DEFAULT_ANNOUNCER.outro
+    };
+  }
+
+  function getThanksSpeechForTrack(targetKey, track) {
+    if (targetKey === 'teacher_f' && track && track.thanksTeacherF) return track.thanksTeacherF;
+    if (targetKey === 'teacher_m' && track && track.thanksTeacherM) return track.thanksTeacherM;
+    if (targetKey === 'all' && track && track.thanksAll) return track.thanksAll;
+    return (THANKS_TARGETS[targetKey] || THANKS_TARGETS.mother).speech;
+  }
+
+  function getClosingTextForTrack(closingKey, track) {
+    if (closingKey === 'student_m' && track && track.closingM) return track.closingM;
+    if (closingKey === 'student_f' && track && track.closingF) return track.closingF;
+    if (closingKey === 'general' && track && track.closingGeneral) return track.closingGeneral;
+    return CLOSING_TARGETS[closingKey] || CLOSING_TARGETS.general;
+  }
+
   const CLOSING_TARGETS = {
     student_m: 'هنيئًا لك يا بطلنا الحبيب! واصل المسير على درب القرآن، بارك الله فيك ونفع بك 🌟',
     student_f: 'هنيئًا لكِ يا بطلتنا المتألقة! واصلي المسير على درب القرآن، بارك الله فيكِ ونفع بكِ 🌸',
     mother: 'شكرًا للأم الفاضلة على تعبها ودعائها وتشجيعها — جعل الله ابنها قرة عين لها في الدنيا والآخرة 🌸',
     father: 'تحية تقدير للأب الكريم على دعمه ورعايته المباركة — أنبت الله ذريتك نباتًا حسنًا 🌟',
-    teacher_f: 'كل الشكر للمعلمة المخلصة على صبرها وعطائها في تعليم كتاب الله — جزاها الله خير الجزاء 🌺',
+    teacher_f: 'كل الشكر للمعلمة المخلصة على صبرها وعطائها وجهدها المبارك — جزاها الله خير الجزاء 🌺',
     teacher_m: 'كل التقدير للمعلم الفاضل على جهده وتوجيهه المثمر — بارك الله في علمه وعمله 🏆',
-    both_parents: 'تحية فخر واعتزاز للوالدين الكريمين على غرس محبة القرآن الكريم — بارك الله في أسرتكم المباركة 💖',
+    both_parents: 'تحية فخر واعتزاز للوالدين الكريمين على دعمهم المتواصل لأبنائهم — بارك الله في أسرتكم المباركة 💖',
     general: 'بارك الله فيك وجعلك من أهل القرآن وخاصته، وكتب لك التوفيق والسداد في كل خطوة ✨'
   };
 
@@ -341,6 +396,8 @@
       const cloudSafeDoc = {
         id: String(rec.id),
         childId: String(rec.childId || ''),
+        subjectId: String(rec.subjectId || 'quran').slice(0, 40),
+        subjectName: String(rec.subjectName || '').slice(0, 80),
         mode: rec.mode === 'podium' ? 'podium' : 'solo',
         certTheme: rec.certTheme === 'boy' ? 'boy' : 'girl',
         studentName: String(rec.studentName || '').slice(0, 80),
@@ -406,13 +463,16 @@
       logoDataUrl: 'assets/images/brand-ayat-academy.jpg',
       waTemplate: ''
     };
+    const trackOpts = E().SUBJECT_TRACKS
+      ? Object.values(E().SUBJECT_TRACKS).map((t) => `<option value="${esc(t.id)}">${esc(t.optionLabel)}</option>`).join('')
+      : '<option value="quran">📖 القرآن الكريم والتجويد والقراءات</option>';
 
     sec.innerHTML = `
       <div class="cer-container">
         <div class="cer-hero">
           <div>
             <h1 class="cer-hero-title">🏆 <span id="cer-hero-banner-title">${esc(cfg.stageBannerTitle)}</span> — ختام العام الدراسي</h1>
-            <p class="cer-hero-sub">حفل تفاعلي مستقل لكل طالب بشخصيته وصورته وإنجازه و«كلمة من القلب» مع شهادة A4 فورية وإرسال واتساب</p>
+            <p class="cer-hero-sub">حفل تفاعلي مستقل للقرآن الكريم ولأي مادة دراسية أخرى، بشخصية الطالب وصورته وإنجازه مع شهادة A4 فورية وإرسال واتساب</p>
           </div>
           <div class="cer-subnav">
             <button type="button" class="cer-subtab is-active" data-cer-tab="stage">🎭 المسرح والحفل</button>
@@ -445,6 +505,17 @@
                   <option value="girl">🌸 بنات (Baby Pink)</option>
                   <option value="boy">💎 أولاد (Baby Blue)</option>
                 </select>
+              </div>
+            </div>
+
+            <div class="cer-section-box" style="background:linear-gradient(135deg,#fff9fb,#f0f9ff);border-color:#f9a8d4;">
+              <div>
+                <label class="cer-field-label" for="cer-subject-sel">🎓 مجال / مادة التكريم (القرآن أو أي مادة أخرى)</label>
+                <select id="cer-subject-sel" class="cer-input">${trackOpts}</select>
+              </div>
+              <div id="cer-subject-custom-wrap" class="hidden">
+                <label class="cer-field-label" for="cer-subject-custom">اكتبي اسم المادة أو المسابقة *</label>
+                <input type="text" id="cer-subject-custom" class="cer-input" maxlength="80" placeholder="مثال: الخط العربي / الفيزياء / الدراسات / الحساب الذهني" />
               </div>
             </div>
 
@@ -511,20 +582,25 @@
                   <label class="cer-field-label" for="cer-badge-sel">الوسام / اللقب</label>
                   <select id="cer-badge-sel" class="cer-input">
                     ${HONOR_BADGES.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}
+                    <option value="__custom__">✏️ لقب / وسام مخصص...</option>
                   </select>
                 </div>
               </div>
+              <div id="cer-badge-custom-wrap" class="hidden">
+                <label class="cer-field-label" for="cer-badge-custom">عنوان الوسام / اللقب المخصص</label>
+                <input type="text" id="cer-badge-custom" class="cer-input" maxlength="80" placeholder="مثال: 🏆 بطلة الإملاء والخط" />
+              </div>
               <div class="cer-three-col">
                 <div>
-                  <label class="cer-field-label" for="cer-juz-count">الأجزاء</label>
-                  <input type="number" id="cer-juz-count" class="cer-input" min="0" max="30" placeholder="0" />
+                  <label class="cer-field-label" id="cer-lbl-u1" for="cer-juz-count">الأجزاء</label>
+                  <input type="number" id="cer-juz-count" class="cer-input" min="0" max="500" placeholder="0" />
                 </div>
                 <div>
-                  <label class="cer-field-label" for="cer-surah-count">السور</label>
-                  <input type="number" id="cer-surah-count" class="cer-input" min="0" max="114" placeholder="0" />
+                  <label class="cer-field-label" id="cer-lbl-u2" for="cer-surah-count">السور</label>
+                  <input type="number" id="cer-surah-count" class="cer-input" min="0" max="500" placeholder="0" />
                 </div>
                 <div>
-                  <label class="cer-field-label" for="cer-lessons-count">الدروس</label>
+                  <label class="cer-field-label" id="cer-lbl-u3" for="cer-lessons-count">الدروس</label>
                   <input type="number" id="cer-lessons-count" class="cer-input" min="0" max="500" placeholder="0" />
                 </div>
               </div>
@@ -534,7 +610,7 @@
               </div>
               <div>
                 <label class="cer-field-label" for="cer-extra-ach">إنجازات أخرى (اختياري)</label>
-                <input type="text" id="cer-extra-ach" class="cer-input" maxlength="120" placeholder="مثال: إتقان مخارج الحروف وأحكام النون الساكنة" />
+                <input type="text" id="cer-extra-ach" class="cer-input" maxlength="120" placeholder="مثال: التميز في الاختبارات، حسن الخط، أو مخارج الحروف" />
               </div>
               <div class="cer-two-col">
                 <div>
@@ -656,6 +732,7 @@
                     <img id="cer-stage-logo-img" src="${esc(cfg.logoDataUrl)}" alt="شعار الأكاديمية" />
                     <span id="cer-stage-academy-title">${esc(cfg.stageBannerTitle)} • ${esc(cfg.academyName)}</span>
                   </div>
+                  <div id="cer-stage-subject-pill" style="display:inline-block;margin:2px 0;padding:2px 12px;border-radius:999px;background:#fef3c7;border:1.5px solid #f59e0b;color:#92400e;font-size:0.78rem;font-weight:900;">📖 القرآن الكريم</div>
                   <div class="cer-badge-ribbon" id="cer-stage-badge">🏆 بطل القرآن الكريم</div>
                   <h2 class="cer-honoree-name" id="cer-stage-name">نور الصغيرة</h2>
                   <div class="cer-achievement-pill" id="cer-stage-ach">حفظ القرآن الكريم وإتقان التلاوة بتفوق</div>
@@ -671,7 +748,7 @@
                     </div>
                     <div class="cer-puppet-torso" id="cer-puppet-torso">
                       <div class="cer-puppet-arm cer-puppet-arm--left"></div>
-                      <span>بطل القرآن</span>
+                      <span id="cer-puppet-torso-lbl">بطل القرآن</span>
                       <div class="cer-puppet-arm cer-puppet-arm--right"></div>
                     </div>
                   </div>
@@ -721,11 +798,11 @@
               </div>
             </div>
 
-            <!-- Certificate + "بطاقة بطل القرآن" Dual Preview Card -->
+            <!-- Certificate + Hero Card Dual Preview Card -->
             <div class="cer-cert-card">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
                 <div>
-                  <h3 style="margin:0;color:#831843;font-size:1.08rem;font-weight:900;">📜 شهادة التقدير (A4 أفقي) و«بطاقة بطل القرآن»</h3>
+                  <h3 id="cer-dual-heading" style="margin:0;color:#831843;font-size:1.08rem;font-weight:900;">📜 شهادة التقدير (A4 أفقي) و«بطاقة بطل القرآن»</h3>
                   <div id="cer-cert-approval-status" style="margin-top:4px;"></div>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -775,6 +852,7 @@
                 <thead>
                   <tr>
                     <th>الطالب</th>
+                    <th>المادة</th>
                     <th>المعلم/ة</th>
                     <th>التاريخ</th>
                     <th>الإنجاز</th>
@@ -818,7 +896,7 @@
                   <input id="cer-cfg-acad-name" class="cer-input" value="${esc(cfg.academyName)}" />
                 </div>
                 <div>
-                  <label class="cer-field-label" for="cer-cfg-banner">عنوان شاشة المسرح</label>
+                  <label class="cer-field-label" for="cer-cfg-banner">عنوان شاشة المسرح الافتراضي (يتبدل تلقائيًا للمواد الأخرى إذا تركتِه الافتراضي)</label>
                   <input id="cer-cfg-banner" class="cer-input" value="${esc(cfg.stageBannerTitle)}" />
                 </div>
               </div>
@@ -841,7 +919,7 @@
                 </div>
               </div>
               <div>
-                <label class="cer-field-label" for="cer-cfg-wa-tpl">قالب رسالة الواتساب الجاهزة (يدعم {اسم_الطالب} و{الإنجاز} و{اسم_الأكاديمية})</label>
+                <label class="cer-field-label" for="cer-cfg-wa-tpl">قالب رسالة الواتساب الجاهزة (يدعم {اسم_الطالب} و{المادة} و{الإنجاز} و{الدعاء} و{اسم_الأكاديمية})</label>
                 <textarea id="cer-cfg-wa-tpl" rows="5" class="cer-input">${esc(cfg.waTemplate)}</textarea>
               </div>
               <div class="cer-section-box">
@@ -878,16 +956,22 @@
   function buildRecordFromForm(preserveEditing = false) {
     const mode = document.getElementById('cer-mode-sel')?.value || 'solo';
     const certTheme = document.getElementById('cer-gender-sel')?.value === 'boy' ? 'boy' : 'girl';
+    const subjectId = document.getElementById('cer-subject-sel')?.value || 'quran';
+    const subjectName = String(document.getElementById('cer-subject-custom')?.value || '').trim().slice(0, 80);
+    const track = getTrackForUi(subjectId, subjectName);
     const studentName = String(document.getElementById('cer-student-name')?.value || 'نور الصغيرة').trim();
     const secondName = String(document.getElementById('cer-podium-2-inp')?.value || 'بطل المركز الثاني').trim();
     const thirdName = String(document.getElementById('cer-podium-3-inp')?.value || 'بطل المركز الثالث').trim();
-    const achTypeId = document.getElementById('cer-ach-type-sel')?.value || 'hifz_quran';
+    const achTypeId = document.getElementById('cer-ach-type-sel')?.value || track.defaultAchType || 'hifz_quran';
     const achTypeObj = ACHIEVEMENT_TYPES.find((x) => x.id === achTypeId);
-    const honorTitle = document.getElementById('cer-badge-sel')?.value || HONOR_BADGES[0];
+    const badgeSelVal = document.getElementById('cer-badge-sel')?.value || track.defaultBadge;
+    const honorTitle = badgeSelVal === '__custom__'
+      ? (String(document.getElementById('cer-badge-custom')?.value || '').trim() || track.defaultBadge)
+      : badgeSelVal;
     const juzCount = Math.max(0, Number(document.getElementById('cer-juz-count')?.value) || 0);
     const surahCount = Math.max(0, Number(document.getElementById('cer-surah-count')?.value) || 0);
     const lessonsCount = Math.max(0, Number(document.getElementById('cer-lessons-count')?.value) || 0);
-    const achievement = String(document.getElementById('cer-achievement-inp')?.value || '').trim() || 'حفظ وتلاوة القرآن الكريم بتفوق';
+    const achievement = String(document.getElementById('cer-achievement-inp')?.value || '').trim() || track.defaultAchievement;
     const extraAchievement = String(document.getElementById('cer-extra-ach')?.value || '').trim();
     const sessionsCount = Math.max(0, Number(document.getElementById('cer-sessions-count')?.value) || 0);
     const attendanceLevel = String(document.getElementById('cer-attendance-sel')?.value || 'ممتاز ومواظب 100%');
@@ -903,14 +987,16 @@
     const publicConsent = Boolean(document.getElementById('cer-public-consent-chk')?.checked);
     const hidePhotoInPublic = Boolean(document.getElementById('cer-hide-photo-public-chk')?.checked);
     const childId = document.getElementById('cer-child-preset')?.value || '';
-    const announcerIntro = String(document.getElementById('cer-announcer-intro')?.value || DEFAULT_ANNOUNCER.intro).trim();
-    const announcerAch = String(document.getElementById('cer-announcer-ach')?.value || DEFAULT_ANNOUNCER.ach).trim();
-    const announcerOutro = String(document.getElementById('cer-announcer-outro')?.value || DEFAULT_ANNOUNCER.outro).trim();
+    const announcerIntro = String(document.getElementById('cer-announcer-intro')?.value || track.announcerIntro || DEFAULT_ANNOUNCER.intro).trim();
+    const announcerAch = String(document.getElementById('cer-announcer-ach')?.value || track.announcerAch || DEFAULT_ANNOUNCER.ach).trim();
+    const announcerOutro = String(document.getElementById('cer-announcer-outro')?.value || track.announcerOutro || DEFAULT_ANNOUNCER.outro).trim();
 
     const prevExisting = (preserveEditing && _editingId) ? loadLog().find((x) => x.id === _editingId) : null;
     return {
       id: prevExisting ? prevExisting.id : ('cer-' + Date.now()),
       childId,
+      subjectId: track.id,
+      subjectName,
       mode,
       certTheme,
       gender: certTheme,
@@ -950,6 +1036,34 @@
     };
   }
 
+  function syncSubjectUiLabels(track) {
+    const lbl1 = document.getElementById('cer-lbl-u1');
+    const lbl2 = document.getElementById('cer-lbl-u2');
+    const lbl3 = document.getElementById('cer-lbl-u3');
+    const customWrap = document.getElementById('cer-subject-custom-wrap');
+    if (lbl1) lbl1.textContent = track.u1Label || 'الوحدات';
+    if (lbl2) lbl2.textContent = track.u2Label || 'الإنجازات';
+    if (lbl3) lbl3.textContent = track.u3Label || 'الدروس';
+    if (customWrap) customWrap.classList.toggle('hidden', track.id !== 'custom');
+  }
+
+  function setBadgeControls(badgeTitle) {
+    const sel = document.getElementById('cer-badge-sel');
+    const wrap = document.getElementById('cer-badge-custom-wrap');
+    const inp = document.getElementById('cer-badge-custom');
+    if (!sel) return;
+    const val = String(badgeTitle || '').trim();
+    const isPreset = Array.from(sel.options).some((o) => o.value === val && o.value !== '__custom__');
+    if (isPreset) {
+      sel.value = val;
+      if (wrap) wrap.classList.add('hidden');
+    } else {
+      sel.value = '__custom__';
+      if (wrap) wrap.classList.remove('hidden');
+      if (inp) inp.value = val;
+    }
+  }
+
   function populateFormFromRecord(rec) {
     if (!rec) return;
     _editingId = rec.id || '';
@@ -957,18 +1071,22 @@
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v != null ? String(v) : ''; };
     const setChk = (id, b) => { const el = document.getElementById(id); if (el) el.checked = Boolean(b); };
 
+    const track = getTrackForUi(rec.subjectId || 'quran', rec.subjectName || '');
     setVal('cer-mode-sel', rec.mode || 'solo');
     setVal('cer-gender-sel', rec.certTheme || 'girl');
+    setVal('cer-subject-sel', track.id);
+    setVal('cer-subject-custom', rec.subjectName || '');
+    syncSubjectUiLabels(track);
     setVal('cer-child-preset', rec.childId || '');
     setVal('cer-student-name', rec.studentName || '');
     setVal('cer-podium-2-inp', rec.secondName || '');
     setVal('cer-podium-3-inp', rec.thirdName || '');
-    setVal('cer-ach-type-sel', rec.achievementTypeId || 'hifz_quran');
-    setVal('cer-badge-sel', rec.honorTitle || HONOR_BADGES[0]);
+    setVal('cer-ach-type-sel', rec.achievementTypeId || track.defaultAchType || 'hifz_quran');
+    setBadgeControls(rec.honorTitle || track.defaultBadge || HONOR_BADGES[0]);
     setVal('cer-juz-count', rec.juzCount || '');
     setVal('cer-surah-count', rec.surahCount || '');
     setVal('cer-lessons-count', rec.lessonsCount || '');
-    setVal('cer-achievement-inp', rec.achievement || '');
+    setVal('cer-achievement-inp', rec.achievement || track.defaultAchievement);
     setVal('cer-extra-ach', rec.extraAchievement || '');
     setVal('cer-sessions-count', rec.sessionsCount || '');
     setVal('cer-attendance-sel', rec.attendanceLevel || 'ممتاز ومواظب 100%');
@@ -977,15 +1095,15 @@
     setVal('cer-parent-name', rec.parentName || '');
     setVal('cer-parent-wa', rec.parentWa || '');
     setVal('cer-thanks-target', rec.thanksTarget || 'mother');
-    setVal('cer-thanks-msg', rec.thanksMessage || (THANKS_TARGETS[rec.thanksTarget] || THANKS_TARGETS.mother).speech);
+    setVal('cer-thanks-msg', rec.thanksMessage || getThanksSpeechForTrack(rec.thanksTarget || 'mother', track));
     setVal('cer-closing-target', rec.closingTarget || 'general');
-    setVal('cer-note-inp', rec.closingMessage || rec.note || CLOSING_TARGETS.general);
+    setVal('cer-note-inp', rec.closingMessage || rec.note || getClosingTextForTrack(rec.closingTarget || 'general', track));
     setVal('cer-cartoon-sel', rec.cartoonAvatarSrc || 'assets/images/avatar-noor.jpg');
     setChk('cer-public-consent-chk', rec.publicConsent !== false);
     setChk('cer-hide-photo-public-chk', Boolean(rec.hidePhotoInPublic));
-    setVal('cer-announcer-intro', rec.announcerIntro || DEFAULT_ANNOUNCER.intro);
-    setVal('cer-announcer-ach', rec.announcerAch || DEFAULT_ANNOUNCER.ach);
-    setVal('cer-announcer-outro', rec.announcerOutro || DEFAULT_ANNOUNCER.outro);
+    setVal('cer-announcer-intro', rec.announcerIntro || track.announcerIntro || DEFAULT_ANNOUNCER.intro);
+    setVal('cer-announcer-ach', rec.announcerAch || track.announcerAch || DEFAULT_ANNOUNCER.ach);
+    setVal('cer-announcer-outro', rec.announcerOutro || track.announcerOutro || DEFAULT_ANNOUNCER.outro);
 
     const prevImg = document.getElementById('cer-photo-preview');
     if (prevImg) prevImg.src = _stagedPhotoDataUrl || rec.cartoonAvatarSrc || 'assets/images/avatar-noor.jpg';
@@ -1022,6 +1140,9 @@
     const stageCard = document.getElementById('cer-stage-card');
     const annBox = document.getElementById('cer-stage-announcer');
     const rec = _activeRecord;
+    const cfg = E().getAcademyConfig ? E().getAcademyConfig() : { academyName: 'أكاديمية آيات', stageBannerTitle: 'حفل تكريم أبطال رحاب القرآن', academySubtitle: 'رحاب القرآن' };
+    const track = getTrackForUi(rec.subjectId, rec.subjectName);
+    const bannerTitle = E().resolveStageBanner ? E().resolveStageBanner(rec, cfg) : cfg.stageBannerTitle;
 
     if (phaseNum === 1) {
       _curtainOpen = false;
@@ -1029,7 +1150,7 @@
       setActorPose('');
       if (annBox) {
         annBox.classList.remove('cer-heart-speech');
-        annBox.textContent = `🎭 يُرفع الستار عن ${E().getAcademyConfig ? E().getAcademyConfig().stageBannerTitle : 'حفل تكريم أبطال رحاب القرآن'}...`;
+        annBox.textContent = `🎭 يُرفع الستار عن ${bannerTitle}...`;
       }
       setTimeout(() => {
         _curtainOpen = true;
@@ -1039,7 +1160,7 @@
       _curtainOpen = true;
       if (stageCard) stageCard.classList.add('is-curtain-open');
       setActorPose('is-entering is-waving');
-      const introTxt = interpolateScript(rec.announcerIntro || DEFAULT_ANNOUNCER.intro, rec);
+      const introTxt = interpolateScript(rec.announcerIntro || track.announcerIntro || DEFAULT_ANNOUNCER.intro, rec);
       if (annBox) {
         annBox.classList.remove('cer-heart-speech');
         annBox.textContent = `🎙️ ${introTxt}`;
@@ -1052,9 +1173,9 @@
       _curtainOpen = true;
       if (stageCard) stageCard.classList.add('is-curtain-open');
       setActorPose('is-center is-victory');
-      let achTxt = interpolateScript(rec.announcerAch || DEFAULT_ANNOUNCER.ach, rec);
+      let achTxt = interpolateScript(rec.announcerAch || track.announcerAch || DEFAULT_ANNOUNCER.ach, rec);
       if (rec.showAttendance && rec.attendanceLevel) {
-        achTxt += ` · المواظبة: ${rec.attendanceLevel}${Number(rec.sessionsCount) > 0 ? ` (${rec.sessionsCount} حصة)` : ''}`;
+        achTxt += ` · المواظبة: ${rec.attendanceLevel}${Number(rec.sessionsCount) > 0 ? ` (${rec.sessionsCount} ${track.sessionUnit})` : ''}`;
       }
       if (annBox) {
         annBox.classList.remove('cer-heart-speech');
@@ -1069,7 +1190,7 @@
       _curtainOpen = true;
       setActorPose('is-center is-waving');
       const targetObj = THANKS_TARGETS[rec.thanksTarget];
-      const msg = String(rec.thanksMessage || '').trim() || (targetObj ? targetObj.speech : '');
+      const msg = String(rec.thanksMessage || '').trim() || getThanksSpeechForTrack(rec.thanksTarget, track);
       const hasRecipient = rec.thanksTarget && rec.thanksTarget !== 'none' && targetObj;
       if (annBox) {
         annBox.classList.add('cer-heart-speech');
@@ -1079,7 +1200,7 @@
     } else if (phaseNum === 5) {
       _curtainOpen = true;
       setActorPose('is-center is-victory');
-      const outroTxt = `${interpolateScript(rec.announcerOutro || DEFAULT_ANNOUNCER.outro, rec)} — ${E().getAcademyConfig ? E().getAcademyConfig().academySubtitle : 'رحاب القرآن'}... هنا تُزرع بذور الإنجاز وتُحتفى بأهل القرآن.`;
+      const outroTxt = `${interpolateScript(rec.announcerOutro || track.announcerOutro || DEFAULT_ANNOUNCER.outro, rec)} — ${track.isQuran ? (cfg.academySubtitle || 'رحاب القرآن') : track.subjectLabel}... ${track.footerTagline}.`;
       if (annBox) {
         annBox.classList.remove('cer-heart-speech');
         annBox.textContent = `🏆 ${outroTxt}`;
@@ -1112,6 +1233,8 @@
     _giftOpened = false;
 
     const cfg = E().getAcademyConfig ? E().getAcademyConfig() : { academyName: 'أكاديمية آيات', stageBannerTitle: 'حفل تكريم أبطال رحاب القرآن', logoDataUrl: 'assets/images/brand-ayat-academy.jpg' };
+    const track = getTrackForUi(rec.subjectId, rec.subjectName);
+    const bannerTitle = E().resolveStageBanner ? E().resolveStageBanner(rec, cfg) : cfg.stageBannerTitle;
     const badgeEl = document.getElementById('cer-stage-badge');
     const nameEl = document.getElementById('cer-stage-name');
     const achEl = document.getElementById('cer-stage-ach');
@@ -1123,17 +1246,26 @@
     const giftLbl = document.getElementById('cer-gift-label');
     const avImg = document.getElementById('cer-puppet-avatar');
     const torso = document.getElementById('cer-puppet-torso');
+    const torsoLbl = document.getElementById('cer-puppet-torso-lbl');
     const stageLogo = document.getElementById('cer-stage-logo-img');
     const stageAcadTitle = document.getElementById('cer-stage-academy-title');
+    const subjectPill = document.getElementById('cer-stage-subject-pill');
     const heroBannerEl = document.getElementById('cer-hero-banner-title');
+    const dualHeading = document.getElementById('cer-dual-heading');
+    const dlHeroBtn = document.getElementById('cer-dl-hero-card-btn');
 
-    if (badgeEl) badgeEl.textContent = rec.honorTitle || '🏆 بطل القرآن الكريم';
+    if (badgeEl) badgeEl.textContent = rec.honorTitle || track.defaultBadge;
     if (nameEl) nameEl.textContent = rec.studentName;
     if (achEl) achEl.textContent = E().formatAchievementSentence ? E().formatAchievementSentence(rec) : rec.achievement;
     if (noteEl) noteEl.textContent = rec.closingMessage || rec.note || '';
     if (stageLogo) stageLogo.src = safeAvatarUrl(cfg.logoDataUrl, 'assets/images/brand-ayat-academy.jpg');
-    if (stageAcadTitle) stageAcadTitle.textContent = `${cfg.stageBannerTitle} • ${cfg.academyName}`;
-    if (heroBannerEl) heroBannerEl.textContent = cfg.stageBannerTitle;
+    if (stageAcadTitle) stageAcadTitle.textContent = `${bannerTitle} • ${cfg.academyName}`;
+    if (subjectPill) subjectPill.textContent = `${track.isQuran ? '📖' : '🎓'} المادة: ${track.subjectLabel}`;
+    if (heroBannerEl) heroBannerEl.textContent = bannerTitle;
+    if (torsoLbl) torsoLbl.textContent = track.shortBadge;
+    const cleanHeroTitle = track.heroCardTitle.replace(/🌟\s*/g, '').trim();
+    if (dualHeading) dualHeading.textContent = `📜 شهادة التقدير (A4 أفقي) و«${cleanHeroTitle}»`;
+    if (dlHeroBtn) dlHeroBtn.textContent = `🏅 تحميل «${cleanHeroTitle}»`;
 
     if (avImg) avImg.src = getDisplayAvatarForRecord(rec);
     if (torso) torso.classList.toggle('is-boy', rec.certTheme === 'boy');
@@ -1398,11 +1530,13 @@
 
     grid.innerHTML = items.map((item) => {
       const av = getDisplayAvatarForRecord(item);
+      const tInfo = getTrackForUi(item.subjectId, item.subjectName);
       return `
         <div class="cer-archive-item">
           <div style="display:flex;align-items:center;gap:10px;">
             <img src="${esc(av)}" alt="${esc(item.studentName)}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #fbbf24;" />
             <div>
+              <div style="font-size:0.74rem;color:#0369a1;font-weight:900;">${esc(tInfo.subjectLabel)}</div>
               <div style="font-size:0.78rem;color:#b45309;font-weight:900;">${esc(item.honorTitle)}</div>
               <div style="font-size:1.02rem;color:#831843;font-weight:900;">${esc(item.studentName)}</div>
             </div>
@@ -1483,9 +1617,12 @@
 
     if (regBody) {
       const visibleList = educator ? list : list.filter((x) => x.publicConsent !== false);
-      regBody.innerHTML = visibleList.map((r) => `
+      regBody.innerHTML = visibleList.map((r) => {
+        const tInfo = getTrackForUi(r.subjectId, r.subjectName);
+        return `
         <tr>
           <td><strong>${esc(r.studentName)}</strong> (${r.certTheme === 'boy' ? 'أولاد' : 'بنات'})</td>
+          <td>${esc(tInfo.subjectLabel)}</td>
           <td>${esc(r.teacherName || '—')}</td>
           <td>${esc(r.dateLabel)}</td>
           <td>${esc(E().formatAchievementSentence ? E().formatAchievementSentence(r) : r.achievement)}</td>
@@ -1498,7 +1635,8 @@
             </div>
           </td>
         </tr>
-      `).join('') || '<tr><td colspan="7" style="text-align:center;color:#64748b;">لا توجد شهادات مسجلة بعد.</td></tr>';
+      `;
+      }).join('') || '<tr><td colspan="8" style="text-align:center;color:#64748b;">لا توجد شهادات مسجلة بعد.</td></tr>';
 
       regBody.querySelectorAll('[data-reg-pdf]').forEach((b) => {
         b.addEventListener('click', async () => {
@@ -1595,16 +1733,84 @@
       applyRecordToStage(buildRecordFromForm(true));
     });
 
+    let _lastAutoTrackSig = 'quran|';
+    const applySubjectTrackToForm = () => {
+      const subId = document.getElementById('cer-subject-sel')?.value || 'quran';
+      const subName = String(document.getElementById('cer-subject-custom')?.value || '').trim();
+      const [prevId, prevName] = _lastAutoTrackSig.split('|');
+      const prevTrack = getTrackForUi(prevId, prevName);
+      const nextTrack = getTrackForUi(subId, subName);
+      syncSubjectUiLabels(nextTrack);
+
+      const achTypeEl = document.getElementById('cer-ach-type-sel');
+      if (achTypeEl && nextTrack.defaultAchType) achTypeEl.value = nextTrack.defaultAchType;
+      setBadgeControls(nextTrack.defaultBadge);
+
+      const achInp = document.getElementById('cer-achievement-inp');
+      if (achInp) {
+        const curAch = achInp.value.trim();
+        if (!curAch || curAch === prevTrack.defaultAchievement || Object.values(E().SUBJECT_TRACKS || {}).some((t) => curAch === t.defaultAchievement) || curAch.startsWith('التفوق والتميز في مادة ')) {
+          achInp.value = nextTrack.defaultAchievement;
+        }
+      }
+
+      const tSel = document.getElementById('cer-thanks-target')?.value || 'mother';
+      const tMsg = document.getElementById('cer-thanks-msg');
+      if (tMsg && (tMsg.value.trim() === getThanksSpeechForTrack(tSel, prevTrack) || !tMsg.value.trim())) {
+        tMsg.value = getThanksSpeechForTrack(tSel, nextTrack);
+      }
+
+      const cSel = document.getElementById('cer-closing-target')?.value || 'general';
+      const nInp = document.getElementById('cer-note-inp');
+      if (nInp && (nInp.value.trim() === getClosingTextForTrack(cSel, prevTrack) || !nInp.value.trim())) {
+        nInp.value = getClosingTextForTrack(cSel, nextTrack);
+      }
+
+      const aIn = document.getElementById('cer-announcer-intro');
+      const aAch = document.getElementById('cer-announcer-ach');
+      const aOut = document.getElementById('cer-announcer-outro');
+      if (aIn && aIn.value.trim() === (prevTrack.announcerIntro || DEFAULT_ANNOUNCER.intro)) {
+        aIn.value = nextTrack.announcerIntro || DEFAULT_ANNOUNCER.intro;
+      }
+      if (aAch && aAch.value.trim() === (prevTrack.announcerAch || DEFAULT_ANNOUNCER.ach)) {
+        aAch.value = nextTrack.announcerAch || DEFAULT_ANNOUNCER.ach;
+      }
+      if (aOut && aOut.value.trim() === (prevTrack.announcerOutro || DEFAULT_ANNOUNCER.outro)) {
+        aOut.value = nextTrack.announcerOutro || DEFAULT_ANNOUNCER.outro;
+      }
+
+      _lastAutoTrackSig = `${subId}|${subName}`;
+      applyRecordToStage(buildRecordFromForm(true));
+    };
+
+    document.getElementById('cer-subject-sel')?.addEventListener('change', applySubjectTrackToForm);
+    document.getElementById('cer-subject-custom')?.addEventListener('input', applySubjectTrackToForm);
+
+    document.getElementById('cer-badge-sel')?.addEventListener('change', (e) => {
+      const wrap = document.getElementById('cer-badge-custom-wrap');
+      const isCustom = e.target.value === '__custom__';
+      if (wrap) wrap.classList.toggle('hidden', !isCustom);
+      if (isCustom) {
+        const curCustom = document.getElementById('cer-badge-custom');
+        if (curCustom && !curCustom.value.trim()) {
+          const track = getTrackForUi(document.getElementById('cer-subject-sel')?.value, document.getElementById('cer-subject-custom')?.value);
+          curCustom.value = track.defaultBadge;
+        }
+      }
+      applyRecordToStage(buildRecordFromForm(true));
+    });
+    document.getElementById('cer-badge-custom')?.addEventListener('input', () => applyRecordToStage(buildRecordFromForm(true)));
+
     document.getElementById('cer-thanks-target')?.addEventListener('change', (e) => {
-      const obj = THANKS_TARGETS[e.target.value];
+      const track = getTrackForUi(document.getElementById('cer-subject-sel')?.value, document.getElementById('cer-subject-custom')?.value);
       const msgEl = document.getElementById('cer-thanks-msg');
-      if (msgEl && obj) msgEl.value = obj.speech;
+      if (msgEl) msgEl.value = getThanksSpeechForTrack(e.target.value, track);
     });
 
     document.getElementById('cer-closing-target')?.addEventListener('change', (e) => {
-      const text = CLOSING_TARGETS[e.target.value] || CLOSING_TARGETS.general;
+      const track = getTrackForUi(document.getElementById('cer-subject-sel')?.value, document.getElementById('cer-subject-custom')?.value);
       const noteEl = document.getElementById('cer-note-inp');
-      if (noteEl) noteEl.value = text;
+      if (noteEl) noteEl.value = getClosingTextForTrack(e.target.value, track);
     });
 
     document.getElementById('cer-new-reset-btn')?.addEventListener('click', () => {
@@ -1704,10 +1910,11 @@
       const btn = document.getElementById('cer-gift-box-btn');
       const em = document.getElementById('cer-gift-emoji');
       const lbl = document.getElementById('cer-gift-label');
+      const track = _activeRecord ? getTrackForUi(_activeRecord.subjectId, _activeRecord.subjectName) : getTrackForUi('quran', '');
       _giftOpened = !_giftOpened;
       if (btn) btn.classList.toggle('is-opened', _giftOpened);
       if (em) em.textContent = _giftOpened ? '🏆' : '🎁';
-      if (lbl) lbl.textContent = _giftOpened ? 'وسام بطل القرآن لك!' : 'افتح هديتك!';
+      if (lbl) lbl.textContent = _giftOpened ? `وسام ${track.shortBadge} لك!` : 'افتح هديتك!';
       if (_giftOpened) {
         launchConfetti(180);
         playCeremonyAudio(_activeRecord ? _activeRecord.studentName : '');
@@ -1770,9 +1977,10 @@
     document.getElementById('cer-dl-hero-card-btn')?.addEventListener('click', () => {
       const cv = document.getElementById('cer-hero-card-canvas');
       if (!cv) return;
+      const track = _activeRecord ? getTrackForUi(_activeRecord.subjectId, _activeRecord.subjectName) : getTrackForUi('quran', '');
       const a = document.createElement('a');
       const cleanName = (_activeRecord && _activeRecord.studentName ? _activeRecord.studentName : 'hero_card').replace(/[^\w\u0600-\u06FF-]+/g, '_');
-      a.download = `بطاقة_بطل_القرآن_${cleanName}.png`;
+      a.download = `${track.heroCardFilePrefix || 'بطاقة_التكريم'}_${cleanName}.png`;
       a.href = cv.toDataURL('image/png');
       a.click();
     });

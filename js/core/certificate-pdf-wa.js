@@ -13,9 +13,279 @@
   const DEFAULT_WA_TEMPLATE =
     '🌸 ألف مبارك لبطلنا المتميز {اسم_الطالب} 🌸\n\n' +
     'بكل فخر وسعادة، نرسل إليكم شهادة تقدير تكريمًا لإنجاز الطالب الرائع في {الإنجاز}.\n\n' +
-    'نسأل الله أن يبارك في علمه، وأن يجعله من أهل القرآن وخاصته، وأن يرزقه مزيدًا من النجاح والتوفيق.\n\n' +
+    '{الدعاء}\n\n' +
     'شكرًا لكل من ساهم في هذه الرحلة الجميلة من ولي الأمر والمعلم والمعلمة.\n\n' +
     'مع خالص الحب والتقدير،\n{اسم_الأكاديمية} ❤️';
+
+  const SUBJECT_TRACKS = {
+    quran: {
+      id: 'quran',
+      optionLabel: '📖 القرآن الكريم والتجويد والقراءات',
+      label: 'القرآن الكريم',
+      shortBadge: 'بطل القرآن',
+      stageBanner: 'حفل تكريم أبطال رحاب القرآن',
+      heroCardTitle: '🌟 بطاقة بطل القرآن 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_القرآن',
+      subtitle: 'رحاب القرآن الكريم',
+      defaultAchType: 'hifz_quran',
+      defaultBadge: '🏆 بطل القرآن الكريم',
+      defaultAchievement: 'حفظ القرآن الكريم وإتقان التلاوة بتفوق',
+      defaultDua: 'نسأل الله أن يبارك فيك ويجعلك من أهل القرآن وخاصته 🤲',
+      footerTagline: 'هنا تُزرع بذور الإنجاز وتُحتفى بأهل القرآن',
+      waBlessing: 'نسأل الله أن يبارك في علمه، وأن يجعله من أهل القرآن وخاصته، وأن يرزقه مزيدًا من النجاح والتوفيق.',
+      sessionUnit: 'حصة مباركة',
+      attendancePlace: 'الحلقات',
+      isQuran: true,
+      u1Label: 'الأجزاء',
+      u2Label: 'السور',
+      u3Label: 'الدروس',
+      announcerIntro: 'والآن نرحب ببطلنا المتألق [اسم الطالب]! حيّوا بطل القرآن! ما شاء الله، بارك الله فيك!',
+      announcerAch: 'أحسنت يا بطل! يا له من إنجاز رائع! [تفاصيل الإنجاز]، ونحن اليوم نفتخر بك وباجتهادك. تحية خاصة لبطلنا على اجتهاده وانتظامه والتزامه بحلقاته. فخورون بك، ونسأل الله أن يجعلك من أهل القرآن وخاصته.',
+      announcerOutro: 'ألف مبارك لبطلنا المتميز [اسم الطالب]، ننتظر منك إنجازات أكبر بإذن الله، ونسأل الله أن يبارك في علمك وعملك.',
+      thanksTeacherF: 'معلمتي الغالية، شكرًا لأنك علمتِني كتاب الله، وصبرتِ عليّ وشجعتِني حتى وصلت إلى هذا الإنجاز.',
+      thanksTeacherM: 'معلمي الفاضل، شكرًا على تعليمك وتوجيهك وتشجيعك لي في رحلتي مع القرآن.',
+      thanksAll: 'شكرًا من القلب لكل من شجعني ودعا لي وساندني في رحلتي المباركة مع كتاب الله.',
+      closingM: 'هنيئًا لك يا بطلنا الحبيب! واصل المسير على درب القرآن، بارك الله فيك ونفع بك 🌟',
+      closingF: 'هنيئًا لكِ يا بطلتنا المتألقة! واصلي المسير على درب القرآن، بارك الله فيكِ ونفع بكِ 🌸',
+      closingGeneral: 'بارك الله فيك وجعلك من أهل القرآن وخاصته، وكتب لك التوفيق والسداد في كل خطوة ✨'
+    },
+    arabic: {
+      id: 'arabic',
+      optionLabel: '📚 اللغة العربية ونور البيان',
+      label: 'اللغة العربية ونور البيان',
+      shortBadge: 'بطل العربية',
+      stageBanner: 'حفل تكريم أبطال اللغة العربية',
+      heroCardTitle: '🌟 بطاقة بطل اللغة العربية 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_العربية',
+      subtitle: 'إتقان اللغة العربية ونور البيان',
+      defaultAchType: 'arabic',
+      defaultBadge: '📚 فارس اللغة العربية',
+      defaultAchievement: 'التفوق في القراءة والكتابة وإتقان اللغة العربية',
+      defaultDua: 'نسأل الله أن ينفع بعلمك، ويزيدك فصاحةً وتميزًا ونجاحًا 🌟',
+      footerTagline: 'هنا تُصنع العقول المبدعة وتُحتفى بأبطال اللغة العربية',
+      waBlessing: 'نسأل الله أن يبارك في علمه، وأن يزيده فصاحةً وتميزًا، وأن يرزقه مزيدًا من النجاح والتوفيق.',
+      sessionUnit: 'حصة تعليمية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'المستويات',
+      u2Label: 'المهارات',
+      u3Label: 'الدروس'
+    },
+    math: {
+      id: 'math',
+      optionLabel: '🔢 الرياضيات والحساب الذهني',
+      label: 'الرياضيات والحساب الذهني',
+      shortBadge: 'بطل الرياضيات',
+      stageBanner: 'حفل تكريم أبطال الرياضيات',
+      heroCardTitle: '🌟 بطاقة بطل الرياضيات 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_الرياضيات',
+      subtitle: 'الرياضيات والحساب الذهني',
+      defaultAchType: 'math',
+      defaultBadge: '🧮 نجم الرياضيات والذكاء',
+      defaultAchievement: 'التفوق والإبداع في مسائل الرياضيات والحساب الذهني',
+      defaultDua: 'نسأل الله أن يبارك في ذكائك وعلمك، ويزيدك تفوقًا ونجاحًا 🌟',
+      footerTagline: 'هنا تُبنى العقول اللامعة وتُحتفى بأبطال الرياضيات',
+      waBlessing: 'نسأل الله أن يبارك في علمه وذكائه، وأن يرزقه مزيدًا من التفوق والنجاح.',
+      sessionUnit: 'حصة تدريبية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'الوحدات',
+      u2Label: 'المسابقات',
+      u3Label: 'الدروس'
+    },
+    english: {
+      id: 'english',
+      optionLabel: '🔤 اللغة الإنجليزية (English)',
+      label: 'اللغة الإنجليزية',
+      shortBadge: 'نجم الإنجليزية',
+      stageBanner: 'حفل تكريم نجوم اللغة الإنجليزية',
+      heroCardTitle: '🌟 بطاقة نجم الإنجليزية 🌟',
+      heroCardFilePrefix: 'بطاقة_نجم_الإنجليزية',
+      subtitle: 'English & Phonics Excellence',
+      defaultAchType: 'english',
+      defaultBadge: '🌐 نجم اللغة الإنجليزية',
+      defaultAchievement: 'التميز في القراءة والنطق ومهارات اللغة الإنجليزية',
+      defaultDua: 'نسأل الله أن يبارك في علمك، ويفتح لك آفاق التفوق والنجاح 🌟',
+      footerTagline: 'هنا نحتفي بالمتميزين في مهارات اللغات والتواصل',
+      waBlessing: 'نسأل الله أن يبارك في علمه، وأن يفتح له آفاق التميز والتفوق دائمًا.',
+      sessionUnit: 'حصة تدريبية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'المستويات',
+      u2Label: 'المهارات',
+      u3Label: 'الدروس'
+    },
+    science: {
+      id: 'science',
+      optionLabel: '🔬 العلوم والاكتشاف العلمي',
+      label: 'العلوم والاكتشاف العلمي',
+      shortBadge: 'عالم المستقبل',
+      stageBanner: 'حفل تكريم عباقرة العلوم',
+      heroCardTitle: '🌟 بطاقة عالم المستقبل 🌟',
+      heroCardFilePrefix: 'بطاقة_عالم_المستقبل',
+      subtitle: 'العلوم والاكتشاف والابتكار',
+      defaultAchType: 'science',
+      defaultBadge: '🔬 عالم المستقبل الصغير',
+      defaultAchievement: 'التميز في العلوم والتجارب والاستكشاف العلمي',
+      defaultDua: 'نسأل الله أن ينفع بعلمك، ويجعلك سببًا في الخير والإبداع 🌟',
+      footerTagline: 'هنا تنمو المواهب وتُحتفى بعباقرة المستقبل',
+      waBlessing: 'نسأل الله أن يبارك في علمه واكتشافاته، وأن يوفقه لكل خير ونجاح.',
+      sessionUnit: 'حصة عملية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'الوحدات',
+      u2Label: 'التجارب',
+      u3Label: 'الدروس'
+    },
+    islamic: {
+      id: 'islamic',
+      optionLabel: '🕌 التربية الإسلامية والفقه والسيرة',
+      label: 'التربية الإسلامية والعلوم الشرعية',
+      shortBadge: 'نجم الأخلاق',
+      stageBanner: 'حفل تكريم نجوم العلوم الشرعية',
+      heroCardTitle: '🌟 بطاقة نجم الأخلاق والعلم 🌟',
+      heroCardFilePrefix: 'بطاقة_نجم_الأخلاق',
+      subtitle: 'الآداب والأخلاق والعلوم الشرعية',
+      defaultAchType: 'sharia',
+      defaultBadge: '🕌 وسام الأخلاق والعلم',
+      defaultAchievement: 'التفوق في الآداب والأخلاق والعلوم الشرعية',
+      defaultDua: 'نسأل الله أن يبارك في علمك وأخلاقك، وينفع بك في الدنيا والآخرة 🤲',
+      footerTagline: 'هنا يُغرس العلم النافع والأخلاق الكريمة',
+      waBlessing: 'نسأل الله أن يبارك في علمه وأخلاقه، وأن ينفع به، ويرزقه التوفيق الدائم.',
+      sessionUnit: 'حصة مباركة',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'الأقسام',
+      u2Label: 'الموضوعات',
+      u3Label: 'الدروس'
+    },
+    skills: {
+      id: 'skills',
+      optionLabel: '💻 البرمجة والحاسب والمهارات',
+      label: 'البرمجة والحاسب والمهارات',
+      shortBadge: 'مبدع المستقبل',
+      stageBanner: 'حفل تكريم مبدعي المهارات والتقنية',
+      heroCardTitle: '🌟 بطاقة المبدع المتميز 🌟',
+      heroCardFilePrefix: 'بطاقة_المبدع_المتميز',
+      subtitle: 'المهارات العملية والتقنية والإبداع',
+      defaultAchType: 'skills',
+      defaultBadge: '💡 مبدع المهارات والتقنية',
+      defaultAchievement: 'الإبداع والتفوق في المشاريع والمهارات العملية',
+      defaultDua: 'نسأل الله أن يبارك في إبداعك ومهاراتك، ويكتب لك التميز الدائم 💡',
+      footerTagline: 'هنا تُصنع المهارات وتُحتفى بالمبدعين المتميزين',
+      waBlessing: 'نسأل الله أن يبارك في مهاراته وإبداعه، وأن يرزقه مزيدًا من التميز والتفوق.',
+      sessionUnit: 'ورشة تدريبية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'المشاريع',
+      u2Label: 'المهارات',
+      u3Label: 'الدروس'
+    },
+    general: {
+      id: 'general',
+      optionLabel: '🎓 التفوق الدراسي العام (كل المواد)',
+      label: 'التفوق الدراسي والتميز',
+      shortBadge: 'بطل التميز',
+      stageBanner: 'حفل تكريم المتفوقين والمتميزين',
+      heroCardTitle: '🌟 بطاقة بطل التميز 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_التميز',
+      subtitle: 'التفوق الدراسي والإنجاز الشامل',
+      defaultAchType: 'general_top',
+      defaultBadge: '🎓 بطل التميز والتفوق',
+      defaultAchievement: 'التفوق الدراسي والاجتهاد المتميز في جميع المواد',
+      defaultDua: 'نسأل الله أن يبارك في علمك وجهدك، ويديم عليك التفوق والنجاح 🌟',
+      footerTagline: 'هنا تُزرع بذور الإنجاز ويُحتفى بالمتفوقين المتميزين',
+      waBlessing: 'نسأل الله أن يبارك في علمه وتفوقه، وأن يرزقه مزيدًا من النجاح والتميز.',
+      sessionUnit: 'حصة دراسية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'الوحدات',
+      u2Label: 'الإنجازات',
+      u3Label: 'الدروس'
+    },
+    custom: {
+      id: 'custom',
+      optionLabel: '✏️ مادة أو مجال آخر (اكتبي الاسم بنفسك)',
+      label: 'مادة تعليمية مخصصة',
+      shortBadge: 'بطل التميز',
+      stageBanner: 'حفل تكريم المتفوقين',
+      heroCardTitle: '🌟 بطاقة بطل التميز 🌟',
+      heroCardFilePrefix: 'بطاقة_بطل_التميز',
+      subtitle: 'التميز الدراسي',
+      defaultAchType: 'other',
+      defaultBadge: '🏅 وسام الطالب المثالي',
+      defaultAchievement: 'التفوق والتميز الدراسي بتقدير عالٍ',
+      defaultDua: 'نسأل الله أن يبارك في علمك، ويزيدك تفوقًا ونجاحًا في كل خطوة 🌟',
+      footerTagline: 'هنا تُزرع بذور الإنجاز ويُحتفى بالمتميزين',
+      waBlessing: 'نسأل الله أن يبارك في علمه وتفوقه، وأن يرزقه مزيدًا من النجاح والتوفيق.',
+      sessionUnit: 'حصة تعليمية',
+      attendancePlace: 'الحصص',
+      isQuran: false,
+      u1Label: 'الوحدات',
+      u2Label: 'الإنجازات',
+      u3Label: 'الدروس'
+    }
+  };
+
+  function getSubjectTrackInfo(rec) {
+    const rawId = String((rec && rec.subjectId) || 'quran').trim() || 'quran';
+    const base = SUBJECT_TRACKS[rawId] || SUBJECT_TRACKS.quran;
+    const customName = String((rec && rec.subjectName) || '').trim().slice(0, 80);
+    const subjectLabel = rawId === 'custom'
+      ? (customName || base.label)
+      : (customName || base.label);
+
+    if (base.isQuran) return { ...base, subjectLabel: base.label };
+
+    const customBanner = rawId === 'custom' && customName
+      ? `حفل تكريم أبطال ${customName}`
+      : base.stageBanner;
+    const customShort = rawId === 'custom' && customName && customName.length <= 13
+      ? `بطل ${customName}`
+      : base.shortBadge;
+    const customHeroTitle = rawId === 'custom' && customName && customName.length <= 18
+      ? `🌟 بطاقة بطل ${customName} 🌟`
+      : base.heroCardTitle;
+    const customAchDefault = rawId === 'custom' && customName
+      ? `التفوق والتميز في مادة ${customName}`
+      : base.defaultAchievement;
+    const customBadgeDefault = rawId === 'custom' && customName
+      ? `🏆 بطل ${customName}`
+      : base.defaultBadge;
+
+    return {
+      ...base,
+      subjectLabel,
+      stageBanner: customBanner,
+      shortBadge: customShort,
+      heroCardTitle: customHeroTitle,
+      subtitle: rawId === 'custom' && customName ? customName : base.subtitle,
+      defaultAchievement: customAchDefault,
+      defaultBadge: customBadgeDefault,
+      footerTagline: rawId === 'custom' && customName
+        ? `هنا تُزرع بذور الإنجاز ويُحتفى بأبطال ${customName}`
+        : base.footerTagline,
+      announcerIntro: `والآن نرحب ببطلنا المتألق [اسم الطالب]! حيّوا بطل ${subjectLabel}! ما شاء الله، بارك الله فيك!`,
+      announcerAch: `أحسنت يا بطل! يا له من إنجاز رائع في ${subjectLabel}! [تفاصيل الإنجاز]، ونحن اليوم نفتخر بك وبانتظامك واجتهادك. نرجو لك دوام التفوق والنجاح.`,
+      announcerOutro: `ألف مبارك لبطلنا المتميز [اسم الطالب] في ${subjectLabel}، ننتظر منك نجاحات أكبر بإذن الله، بارك الله في علمك وعملك.`,
+      thanksTeacherF: `معلمتي الغالية، شكرًا لأنك علمتِني وشرحتِ لي ${subjectLabel} بصبر وحب حتى وصلت إلى هذا التفوق.`,
+      thanksTeacherM: `معلمي الفاضل، شكرًا على تعليمك وتوجيهك وتشجيعك لي في ${subjectLabel} حتى حققت هذا الإنجاز.`,
+      thanksAll: `شكرًا من القلب لكل من شجعني ودعا لي وساندني في رحلتي التعليمية نحو التفوق في ${subjectLabel}.`,
+      closingM: `هنيئًا لك يا بطلنا المتفوق! واصل مسيرة التميز في ${subjectLabel}، بارك الله فيك ونفع بك 🌟`,
+      closingF: `هنيئًا لكِ يا بطلتنا المتألقة! واصلي مسيرة التميز في ${subjectLabel}، بارك الله فيكِ ونفع بكِ 🌸`,
+      closingGeneral: `بارك الله فيك وزادك علمًا وتفوقًا في ${subjectLabel}، وكتب لك النجاح والتوفيق في كل خطوة ✨`
+    };
+  }
+
+  function resolveStageBanner(rec, cfg) {
+    const track = getSubjectTrackInfo(rec);
+    const defaultQuranBanner = 'حفل تكريم أبطال رحاب القرآن';
+    const configured = cfg && cfg.stageBannerTitle ? String(cfg.stageBannerTitle).trim() : '';
+    if (configured && configured !== defaultQuranBanner) {
+      return configured;
+    }
+    return track.stageBanner;
+  }
 
   function escHtml(v) {
     return String(v == null ? '' : v)
@@ -216,15 +486,25 @@
   }
 
   function formatAchievementSentence(rec) {
-    if (!rec) return 'التميز في حفظ وتلاوة القرآن الكريم';
+    const track = getSubjectTrackInfo(rec);
+    if (!rec) return track.defaultAchievement;
     const base = String(rec.achievement || '').trim();
     const parts = [];
-    if (rec.achievementTypeLabel && !base.includes(rec.achievementTypeLabel)) {
+    if (!track.isQuran && !base.includes(track.subjectLabel)) {
+      parts.push(track.subjectLabel);
+    }
+    if (rec.achievementTypeLabel && !base.includes(rec.achievementTypeLabel) && rec.achievementTypeLabel !== track.subjectLabel) {
       parts.push(rec.achievementTypeLabel);
     }
-    if (Number(rec.juzCount) > 0) parts.push(`حفظ ${Number(rec.juzCount)} أجزاء من القرآن الكريم`);
-    if (Number(rec.surahCount) > 0) parts.push(`حفظ ${Number(rec.surahCount)} سورة مباركة`);
-    if (Number(rec.lessonsCount) > 0) parts.push(`إتمام ${Number(rec.lessonsCount)} درسًا في المنهج`);
+    if (track.isQuran) {
+      if (Number(rec.juzCount) > 0) parts.push(`حفظ ${Number(rec.juzCount)} أجزاء من القرآن الكريم`);
+      if (Number(rec.surahCount) > 0) parts.push(`حفظ ${Number(rec.surahCount)} سورة مباركة`);
+      if (Number(rec.lessonsCount) > 0) parts.push(`إتمام ${Number(rec.lessonsCount)} درسًا في المنهج`);
+    } else {
+      if (Number(rec.juzCount) > 0) parts.push(`إتمام ${Number(rec.juzCount)} ${track.u1Label}`);
+      if (Number(rec.surahCount) > 0) parts.push(`إنجاز ${Number(rec.surahCount)} ${track.u2Label}`);
+      if (Number(rec.lessonsCount) > 0) parts.push(`إتمام ${Number(rec.lessonsCount)} ${track.u3Label}`);
+    }
     if (base) parts.push(base);
     if (rec.extraAchievement) parts.push(String(rec.extraAchievement).trim());
     return Array.from(new Set(parts.filter(Boolean))).join(' • ');
@@ -389,9 +669,14 @@
 
     ctx.fillStyle = '#475569';
     ctx.font = 'bold 30px Tahoma, Arial, sans-serif';
-    const introPhrase = isGirl
-      ? `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالبة المتألقة:`
-      : `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالب المتألق:`;
+    const track = getSubjectTrackInfo(rec);
+    const introPhrase = track.isQuran
+      ? (isGirl
+        ? `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالبة المتألقة:`
+        : `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالب المتألق:`)
+      : (isGirl
+        ? `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالبة المتألقة في ${track.subjectLabel}:`
+        : `تتشرف ${cfg.academyName || 'أكاديمية آيات'} بتكريم الطالب المتألق في ${track.subjectLabel}:`);
     ctx.fillText(introPhrase, W / 2, 444);
 
     // Highlighted Full Tri-Name Box
@@ -406,7 +691,7 @@
     ctx.fillText(String(rec.studentName || '').trim(), W / 2, 558);
 
     // Honor Badge Pill
-    const honorBadge = String(rec.honorTitle || '🏆 بطل القرآن').trim();
+    const honorBadge = String(rec.honorTitle || track.defaultBadge).trim();
     ctx.fillStyle = palette.badgeBg;
     ctx.fillRect(W / 2 - 260, 622, 520, 56);
     ctx.strokeStyle = palette.badgeBorder;
@@ -428,7 +713,7 @@
     // Attendance Highlight if present
     let nextY = 742 + achLines.length * 46 + 18;
     if (rec.showAttendance && (Number(rec.sessionsCount) > 0 || rec.attendanceLevel)) {
-      const attLine = `✨ تميز بالانتظام في الحلقات: ${rec.attendanceLevel || 'ممتاز'}${Number(rec.sessionsCount) > 0 ? ` (${Number(rec.sessionsCount)} حصة مباركة)` : ''}`;
+      const attLine = `✨ تميز بالانتظام في ${track.attendancePlace}: ${rec.attendanceLevel || 'ممتاز'}${Number(rec.sessionsCount) > 0 ? ` (${Number(rec.sessionsCount)} ${track.sessionUnit})` : ''}`;
       ctx.fillStyle = palette.subColor;
       ctx.font = 'bold 26px Tahoma, Arial, sans-serif';
       ctx.fillText(attLine, W / 2, nextY);
@@ -533,15 +818,19 @@
       ctx.stroke();
     }
 
+    const track = getSubjectTrackInfo(rec);
     ctx.textAlign = 'center';
     ctx.direction = 'rtl';
     ctx.fillStyle = '#92400e';
     ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
-    ctx.fillText(cfg.academySubtitle || 'رحاب القرآن الكريم', W / 2, 242);
+    const subTop = track.isQuran
+      ? ((cfg.academySubtitle && cfg.academySubtitle !== 'رحاب القرآن') ? cfg.academySubtitle : track.subtitle)
+      : track.subjectLabel;
+    ctx.fillText(subTop, W / 2, 242);
 
     ctx.fillStyle = isGirl ? '#9d174d' : '#0c4a6e';
     ctx.font = 'bold 54px Tahoma, Arial, sans-serif';
-    ctx.fillText('🌟 بطاقة بطل القرآن 🌟', W / 2, 314);
+    ctx.fillText(track.heroCardTitle, W / 2, 314);
 
     // Student Photo OR Cartoon Hero Avatar
     const useCartoon = options.hideRealPhoto || !rec.photoDataUrl;
@@ -593,7 +882,7 @@
     ctx.fillText(`${teacherPart}  •  تاريخ التكريم: ${rec.dateLabel || ''}`, W / 2, 1034);
 
     // Prayer / Dua Box
-    const dua = String(rec.heroDua || 'نسأل الله أن يبارك فيك ويجعلك من أهل القرآن وخاصته 🤲').trim();
+    const dua = String(rec.heroDua || track.defaultDua).trim();
     ctx.fillStyle = '#831843';
     ctx.font = 'bold 32px Tahoma, Arial, sans-serif';
     const duaLines = wrapRtlLines(ctx, dua, W - 180).slice(0, 2);
@@ -603,7 +892,7 @@
 
     ctx.fillStyle = '#b45309';
     ctx.font = 'bold 28px Tahoma, Arial, sans-serif';
-    ctx.fillText(`${cfg.academyName} — هنا تُزرع بذور الإنجاز وتُحتفى بأهل القرآن`, W / 2, H - 86);
+    ctx.fillText(`${cfg.academyName} — ${track.footerTagline}`, W / 2, H - 86);
   }
 
   /**
@@ -670,18 +959,21 @@
 
   function formatWaMessage(rec, templateOverride) {
     const cfg = getAcademyConfig();
+    const track = getSubjectTrackInfo(rec);
     const tpl = String(templateOverride || cfg.waTemplate || DEFAULT_WA_TEMPLATE);
     const ach = formatAchievementSentence(rec);
     return tpl
       .replace(/\{اسم_الطالب\}/g, rec.studentName || '')
+      .replace(/\{المادة\}/g, track.subjectLabel)
       .replace(/\{الإنجاز\}/g, ach)
+      .replace(/\{الدعاء\}/g, track.waBlessing)
       .replace(/\{اسم_الأكاديمية\}/g, cfg.academyName || 'أكاديمية آيات')
       .replace(/\{المعلم\}/g, rec.teacherName || '');
   }
 
-  function buildCleanFileName(studentName, ext) {
+  function buildCleanFileName(studentName, ext, prefix = 'شهادة_تكريم') {
     const clean = String(studentName || 'student').trim().replace(/[^\w\u0600-\u06FF-]+/g, '_');
-    return `شهادة_تكريم_${clean}.${ext}`;
+    return `${prefix}_${clean}.${ext}`;
   }
 
   function downloadBlob(blob, filename) {
@@ -790,6 +1082,9 @@
     loadCertLogs,
     appendCertLog,
     compressAvatarFile,
+    SUBJECT_TRACKS,
+    getSubjectTrackInfo,
+    resolveStageBanner,
     formatAchievementSentence,
     renderA4CertificateCanvas,
     renderHeroCardCanvas,

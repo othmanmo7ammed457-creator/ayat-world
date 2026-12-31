@@ -410,9 +410,10 @@
 
 .cer-puppet-torso {
   position: relative;
-  width: 82px;
-  height: 78px;
+  width: 92px;
+  min-height: 78px;
   margin-top: -10px;
+  padding: 6px;
   border-radius: 26px 26px 14px 14px;
   background: linear-gradient(180deg, #db1d74, #831843);
   border: 3px solid #fbbf24;
@@ -420,6 +421,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
+  line-height: 1.25;
   color: #fde047;
   font-weight: 900;
   font-size: 0.72rem;
