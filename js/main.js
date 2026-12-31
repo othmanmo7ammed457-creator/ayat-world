@@ -188,7 +188,7 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20261230t').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20261230u').catch(() => {});
     }
     await global.RNStorage.initStorage();
     await global.RNQuran.initQuranLibrary();
@@ -211,7 +211,7 @@
     showView('start');
     global.RNStartScreen.render();
 
-    if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
+      if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
       if (global.AyatAuthGate.getCurrentUserSync && global.AyatAuthGate.getCurrentUserSync()) {
         syncNavAccessUi();
       }
@@ -221,6 +221,13 @@
           syncNavAccessUi();
           refreshTopBar();
           global.RNStartScreen.render();
+          try {
+            const sp = new URLSearchParams(global.location ? global.location.search : '');
+            if (sp.get('ceremony') && global.AyatCeremonyScreen && typeof global.AyatCeremonyScreen.refreshCeremony === 'function') {
+              showView('ceremony');
+              global.AyatCeremonyScreen.refreshCeremony();
+            }
+          } catch (_e) {}
         }
       });
     } else {

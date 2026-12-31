@@ -131,6 +131,41 @@ rules_version = '2';
 //   - ownerEmail: string (optional, <= 160 chars; required matching auth & parent book ownerEmail on visitor create)
 //   - updatedAt: string (required, ISO UTC timestamp <= 32 chars)
 //
+// Collection: ayat_ceremonies
+// Document ID: {cerId} (^cer-[A-Za-z0-9_-]{3,80}$)
+// Fields (strictly NO phone numbers, parentWa, or emails):
+//   - id: string (required, must match {cerId})
+//   - childId: string (required, 0..80 chars, single-line safe text)
+//   - mode: string (required, 'solo' | 'podium')
+//   - certTheme: string (required, 'girl' | 'boy')
+//   - studentName: string (required, 1..80 chars, single-line safe text)
+//   - secondName: string (required, 0..60 chars, single-line safe text)
+//   - thirdName: string (required, 0..60 chars, single-line safe text)
+//   - photoDataUrl: string (required, 0..185000 chars; must be '' when hidePhotoInPublic == true; else '' or base64 jpeg/jpg/png/webp data URL)
+//   - cartoonAvatarSrc: string (required, '' or 1..160 chars ^assets/[a-zA-Z0-9_./-]+$)
+//   - publicConsent: bool (required)
+//   - hidePhotoInPublic: bool (required)
+//   - achievementTypeId: string (required, ^[a-z0-9_]{1,40}$)
+//   - achievementTypeLabel: string (required, 0..80 chars, single-line safe text)
+//   - juzCount: int (required, 0..30)
+//   - surahCount: int (required, 0..114)
+//   - lessonsCount: int (required, 0..500)
+//   - achievement: string (required, 1..180 chars, single-line safe text)
+//   - extraAchievement: string (required, 0..140 chars, single-line safe text)
+//   - sessionsCount: int (required, 0..500)
+//   - attendanceLevel: string (required, 0..80 chars, single-line safe text)
+//   - showAttendance: bool (required)
+//   - honorTitle: string (required, 0..80 chars, single-line safe text)
+//   - teacherName: string (required, 0..80 chars, single-line safe text)
+//   - thanksTarget: string (required, 'mother' | 'father' | 'teacher_f' | 'teacher_m' | 'both_parents' | 'parents_teachers' | 'all' | 'none')
+//   - thanksMessage: string (required, 0..280 chars, multiline safe text no < >)
+//   - closingTarget: string (required, 'student_m' | 'student_f' | 'mother' | 'father' | 'teacher_f' | 'teacher_m' | 'both_parents' | 'general')
+//   - closingMessage: string (required, 0..240 chars, multiline safe text no < >)
+//   - certified: bool (required)
+//   - dateLabel: string (required, 0..60 chars, single-line safe text)
+//   - createdAt: int (epoch ms) | timestamp (required, immutable on update)
+//   - updatedAt: int (epoch ms) | timestamp (required)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -801,6 +836,68 @@ service cloud.firestore {
         && !isUserSuspendedInUsers(data.ownerEmail);
     }
 
+    // Validator for ayat_ceremonies/{cerId} (strictly forbids PII such as phone numbers or emails)
+    function isValidCeremony(cerId, data) {
+      return cerId is string
+        && cerId.matches('^cer-[A-Za-z0-9_-]{3,80}$')
+        && hasOnlyAllowedFields([
+          'id', 'childId', 'mode', 'certTheme', 'studentName', 'secondName', 'thirdName',
+          'photoDataUrl', 'cartoonAvatarSrc', 'publicConsent', 'hidePhotoInPublic',
+          'achievementTypeId', 'achievementTypeLabel', 'juzCount', 'surahCount', 'lessonsCount',
+          'achievement', 'extraAchievement', 'sessionsCount', 'attendanceLevel', 'showAttendance',
+          'honorTitle', 'teacherName', 'thanksTarget', 'thanksMessage',
+          'closingTarget', 'closingMessage', 'certified', 'dateLabel', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields([
+          'id', 'childId', 'mode', 'certTheme', 'studentName', 'secondName', 'thirdName',
+          'photoDataUrl', 'cartoonAvatarSrc', 'publicConsent', 'hidePhotoInPublic',
+          'achievementTypeId', 'achievementTypeLabel', 'juzCount', 'surahCount', 'lessonsCount',
+          'achievement', 'extraAchievement', 'sessionsCount', 'attendanceLevel', 'showAttendance',
+          'honorTitle', 'teacherName', 'thanksTarget', 'thanksMessage',
+          'closingTarget', 'closingMessage', 'certified', 'dateLabel', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == cerId
+        && data.childId is string && data.childId.size() <= 80 && isSafeSingleLineText(data.childId)
+        && data.mode is string && data.mode in ['solo', 'podium']
+        && data.certTheme is string && data.certTheme in ['girl', 'boy']
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 && isSafeSingleLineText(data.studentName)
+        && data.secondName is string && data.secondName.size() <= 60 && isSafeSingleLineText(data.secondName)
+        && data.thirdName is string && data.thirdName.size() <= 60 && isSafeSingleLineText(data.thirdName)
+        && data.publicConsent is bool
+        && data.hidePhotoInPublic is bool
+        && data.photoDataUrl is string
+        && data.photoDataUrl.size() <= 185000
+        && (data.photoDataUrl == ''
+            || (!data.hidePhotoInPublic
+                && data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')))
+        && data.cartoonAvatarSrc is string
+        && data.cartoonAvatarSrc.size() <= 160
+        && (data.cartoonAvatarSrc == ''
+            || (data.cartoonAvatarSrc.size() >= 1
+                && data.cartoonAvatarSrc.matches('^assets/[a-zA-Z0-9_./-]+$')
+                && !data.cartoonAvatarSrc.matches('.*\\.\\..*')))
+        && data.achievementTypeId is string && data.achievementTypeId.matches('^[a-z0-9_]{1,40}$')
+        && data.achievementTypeLabel is string && data.achievementTypeLabel.size() <= 80 && isSafeSingleLineText(data.achievementTypeLabel)
+        && data.juzCount is int && data.juzCount >= 0 && data.juzCount <= 30
+        && data.surahCount is int && data.surahCount >= 0 && data.surahCount <= 114
+        && data.lessonsCount is int && data.lessonsCount >= 0 && data.lessonsCount <= 500
+        && data.achievement is string && data.achievement.size() >= 1 && data.achievement.size() <= 180 && isSafeSingleLineText(data.achievement)
+        && data.extraAchievement is string && data.extraAchievement.size() <= 140 && isSafeSingleLineText(data.extraAchievement)
+        && data.sessionsCount is int && data.sessionsCount >= 0 && data.sessionsCount <= 500
+        && data.attendanceLevel is string && data.attendanceLevel.size() <= 80 && isSafeSingleLineText(data.attendanceLevel)
+        && data.showAttendance is bool
+        && data.honorTitle is string && data.honorTitle.size() <= 80 && isSafeSingleLineText(data.honorTitle)
+        && data.teacherName is string && data.teacherName.size() <= 80 && isSafeSingleLineText(data.teacherName)
+        && data.thanksTarget is string && data.thanksTarget in ['mother', 'father', 'teacher_f', 'teacher_m', 'both_parents', 'parents_teachers', 'all', 'none']
+        && data.thanksMessage is string && data.thanksMessage.size() <= 280 && isSafeMultilineText(data.thanksMessage)
+        && data.closingTarget is string && data.closingTarget in ['student_m', 'student_f', 'mother', 'father', 'teacher_f', 'teacher_m', 'both_parents', 'general']
+        && data.closingMessage is string && data.closingMessage.size() <= 240 && isSafeMultilineText(data.closingMessage)
+        && data.certified is bool
+        && data.dateLabel is string && data.dateLabel.size() <= 60 && isSafeSingleLineText(data.dateLabel)
+        && isValidTimeValue(data.createdAt)
+        && isValidTimeValue(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -899,7 +996,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 8. Catch-all default deny for any unlisted collection or subcollection
+    // 8. Honoring ceremonies (admin write only; strictly excludes PII; authenticated public-consent read)
+    match /ayat_ceremonies/{cerId} {
+      allow get: if isAdmin()
+        || (isAuthenticated() && resource != null && resource.data.publicConsent == true);
+      allow list: if isAdmin()
+        || (isAuthenticated()
+            && resource.data.publicConsent == true
+            && (request.query.limit == null
+                || (request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 100)));
+      allow create: if isAdmin() && isValidCeremony(cerId, request.resource.data);
+      allow update: if isAdmin()
+        && isValidCeremony(cerId, request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
+    }
+
+    // 9. Catch-all default deny for any unlisted collection or subcollection
     match /{document=**} {
       allow read, write: if false;
     }

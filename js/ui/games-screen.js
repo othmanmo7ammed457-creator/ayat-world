@@ -22,7 +22,10 @@
             <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد مبهجة لتعليم أصوات الحروف العربية بالحركات والسكون والتنوين بأسلوب اللعب والقيادة</p>
           </div>
           <div class="games-selector-strip">
-            <button type="button" id="games-pick-car-letters" class="games-catalog-pill">🚗 مغامرة سيارة الحروف 3D</button>
+            <button type="button" id="games-pick-car-letters" class="games-catalog-pill" style="display:inline-flex;align-items:center;gap:8px;">
+              <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="سيارة الحروف" style="height:24px;width:auto;" />
+              <span>مغامرة سيارة الحروف 3D</span>
+            </button>
           </div>
         </div>
 

@@ -1,14 +1,13 @@
 /* =========================================================
-   حفل تكريم الطلاب (Student Honoring Ceremony 🏆🎓🎉)
-   3D Festive Stage, Podium, Prize Chest, Fireworks & Certificates
+   حفل تكريم أبطال رحاب القرآن • أكاديمية آيات (Theater, Curtains, 3D Character & Certificates)
 ========================================================= */
 
 #screen-ceremony {
-  padding-bottom: 38px;
+  padding-bottom: 44px;
 }
 
 .cer-container {
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
   display: grid;
   gap: 18px;
@@ -21,7 +20,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 18px 22px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 244, 214, 0.94));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 244, 214, 0.95));
   border: 2.5px solid #fbbf24;
   border-radius: 26px;
   box-shadow: 0 12px 32px rgba(217, 119, 6, 0.16);
@@ -41,15 +40,41 @@
   color: #6b7280;
 }
 
+.cer-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cer-subtab {
+  padding: 8px 15px;
+  border-radius: 14px;
+  border: 2px solid #fbcfe8;
+  background: #fff;
+  color: #831843;
+  font-weight: 900;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.cer-subtab.is-active {
+  background: linear-gradient(180deg, #ff3d94, #db1d74);
+  color: #fff;
+  border-color: #9d174d;
+  box-shadow: 0 4px 0 #9d174d;
+}
+
 .cer-layout {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 400px 1fr;
   gap: 18px;
   align-items: start;
 }
 
 .cer-builder-card {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.97);
   border: 2.5px solid #fbcfe8;
   border-radius: 24px;
   padding: 18px;
@@ -58,42 +83,150 @@
   gap: 11px;
 }
 
+.cer-section-box {
+  background: #fff9fb;
+  border: 1.5px solid #fce7f3;
+  border-radius: 16px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
 .cer-field-label {
   display: block;
   font-weight: 800;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   color: #831843;
   margin-bottom: 4px;
 }
 
 .cer-input {
   width: 100%;
-  padding: 9px 12px;
+  padding: 8px 11px;
   border-radius: 12px;
   border: 2px solid #fbcfe8;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: #1f2937;
   background: #fff;
+  box-sizing: border-box;
 }
 
-/* Grand Stage Canvas */
+.cer-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cer-three-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 7px;
+}
+
+/* ================= Grand Luxury Theater Stage ================= */
 .cer-stage-card {
   position: relative;
-  border-radius: 28px;
-  padding: 26px 22px 24px;
-  background: radial-gradient(circle at 50% 15%, #fff0f7 0%, #ffd9ea 45%, #f9a8d4 100%);
-  border: 3px solid #f59e0b;
-  box-shadow: 0 18px 46px rgba(157, 23, 77, 0.22), inset 0 0 40px rgba(255, 215, 0, 0.25);
+  border-radius: 30px;
+  padding: 28px 20px 22px;
+  background: radial-gradient(ellipse at 50% 18%, #3c0928 0%, #240417 58%, #14020d 100%);
+  border: 4px solid #d4af37;
+  box-shadow: 0 20px 52px rgba(88, 12, 52, 0.34), inset 0 0 65px rgba(251, 191, 36, 0.25);
   overflow: hidden;
-  min-height: 490px;
+  min-height: 590px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   text-align: center;
+}
+
+/* Islamic geometric subtle lattice backdrop */
+.cer-islamic-lattice {
+  position: absolute;
+  inset: 0;
+  opacity: 0.14;
+  background-image:
+    radial-gradient(circle at 24px 24px, #fbbf24 1.5px, transparent 2px),
+    radial-gradient(circle at 0 0, rgba(244, 114, 182, 0.5) 1px, transparent 2px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Golden & Rose theater spotlights */
+.cer-spotlight {
+  position: absolute;
+  top: -40px;
+  width: 280px;
+  height: 440px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.55;
+  filter: blur(8px);
+}
+.cer-spotlight--gold {
+  left: 14%;
+  background: conic-gradient(from 165deg at 50% 0%, rgba(253, 224, 71, 0.52), rgba(253, 224, 71, 0) 35deg);
+  transform: rotate(-8deg);
+}
+.cer-spotlight--pink {
+  right: 14%;
+  background: conic-gradient(from 165deg at 50% 0%, rgba(244, 114, 182, 0.45), rgba(244, 114, 182, 0) 35deg);
+  transform: rotate(8deg);
+}
+
+/* Velvet top valance + animated left/right opening curtains */
+.cer-curtain-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  background: repeating-linear-gradient(
+    90deg,
+    #881337 0px,
+    #be123c 26px,
+    #fbbf24 26px,
+    #fbbf24 31px,
+    #9f1239 31px,
+    #881337 58px
+  );
+  border-bottom: 3px solid #d4af37;
+  z-index: 9;
+}
+
+.cer-curtain-wing {
+  position: absolute;
+  top: 24px;
+  bottom: 0;
+  width: 51%;
+  z-index: 8;
+  transition: transform 1.45s cubic-bezier(0.22, 0.85, 0.36, 1);
+  pointer-events: none;
+}
+
+.cer-curtain-wing--left {
+  left: 0;
+  background: repeating-linear-gradient(90deg, #6b0f2b 0px, #9f1239 22px, #4c0519 42px);
+  border-right: 4px solid #d4af37;
+  transform: translateX(0%);
+}
+
+.cer-curtain-wing--right {
+  right: 0;
+  background: repeating-linear-gradient(90deg, #4c0519 0px, #9f1239 22px, #6b0f2b 42px);
+  border-left: 4px solid #d4af37;
+  transform: translateX(0%);
+}
+
+.cer-stage-card.is-curtain-open .cer-curtain-wing--left {
+  transform: translateX(-92%);
+}
+.cer-stage-card.is-curtain-open .cer-curtain-wing--right {
+  transform: translateX(92%);
 }
 
 .cer-confetti-canvas {
@@ -102,84 +235,303 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 4;
+  z-index: 7;
 }
 
-.cer-curtain-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 22px;
-  background: repeating-linear-gradient(
-    90deg,
-    #db1d74 0px,
-    #db1d74 34px,
-    #fbbf24 34px,
-    #fbbf24 44px,
-    #ec4899 44px,
-    #ec4899 78px
-  );
-  border-bottom: 3px solid #d97706;
-  z-index: 3;
-}
-
+/* Theater Back Screen */
 .cer-stage-content {
   position: relative;
-  z-index: 6;
+  z-index: 5;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 11px;
+  margin-top: 16px;
+}
+
+.cer-big-screen {
+  width: 92%;
+  max-width: 680px;
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.96), rgba(255, 241, 248, 0.95));
+  border: 3px solid #fbbf24;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(244, 114, 182, 0.22);
+}
+
+.cer-screen-academy {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #b45309;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cer-screen-academy img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid #d4af37;
+  object-fit: cover;
 }
 
 .cer-badge-ribbon {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 20px;
+  padding: 5px 18px;
   border-radius: 999px;
   background: linear-gradient(135deg, #f59e0b, #d97706);
   color: #fff;
   font-weight: 900;
-  font-size: 0.96rem;
-  box-shadow: 0 6px 18px rgba(217, 119, 6, 0.35);
+  font-size: 0.9rem;
+  margin: 4px 0;
 }
 
 .cer-honoree-name {
-  margin: 0;
-  font-size: 2.15rem;
+  margin: 4px 0;
+  font-size: 1.95rem;
   font-weight: 900;
   color: #831843;
-  text-shadow: 0 3px 0 #fff, 0 8px 18px rgba(157, 23, 77, 0.22);
 }
 
 .cer-achievement-pill {
-  padding: 6px 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 2px solid #f472b6;
+  padding: 5px 16px;
+  border-radius: 14px;
+  background: rgba(255, 240, 247, 0.95);
+  border: 1.5px solid #f472b6;
   color: #9d174d;
   font-weight: 800;
-  font-size: 0.98rem;
+  font-size: 0.9rem;
+  display: inline-block;
 }
 
-/* 3D Interactive Gift Box & Crown Reveal */
+/* Red Carpet & Star Platform */
+.cer-red-carpet-stage {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 14px;
+}
+
+.cer-red-carpet {
+  width: 230px;
+  height: 76px;
+  background: linear-gradient(180deg, #dc2626, #7f1d1d);
+  border-left: 5px solid #fbbf24;
+  border-right: 5px solid #fbbf24;
+  border-radius: 8px 8px 26px 26px;
+  transform: perspective(180px) rotateX(28deg);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
+  position: relative;
+  z-index: 2;
+}
+
+.cer-gold-pedestal {
+  width: 260px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b45309, #fde047, #b45309);
+  border: 2px solid #fff;
+  box-shadow: 0 8px 24px rgba(251, 191, 36, 0.55);
+  z-index: 3;
+}
+
+/* Animated Hero Character Puppet (Real Student Face OR Cartoon Avatar) */
+.cer-puppet-actor {
+  position: relative;
+  z-index: 6;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 1.2s ease, opacity 0.8s ease;
+  transform: translateX(220px) scale(0.75);
+  opacity: 0.15;
+}
+
+.cer-puppet-actor.is-entering,
+.cer-puppet-actor.is-center {
+  transform: translateX(0) scale(1);
+  opacity: 1;
+}
+
+.cer-puppet-actor.is-entering {
+  animation: cerWalkStep 0.45s ease-in-out 3;
+}
+
+.cer-puppet-actor.is-exiting {
+  transform: translateX(-240px) scale(0.75);
+  opacity: 0;
+}
+
+@keyframes cerWalkStep {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.cer-puppet-head-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid #fbbf24;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(251, 191, 36, 0.45);
+  overflow: hidden;
+  z-index: 3;
+}
+
+.cer-puppet-head-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cer-puppet-crown {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1.7rem;
+  z-index: 4;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+
+.cer-puppet-torso {
+  position: relative;
+  width: 82px;
+  height: 78px;
+  margin-top: -10px;
+  border-radius: 26px 26px 14px 14px;
+  background: linear-gradient(180deg, #db1d74, #831843);
+  border: 3px solid #fbbf24;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fde047;
+  font-weight: 900;
+  font-size: 0.72rem;
+}
+
+.cer-puppet-torso.is-boy {
+  background: linear-gradient(180deg, #0284c7, #0c4a6e);
+}
+
+.cer-puppet-arm {
+  position: absolute;
+  top: 8px;
+  width: 18px;
+  height: 54px;
+  border-radius: 12px;
+  background: inherit;
+  border: 2px solid #fbbf24;
+  transform-origin: top center;
+  transition: transform 0.35s ease;
+}
+.cer-puppet-arm--left { left: -16px; transform: rotate(12deg); }
+.cer-puppet-arm--right { right: -16px; transform: rotate(-12deg); }
+
+.cer-puppet-actor.is-waving .cer-puppet-arm--right {
+  animation: cerArmWave 0.45s ease-in-out 4 alternate;
+}
+
+.cer-puppet-actor.is-victory .cer-puppet-arm--left {
+  transform: rotate(148deg);
+}
+.cer-puppet-actor.is-victory .cer-puppet-arm--right {
+  transform: rotate(-148deg);
+}
+
+@keyframes cerArmWave {
+  0% { transform: rotate(-45deg); }
+  100% { transform: rotate(-145deg); }
+}
+
+.cer-stage-stars-orbit {
+  position: absolute;
+  inset: -14px;
+  pointer-events: none;
+  font-size: 1.35rem;
+  animation: cerOrbitGlow 2.4s linear infinite;
+}
+
+@keyframes cerOrbitGlow {
+  0%, 100% { transform: scale(0.96); opacity: 0.78; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+/* Announcer & "كلمة من القلب" Box */
+.cer-announcer-box {
+  width: 92%;
+  max-width: 680px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2.5px solid #fbbf24;
+  border-radius: 18px;
+  padding: 12px 16px;
+  color: #1f2937;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+  z-index: 6;
+}
+
+.cer-heart-speech {
+  background: linear-gradient(135deg, #fff1f6, #fef3c7);
+  border-color: #ec4899;
+  color: #831843;
+}
+
+.cer-phase-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  z-index: 6;
+}
+
+.cer-phase-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fde68a;
+  font-size: 0.76rem;
+  font-weight: 800;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  cursor: pointer;
+}
+
+.cer-phase-pill.is-now {
+  background: #fbbf24;
+  color: #451a03;
+}
+
 .cer-centerpiece {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 22px;
-  margin: 6px 0;
+  gap: 18px;
+  margin: 4px 0;
+  z-index: 6;
 }
 
 .cer-gift-btn {
-  width: 130px;
-  height: 130px;
-  border-radius: 26px;
+  width: 112px;
+  height: 112px;
+  border-radius: 24px;
   border: 3px solid #fbbf24;
   background: linear-gradient(145deg, #ff3d94, #be185d);
   color: #fff;
@@ -189,21 +541,17 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  box-shadow: 0 10px 0 #831843, 0 18px 30px rgba(157, 23, 77, 0.3);
+  gap: 3px;
+  box-shadow: 0 8px 0 #831843, 0 14px 26px rgba(157, 23, 77, 0.35);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
   animation: cerBounceGift 2s ease-in-out infinite;
-}
-
-.cer-gift-btn:hover {
-  transform: translateY(-4px) scale(1.04);
 }
 
 .cer-gift-btn.is-opened {
   animation: none;
   background: linear-gradient(145deg, #fef3c7, #fde68a);
   color: #92400e;
-  box-shadow: 0 8px 0 #d97706, 0 16px 28px rgba(217, 119, 6, 0.28);
+  box-shadow: 0 6px 0 #d97706;
 }
 
 @keyframes cerBounceGift {
@@ -218,8 +566,9 @@
   justify-content: center;
   gap: 12px;
   width: 100%;
-  max-width: 580px;
-  margin-top: 8px;
+  max-width: 560px;
+  margin-top: 4px;
+  z-index: 6;
 }
 
 .cer-podium-col {
@@ -227,46 +576,34 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .cer-podium-name {
   background: #fff;
   border: 2px solid #fbcfe8;
   border-radius: 14px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   font-weight: 900;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: #831843;
   width: 100%;
 }
 
 .cer-podium-block {
   width: 100%;
-  border-radius: 16px 16px 8px 8px;
+  border-radius: 14px 14px 6px 6px;
   color: #fff;
   font-weight: 900;
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
 }
 
-.cer-podium-1 .cer-podium-block {
-  height: 112px;
-  background: linear-gradient(180deg, #fbbf24, #d97706);
-}
-
-.cer-podium-2 .cer-podium-block {
-  height: 84px;
-  background: linear-gradient(180deg, #94a3b8, #475569);
-}
-
-.cer-podium-3 .cer-podium-block {
-  height: 66px;
-  background: linear-gradient(180deg, #fb923c, #c2410c);
-}
+.cer-podium-1 .cer-podium-block { height: 96px; background: linear-gradient(180deg, #fbbf24, #d97706); }
+.cer-podium-2 .cer-podium-block { height: 74px; background: linear-gradient(180deg, #94a3b8, #475569); }
+.cer-podium-3 .cer-podium-block { height: 58px; background: linear-gradient(180deg, #fb923c, #c2410c); }
 
 .cer-fx-bar {
   position: relative;
@@ -277,15 +614,22 @@
   gap: 8px;
 }
 
-/* Certificate Card Preview */
+/* Certificate Card & Hero Card Preview */
 .cer-cert-card {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.97);
   border: 2.5px solid #fbbf24;
   border-radius: 24px;
   padding: 18px;
   box-shadow: 0 12px 30px rgba(217, 119, 6, 0.13);
   display: grid;
   gap: 14px;
+}
+
+.cer-dual-previews {
+  display: grid;
+  grid-template-columns: 1.6fr 0.9fr;
+  gap: 14px;
+  align-items: start;
 }
 
 .cer-cert-preview-wrap {
@@ -304,10 +648,36 @@
   margin: 0 auto;
 }
 
-/* Honor Roll Archive */
+.cer-cert-badge-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  background: #dcfce7;
+  color: #166534;
+  border: 1.5px solid #4ade80;
+}
+
+.cer-cert-badge-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1.5px solid #fbbf24;
+}
+
+/* Honor Roll Archive & Send Logs Table */
 .cer-archive-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 14px;
 }
 
@@ -321,16 +691,72 @@
   box-shadow: 0 8px 20px rgba(157, 23, 77, 0.08);
 }
 
-@media (max-width: 920px) {
-  .cer-layout {
+.cer-table-wrap {
+  overflow-x: auto;
+}
+
+.cer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.cer-table th,
+.cer-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: right;
+}
+
+.cer-table th {
+  background: #fff1f6;
+  color: #831843;
+  font-weight: 900;
+}
+
+/* Modals for Preview / WhatsApp Confirmation / Batch Send */
+.cer-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10120;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.cer-modal-box {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 3px solid #fbbf24;
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  direction: rtl;
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 980px) {
+  .cer-layout,
+  .cer-dual-previews {
     grid-template-columns: 1fr;
   }
   .cer-honoree-name {
-    font-size: 1.65rem;
+    font-size: 1.55rem;
   }
 }
 
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 6mm;
+  }
   body * {
     visibility: hidden !important;
   }

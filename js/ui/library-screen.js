@@ -72,6 +72,7 @@
   let _scrollSyncRaf = 0;
   let _programmaticScrollUntil = 0;
   let _lastUserScrollAt = 0;
+  let _pageNavEpoch = 0;
 
   function loadBookMushafOffset(bookId) {
     try {
@@ -2052,6 +2053,7 @@
 
   async function goToPage(pageNum) {
     if (!_pdfDoc) return;
+    _pageNavEpoch += 1;
     const clamped = Math.max(1, Math.min(_pdfDoc.numPages, Math.round(Number(pageNum) || 1)));
     _currentPage = clamped;
     if (_currentBook) {
@@ -2093,6 +2095,8 @@
     if (!_pdfDoc) return;
     _rendering = true;
     const startUserScrollAt = _lastUserScrollAt;
+    const startEpoch = _pageNavEpoch;
+    const startPage = _currentPage;
     const statusEl = document.getElementById('lib-reader-status');
     const stage = document.getElementById('lib-reader-stage');
 
@@ -2119,11 +2123,11 @@
       if (statusEl) statusEl.classList.add('hidden');
       renderSidebarOutline();
       await drawBabyBluePdfHighlight();
-      if (stage && preserveScroll) {
+      if (stage && preserveScroll && startEpoch === _pageNavEpoch && startPage === _currentPage) {
         _programmaticScrollUntil = Date.now() + 50;
         stage.scrollTop = Math.round(prevScrollTopFrac * stage.scrollHeight);
         stage.scrollLeft = Math.round(prevScrollLeftFrac * stage.scrollWidth);
-      } else if (stage && _currentPage > 1 && _lastUserScrollAt === startUserScrollAt) {
+      } else if (stage && _currentPage > 1 && _lastUserScrollAt === startUserScrollAt && startEpoch === _pageNavEpoch && startPage === _currentPage) {
         const slot = document.querySelector(`.lib-page-slot[data-page="${_currentPage}"]`);
         if (slot) {
           _programmaticScrollUntil = Date.now() + 50;

@@ -381,45 +381,80 @@
     return null;
   }
 
-  async function loadFirebaseIfConfigured() {
-    if (_cloudInitDone) return { configured: Boolean(_fbAuth), config: _fbConfig };
-    _cloudInitDone = true;
-    let cfg = readJson(LS_FB_CFG, null);
-    const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
-    if ((!cfg || !cfg.apiKey) && !isFileProto) {
-      try {
-        const res = await fetch('data/firebase-config.json', { cache: 'no-store' });
-        if (res.ok) {
-          const parsed = await res.json();
-          if (parsed && parsed.apiKey && parsed.authDomain && parsed.projectId) {
-            cfg = parsed;
-            writeJson(LS_FB_CFG, cfg);
+  let _fbInitPromise = null;
+  let _lastCloudFailAt = 0;
+
+  function withNetTimeout(promise, ms, code) {
+    let tid = 0;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, rej) => {
+        tid = setTimeout(() => {
+          const err = new Error(code || 'NETWORK_TIMEOUT');
+          err.code = code || 'auth/network-request-failed';
+          rej(err);
+        }, ms);
+      })
+    ]).finally(() => { if (tid) clearTimeout(tid); });
+  }
+
+  async function loadFirebaseIfConfigured(opts) {
+    if (_cloudInitDone && _fbAuth) return { configured: true, config: _fbConfig };
+    if (!(opts && opts.force) && _lastCloudFailAt && (Date.now() - _lastCloudFailAt < 25000)) {
+      return { configured: false, config: _fbConfig, cachedFailure: true };
+    }
+    if (_fbInitPromise) return _fbInitPromise;
+
+    _fbInitPromise = (async () => {
+      let cfg = readJson(LS_FB_CFG, null);
+      const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
+      if ((!cfg || !cfg.apiKey) && !isFileProto) {
+        try {
+          const res = await withNetTimeout(fetch('data/firebase-config.json', { cache: 'no-store' }), 5000, 'CONFIG_TIMEOUT');
+          if (res.ok) {
+            const parsed = await res.json();
+            if (parsed && parsed.apiKey && parsed.authDomain && parsed.projectId) {
+              cfg = parsed;
+              writeJson(LS_FB_CFG, cfg);
+            }
           }
-        }
-      } catch (_e) {}
-    }
-    if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.authDomain) {
-      cfg = DEFAULT_FIREBASE_CONFIG;
-    }
-    _fbConfig = cfg;
-    try {
-      const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
-      const [appMod, authMod, fsMod] = await Promise.all([
-        import(base + 'firebase-app.js'),
-        import(base + 'firebase-auth.js'),
-        import(base + 'firebase-firestore.js')
-      ]);
-      _fbMods = { ...appMod, ...authMod, ...fsMod };
-      _fbApp = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
-      _fbAuth = authMod.getAuth(_fbApp);
-      _fbDb = fsMod.getFirestore(_fbApp);
-      return { configured: true, config: cfg };
-    } catch (err) {
-      console.warn('Firebase SDK load error:', err);
-      _fbAuth = null;
-      _fbDb = null;
-      return { configured: false, config: cfg, error: String(err && err.message ? err.message : err) };
-    }
+        } catch (_e) {}
+      }
+      if (!cfg || !cfg.apiKey || !cfg.projectId || !cfg.authDomain) {
+        cfg = DEFAULT_FIREBASE_CONFIG;
+      }
+      _fbConfig = cfg;
+      try {
+        const base = 'https://www.gstatic.com/firebasejs/10.14.1/';
+        const [appMod, authMod, fsMod] = await withNetTimeout(
+          Promise.all([
+            import(base + 'firebase-app.js'),
+            import(base + 'firebase-auth.js'),
+            import(base + 'firebase-firestore.js')
+          ]),
+          8500,
+          'auth/network-request-failed'
+        );
+        _fbMods = { ...appMod, ...authMod, ...fsMod };
+        _fbApp = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
+        _fbAuth = authMod.getAuth(_fbApp);
+        _fbDb = fsMod.getFirestore(_fbApp);
+        _cloudInitDone = true;
+        _lastCloudFailAt = 0;
+        return { configured: true, config: cfg };
+      } catch (err) {
+        console.warn('Firebase SDK load error:', err);
+        _fbAuth = null;
+        _fbDb = null;
+        _cloudInitDone = false;
+        _lastCloudFailAt = Date.now();
+        return { configured: false, config: cfg, error: String(err && err.message ? err.message : err) };
+      }
+    })().finally(() => {
+      _fbInitPromise = null;
+    });
+
+    return _fbInitPromise;
   }
 
   async function refreshCurrentUserFromCloud(forceMeta = false) {
@@ -465,11 +500,15 @@
     const allowRef = doc(_fbDb, 'ayat_allow', e);
     const userRef = doc(_fbDb, 'ayat_users', e);
     const settingsRef = doc(_fbDb, 'ayat_meta', 'settings');
-    const [allowSnap, userSnap, setSnap] = await Promise.all([
-      getDoc(allowRef).catch(() => null),
-      getDoc(userRef).catch(() => null),
-      getDoc(settingsRef).catch(() => null)
-    ]);
+    const [allowSnap, userSnap, setSnap] = await withNetTimeout(
+      Promise.all([
+        getDoc(allowRef).catch(() => null),
+        getDoc(userRef).catch(() => null),
+        getDoc(settingsRef).catch(() => null)
+      ]),
+      7000,
+      'FIRESTORE_TIMEOUT'
+    ).catch(() => [null, null, null]);
     const allow = allowSnap && allowSnap.exists() ? allowSnap.data() : null;
     const settings = setSnap && setSnap.exists() ? setSnap.data() : getSettingsLocal();
     if (allow && allow.allowed === false && (!defaults || defaults.role !== 'admin')) {
@@ -583,12 +622,14 @@
     if (_fbAuth && _fbMods) {
       let cred;
       try {
-        cred = await _fbMods.createUserWithEmailAndPassword(_fbAuth, e, pwd);
+        cred = await withNetTimeout(_fbMods.createUserWithEmailAndPassword(_fbAuth, e, pwd), 10000, 'auth/network-request-failed');
       } catch (err) {
         const c = String((err && err.code) || '');
         if (c === 'auth/email-already-in-use') throw new Error('هذا البريد الإلكتروني مسجل بالفعل — يمكنكِ تسجيل الدخول أو الدخول بحساب Google.');
         if (c === 'auth/weak-password') throw new Error('كلمة المرور ضعيفة — يجب أن تكون 6 أحرف على الأقل.');
         if (c === 'auth/invalid-email') throw new Error('صيغة البريد الإلكتروني غير صحيحة.');
+        if (c === 'auth/network-request-failed') throw new Error('تعذر الاتصال بخدمة الحسابات السحابية — تحققي من اتصال الإنترنت ثم حاولي مجدداً.');
+        if (c === 'auth/too-many-requests') throw new Error('محاولات كثيرة مؤقتاً — يرجى الانتظار قليلاً ثم المحاولة مجدداً.');
         throw err;
       }
       const u = await syncCloudUserRecord(e, {
@@ -712,13 +753,15 @@
     if (_fbAuth && _fbMods) {
       let cred;
       try {
-        cred = await _fbMods.signInWithEmailAndPassword(_fbAuth, e, pwd);
+        cred = await withNetTimeout(_fbMods.signInWithEmailAndPassword(_fbAuth, e, pwd), 10000, 'auth/network-request-failed');
       } catch (err) {
         const c = String((err && err.code) || '');
         if (c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found') {
           recordAuthFailure('login');
           throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
         }
+        if (c === 'auth/network-request-failed') throw new Error('تعذر الاتصال بخدمة الحسابات السحابية — تحققي من اتصال الإنترنت ثم حاولي مجدداً.');
+        if (c === 'auth/too-many-requests') throw new Error('محاولات كثيرة مؤقتاً — يرجى الانتظار قليلاً ثم المحاولة مجدداً.');
         throw err;
       }
       clearAuthFailures('login');
@@ -1977,7 +2020,7 @@
     isCloudAdminVerified() {
       return Boolean(_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com' && _fbAuth.currentUser.emailVerified);
     },
-    saveFirebaseConfig(cfg) { writeJson(LS_FB_CFG, cfg); _cloudInitDone = false; },
+    saveFirebaseConfig(cfg) { writeJson(LS_FB_CFG, cfg); _cloudInitDone = false; _lastCloudFailAt = 0; },
     getFirebaseConfig() { return readJson(LS_FB_CFG, null); }
   };
 })(window);

@@ -780,81 +780,42 @@
     const rig = new T.Group();
     const wheels = [];
 
-    const pinkPaint = new T.MeshStandardMaterial({ color: 0xff3d94, roughness: 0.25, metalness: 0.12 });
-    const whiteTrim = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-    const glassMat = new T.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.12, metalness: 0.25 });
-    const bumperMat = new T.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 });
-
-    // Main lower chassis
-    const body = new T.Mesh(new T.BoxGeometry(1.72, 0.62, 2.55), pinkPaint);
-    body.position.y = 0.52;
-    body.castShadow = true;
-    rig.add(body);
-
-    // Racing hood / stripes
-    const hood = new T.Mesh(new T.BoxGeometry(0.56, 0.04, 2.52), whiteTrim);
-    hood.position.set(0, 0.84, 0);
-    rig.add(hood);
-
-    // Rounded cute cabin roof + rear & front windshields
-    const cabin = new T.Mesh(new T.BoxGeometry(1.42, 0.58, 1.38), whiteTrim);
-    cabin.position.set(0, 1.1, 0.15);
-    cabin.castShadow = true;
-    const windowBox = new T.Mesh(new T.BoxGeometry(1.46, 0.4, 1.24), glassMat);
-    windowBox.position.set(0, 1.08, 0.15);
-    rig.add(cabin, windowBox);
-
-    // Cute driver helmet peeking through cabin window
-    const driverHead = new T.Mesh(
-      new T.SphereGeometry(0.24, 12, 12),
-      new T.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 })
-    );
-    driverHead.position.set(0, 1.06, 0.15);
-    rig.add(driverHead);
-
-    // Front & rear bumpers + glowing tail/head lights
-    const frontBump = new T.Mesh(new T.BoxGeometry(1.82, 0.18, 0.22), bumperMat);
-    frontBump.position.set(0, 0.3, -1.28);
-    const rearBump = new T.Mesh(new T.BoxGeometry(1.82, 0.18, 0.22), bumperMat);
-    rearBump.position.set(0, 0.3, 1.28);
-    rig.add(frontBump, rearBump);
-
-    const headMat = new T.MeshBasicMaterial({ color: 0xfef08a });
-    const tailMat = new T.MeshBasicMaterial({ color: 0xef4444 });
-    [-0.58, 0.58].forEach((lx) => {
-      const hl = new T.Mesh(new T.SphereGeometry(0.14, 10, 10), headMat);
-      hl.position.set(lx, 0.55, -1.28);
-      const tl = new T.Mesh(new T.SphereGeometry(0.15, 10, 10), tailMat);
-      tl.position.set(lx, 0.55, 1.29);
-      rig.add(hl, tl);
+    // Ground oval shadow directly beneath tires on asphalt road
+    const shadowMat = new T.MeshBasicMaterial({
+      color: 0x0f172a,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false
     });
+    const groundShadow = new T.Mesh(new T.CircleGeometry(1.08, 28), shadowMat);
+    groundShadow.rotation.x = -Math.PI / 2;
+    groundShadow.scale.set(1.08, 0.72, 1);
+    groundShadow.position.set(0, 0.025, 0);
+    rig.add(groundShadow);
 
-    // Cute Star spoiler badge on back
-    const starBadge = new T.Mesh(new T.OctahedronGeometry(0.18, 0), new T.MeshBasicMaterial({ color: 0xfde047 }));
-    starBadge.position.set(0, 1.48, 0.45);
-    rig.add(starBadge);
+    // Exact Rear-View Yellow Cartoon Car artwork (982x763 ratio = 1.287) sized cleanly to pass under 1.76m gate clearance
+    const carH = 1.62;
+    const carW = 2.09;
+    rig.userData.carTextureLoaded = false;
 
-    // 4 real rotating 3D wheels (rubber tire + bright white hubcap spokes)
-    const tireMat = new T.MeshLambertMaterial({ color: 0x1e293b });
-    const rimMat = new T.MeshLambertMaterial({ color: 0xffffff });
-    const wheelCoords = [
-      [-0.92, 0.34, -0.78],
-      [0.92, 0.34, -0.78],
-      [-0.92, 0.34, 0.78],
-      [0.92, 0.34, 0.78]
-    ];
-    wheelCoords.forEach(([wx, wy, wz]) => {
-      const wg = new T.Group();
-      wg.position.set(wx, wy, wz);
-      const tire = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 0.24, 16), tireMat);
-      tire.rotation.z = Math.PI / 2;
-      const hub = new T.Mesh(new T.CylinderGeometry(0.19, 0.19, 0.26, 8), rimMat);
-      hub.rotation.z = Math.PI / 2;
-      const spoke = new T.Mesh(new T.BoxGeometry(0.28, 0.32, 0.08), pinkPaint);
-      wg.add(tire, hub, spoke);
-      rig.add(wg);
-      wheels.push(wg);
+    const loader = new T.TextureLoader();
+    const carTex = loader.load('assets/images/car-yellow-rear.png?v=20261230w', (tex) => {
+      if ('colorSpace' in tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      tex.needsUpdate = true;
+      rig.userData.carTextureLoaded = true;
     });
+    if ('colorSpace' in carTex && T.SRGBColorSpace) carTex.colorSpace = T.SRGBColorSpace;
+
+    const carMat = new T.MeshBasicMaterial({
+      map: carTex,
+      transparent: true,
+      alphaTest: 0.08,
+      side: T.DoubleSide
+    });
+    const carSpritePlane = new T.Mesh(new T.PlaneGeometry(carW, carH), carMat);
+    carSpritePlane.name = 'carSpriteMesh';
+    carSpritePlane.position.set(0, carH * 0.5 + 0.03, 0);
+    rig.add(carSpritePlane);
 
     return { rig, wheels };
   }
@@ -1096,8 +1057,9 @@
 
       const steerDiff = _carTargetX - _carLaneX;
       _carRig.position.set(_carLaneX + shakeX, Math.abs(Math.sin(sec * 14)) * 0.035, _carZ);
-      _carRig.rotation.y = Math.max(-0.32, Math.min(0.32, -steerDiff * 0.14));
-      _carRig.rotation.z = Math.max(-0.12, Math.min(0.12, steerDiff * 0.05));
+      // Gentle lean & subtle turn while keeping rear car silhouette crisp & readable
+      _carRig.rotation.y = Math.max(-0.20, Math.min(0.20, -steerDiff * 0.09));
+      _carRig.rotation.z = Math.max(-0.10, Math.min(0.10, steerDiff * 0.05));
 
       const wheelSpin = dt * 11 * _speedMult;
       for (const w of _carWheels) {
@@ -1451,7 +1413,11 @@
     mount.innerHTML = `
       <div class="lcl-root" dir="rtl">
         <div class="lcl-win-card">
-          <div class="lcl-win-car-stage">✨ 🚗 🏁 🌟</div>
+          <div class="lcl-win-car-stage" style="display:flex;align-items:center;justify-content:center;gap:14px;">
+            <span>✨</span>
+            <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="سيارة الحروف" style="height:82px;width:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,0.2));" />
+            <span>🏁 🌟</span>
+          </div>
           <h2 style="margin:0;color:#831843;font-size:1.65rem;font-weight:900;">أحسنت يا بطل! لقد أصبحت سائق الحروف الماهر</h2>
           <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
             <span class="lcl-stat-badge lcl-stat-badge--gold">🏆 النقاط: ${_points}</span>
@@ -1522,6 +1488,7 @@
         carLaneX: _carLaneX,
         carTargetX: _carTargetX,
         carZ: _carZ,
+        carTextureLoaded: Boolean(_carRig && _carRig.userData && _carRig.userData.carTextureLoaded),
         audioPlayCount: _audioPlayCount,
         lastAudioInfo: { ..._lastAudioInfo }
       };
