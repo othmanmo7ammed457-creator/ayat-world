@@ -228,9 +228,8 @@
             <!-- Smooth Centered Edge Arrow -->
             <button type="button" id="lib-sidebar-toggle-btn" class="lib-sidebar-edge-arrow" aria-label="إخفاء أو إظهار الفهرس" aria-expanded="true" title="إخفاء الفهرس">◀</button>
 
-            <!-- Fixed Main Reading Column (Ribbon pinned above, Stage scrolls independently on zoom) -->
+            <!-- Fixed Main Reading Column (Stage scrolls independently on zoom) -->
             <div class="lib-reader-main-col">
-              <div id="lib-quran-ayah-ribbon" class="lib-quran-ayah-ribbon hidden"></div>
               <div id="lib-reader-stage" class="lib-reader-stage">
                 <div id="lib-reader-status" class="lib-reader-loading hidden"></div>
                 <div id="lib-pages-stack" class="lib-pages-stack"></div>
@@ -795,47 +794,7 @@
   }
 
   function renderAyahRibbon() {
-    const ribbon = document.getElementById('lib-quran-ayah-ribbon');
-    if (!ribbon) return;
-    if (!_qState.studioOpen || !_currentBook) {
-      ribbon.classList.add('hidden');
-      return;
-    }
-    const ayahs = getSelectedRangeAyahs();
-    if (!ayahs.length) {
-      ribbon.classList.add('hidden');
-      return;
-    }
-    const sMeta = global.RNQuran && global.RNQuran.getSurahMeta ? global.RNQuran.getSurahMeta(_qState.surahNum) : null;
-    const sName = sMeta ? sMeta.name : `سورة ${_qState.surahNum}`;
-    ribbon.classList.remove('hidden');
-    ribbon.innerHTML = `
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;font-family:inherit;font-size:0.8rem;">
-        <strong style="color:#0369a1;">📖 ${escHtml(sName)} — من آية ${_qState.fromAyah} إلى ${_qState.toAyah}</strong>
-        <span style="color:#0284c7;font-weight:800;">الآية النشطة مضللة بالبيبي بلو الشفاف (${_qState.currentAyah}) • التكرار ${_qState.currentRepeat}/${_qState.repeatCount}</span>
-      </div>
-      <div id="lib-q-ayah-spans">
-        ${ayahs.map((a) => `
-          <span class="lib-ayah-span ${a.n === _qState.currentAyah ? 'is-baby-blue-active' : ''}" data-q-ayah="${a.n}">
-            ${escHtml(a.t)} <span style="color:#0284c7;font-weight:900;">﴿${a.n}﴾</span>
-          </span>
-        `).join(' ')}
-      </div>
-    `;
-    ribbon.querySelectorAll('[data-q-ayah]').forEach((sp) => {
-      sp.onclick = () => {
-        const num = Number(sp.getAttribute('data-q-ayah')) || _qState.fromAyah;
-        _qState.currentRepeat = 1;
-        setActiveAyah(num, true);
-        if (_qState.readerMode === 'reciter' && _qState.isPlaying) {
-          playActiveQuranAudio();
-        }
-      };
-    });
-    const activeEl = ribbon.querySelector('.is-baby-blue-active');
-    if (activeEl && activeEl.scrollIntoView) {
-      activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
+    // Removed standalone text Mushaf ribbon above uploaded PDF per user request; highlight renders directly on PDF canvas.
   }
 
   async function drawBabyBluePdfHighlight() {

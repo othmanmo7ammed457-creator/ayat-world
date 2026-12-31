@@ -637,44 +637,6 @@
   box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
 }
 
-/* Selected Ayah Range Strip with Translucent Baby Blue Active Highlight */
-.lib-quran-ayah-ribbon {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto 6px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 2px solid #bae6fd;
-  border-radius: 14px;
-  padding: 6px 12px;
-  font-family: 'Amiri', 'Scheherazade New', 'Traditional Arabic', serif;
-  font-size: 1.06rem;
-  line-height: 1.75;
-  color: #0f172a;
-  text-align: justify;
-  max-height: 92px;
-  overflow-y: auto;
-  flex: 0 0 auto;
-  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.12);
-}
-
-.lib-ayah-span {
-  display: inline;
-  padding: 3px 6px;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background-color 0.22s ease, box-shadow 0.22s ease;
-}
-
-.lib-ayah-span:hover {
-  background: rgba(137, 207, 240, 0.22);
-}
-
-.lib-ayah-span.is-baby-blue-active {
-  background: rgba(137, 207, 240, 0.45);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65);
-  color: #0c4a6e;
-}
-
 .lib-reader-main-col {
   flex: 1 1 0%;
   width: 0;
