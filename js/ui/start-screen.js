@@ -186,10 +186,6 @@
         _pointerTarget.x = ((ev.clientX - rect.left) / rect.width - 0.5) * 2;
         _pointerTarget.y = ((ev.clientY - rect.top) / rect.height - 0.5) * 2;
       });
-      heroEl.addEventListener('pointerdown', (ev) => {
-        if (!_startHost || (ev.target && ev.target.closest('button, a, input, select'))) return;
-        _startHost.burstStars(new T.Vector3(_pointerTarget.x * 4, 2.2, 0.5));
-      });
     }
 
     _startHost.onUpdate((dt, t) => {
@@ -222,6 +218,11 @@
   global.RNStartScreen = {
     render,
     renderProfileCards,
-    disposeStartScene
+    disposeStartScene,
+    getSceneChildCount() {
+      return (_startHost && _startHost.scene && _startHost.scene.children)
+        ? _startHost.scene.children.length
+        : 0;
+    }
   };
 })(window);
