@@ -990,9 +990,9 @@
     const tabs = [
       { id: 'basic',    ar: '🧮 العلمية والجذور', en: '🧮 Scientific & Roots' },
       { id: 'cas',      ar: '📐 الجبر والتفاضل CAS', en: '📐 Algebra & Calculus' },
-      { id: 'geometry', ar: '📏 الهندسة والمجسمات', en: '📏 Geometry & Solids' },
+      { id: 'geometry', ar: '📏 الهندسة والـ 3D', en: '📏 Geometry & 3D' },
       { id: 'stats',    ar: '📊 الإحصاء والاحتمالات', en: '📊 Stats & Prob' },
-      { id: 'graph',    ar: '📈 الرسم البياني للدوال', en: '📈 Function Graphing' },
+      { id: 'graph',    ar: '📈 الرسم البياني 2D/3D', en: '📈 2D/3D Graph' },
       { id: 'ai',       ar: '🤖 المساعد الرياضي', en: '🤖 Smart Assistant' }
     ];
 
@@ -1002,7 +1002,7 @@
           <span class="mm-brand-badge">CAS LAB</span>
           <div>
             <h2 class="mm-brand-title">${T('الآلة الحاسبة الحديثة المتكاملة', 'MATH MASTER – UNIFIED CALCULATOR')}</h2>
-            <div class="mm-brand-sub">${T('الجذور (√ / ∛ / ⁿ√) · الكسور · CAS · الهندسة والرسوم البيانية', 'Roots (√ / ∛ / ⁿ√), Fractions, Symbolic CAS & Interactive Graphing')}</div>
+            <div class="mm-brand-sub">${T('الجذور (√ / ∛ / ⁿ√) · الكسور · CAS · الهندسة والرسوم 2D/3D', 'Roots (√ / ∛ / ⁿ√), Fractions, Symbolic CAS & 2D/3D Graphing')}</div>
           </div>
         </div>
         <div class="mm-head-actions">
@@ -1309,13 +1309,13 @@
           <div class="mm-panel-box">
             <label style="font-weight:800;font-size:0.84rem;">${T('اختر الشكل أو المسألة الهندسية:', 'Select Shape / Geometric Model:')}</label>
             <select id="mm-geo-kind" class="mm-sel">
-              <option value="sphere">${T('مجسم: الكرة (Sphere)', 'Solid: Sphere')}</option>
-              <option value="cylinder">${T('مجسم: الأسطوانة (Cylinder)', 'Solid: Cylinder')}</option>
-              <option value="cone">${T('مجسم: المخروط (Cone)', 'Solid: Cone')}</option>
-              <option value="cube">${T('مجسم: المكعب (Cube)', 'Solid: Cube')}</option>
-              <option value="pyramid">${T('مجسم: الهرم (Pyramid)', 'Solid: Pyramid')}</option>
+              <option value="sphere">${T('مجسم 3D: الكرة (Sphere)', '3D Solid: Sphere')}</option>
+              <option value="cylinder">${T('مجسم 3D: الأسطوانة (Cylinder)', '3D Solid: Cylinder')}</option>
+              <option value="cone">${T('مجسم 3D: المخروط (Cone)', '3D Solid: Cone')}</option>
+              <option value="cube">${T('مجسم 3D: المكعب (Cube)', '3D Solid: Cube')}</option>
+              <option value="pyramid">${T('مجسم 3D: الهرم (Pyramid)', '3D Solid: Pyramid')}</option>
               <option value="triangle_sss">${T('مثلث: قانون جيب التمام والجيب (أضلاع a, b, c)', 'Triangle: Law of Cosines & Sines (a, b, c)')}</option>
-              <option value="circle">${T('هندسة مستوية: الدائرة (نصف القطر r)', 'Circle (radius r)')}</option>
+              <option value="circle">${T('هندسة مستوية: الدائرة (نصف القطر r)', '2D Circle (radius r)')}</option>
               <option value="analytic">${T('هندسة تحليلية: نقطتان (x1,y1) و (x2,y2)', 'Analytic Geometry: Two Points')}</option>
             </select>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
@@ -1327,7 +1327,7 @@
             <div id="mm-geo-out" class="mm-steps-box"></div>
           </div>
           <div class="mm-panel-box">
-            <strong>🧊 ${T('معاينة هندسية تفاعلية للمجسمات', 'Interactive Geometry Viewer')}</strong>
+            <strong>🧊 ${T('معاينة هندسية ثلاثية الأبعاد تفاعلية', 'Interactive 3D / 2D Geometry Viewer')}</strong>
             <canvas id="mm-geo-3d-canvas" class="mm-graph-canvas" style="height:240px;"></canvas>
             <svg id="mm-geo-2d-svg" viewBox="0 0 320 120" style="width:100%;height:110px;border:1.5px solid var(--mm-border);border-radius:12px;background:#fff;"></svg>
           </div>
@@ -1524,10 +1524,10 @@
             <div class="mm-table-wrap">
               <table class="mm-table"><thead><tr><th>x</th><th>f₁</th><th>f₂</th><th>f₃</th></tr></thead><tbody id="mm-graph-table-body"></tbody></table>
             </div>
-            <strong style="margin-top:6px;">🌐 ${T('رسم السطح البياني z = f(x, y)', 'Surface Plot z = f(x, y)')}</strong>
+            <strong style="margin-top:6px;">🌐 ${T('رسم ثلاثي الأبعاد z = f(x, y)', '3D Surface Plot z = f(x, y)')}</strong>
             <div style="display:flex;gap:6px;">
               <input id="mm-g-3d-expr" type="text" dir="ltr" class="mm-inp" value="sin(x) * cos(y)" />
-              <button type="button" id="mm-g-3d-btn" class="mm-btn mm-btn--sky">${T('ارسم السطح', 'Plot')}</button>
+              <button type="button" id="mm-g-3d-btn" class="mm-btn mm-btn--sky">3D</button>
             </div>
             <canvas id="mm-3d-surface-canvas" class="mm-graph-canvas" style="height:200px;"></canvas>
           </div>

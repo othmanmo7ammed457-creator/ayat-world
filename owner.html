@@ -11,7 +11,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>رابط المالكة | تعديل السبورة والتحكم في ayat-world</title>
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
-  <script src="js/auth-gate.js?v=20270101p"></script>
+  <script src="js/auth-gate.js?v=20261231d"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261231d"></script>
   <style>
     * { box-sizing: border-box; }
@@ -120,6 +120,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" onclick="previewVisitorScreen()" class="btn">🧪 معاينة شاشة تسجيل الزوار</button>
+        <button id="ow-logout-btn" onclick="doOwnerLogout()" class="btn hidden" style="color:#dc2626;">تسجيل الخروج</button>
       </div>
     </div>
   </header>
@@ -136,6 +137,35 @@
       </p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
         <a href="index.html" class="btn btn-pink" style="text-decoration:none;">← العودة إلى المنصة</a>
+        <button id="ow-switch-owner-btn" type="button" onclick="switchVisitorToOwnerLogin()" class="btn hidden">🔑 تسجيل الخروج كزائر والدخول كمالكة</button>
+      </div>
+    </section>
+
+    <!-- Owner Auth Form -->
+    <section id="ow-login-card" class="card" style="max-width:480px;margin:0 auto;width:100%;">
+      <h2 style="margin:0 0 6px;font-size:19px;">تسجيل دخول المالكة</h2>
+      <p style="margin:0 0 14px;font-size:12.5px;color:#64748b;">أدخلي مفتاح المالكة مع بريدك وكلمة المرور (أو حساب Google بعد ربط السحابة).</p>
+      <div style="display:grid;gap:10px;">
+        <div>
+          <label style="font-weight:800;font-size:12.5px;">مفتاح المالكة السري:</label>
+          <input id="ow-secret-key" type="password" class="inp" placeholder="أدخلي مفتاح المالكة..." dir="ltr" />
+        </div>
+        <button type="button" onclick="ownerGoogle()" class="btn" style="width:100%;">🔴 الدخول بحساب Google كمالكة</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f8fafc;padding:4px;border-radius:12px;">
+          <button id="ow-t-in" type="button" onclick="switchOwTab('in')" class="btn btn-violet" style="padding:6px;">دخول</button>
+          <button id="ow-t-reg" type="button" onclick="switchOwTab('reg')" class="btn" style="padding:6px;">إنشاء حساب المالكة</button>
+        </div>
+        <form id="ow-f-in" onsubmit="submitOwnerIn(event)" style="display:grid;gap:9px;">
+          <input id="ow-in-email" type="email" required class="inp" placeholder="البريد الإلكتروني" dir="ltr" />
+          <input id="ow-in-pwd" type="password" required minlength="6" class="inp" placeholder="كلمة المرور" dir="ltr" />
+          <button type="submit" class="btn btn-teal" style="width:100%;">دخول المالكة ←</button>
+        </form>
+        <form id="ow-f-reg" onsubmit="submitOwnerReg(event)" class="hidden" style="display:grid;gap:9px;">
+          <input id="ow-reg-name" type="text" required minlength="2" class="inp" placeholder="اسم المالكة" />
+          <input id="ow-reg-email" type="email" required class="inp" placeholder="البريد الإلكتروني" dir="ltr" />
+          <input id="ow-reg-pwd" type="password" required minlength="6" class="inp" placeholder="كلمة المرور (6 أحرف فأكثر)" dir="ltr" />
+          <button type="submit" class="btn btn-pink" style="width:100%;">إنشاء وتفعيل حساب المالكة ✨</button>
+        </form>
       </div>
     </section>
 
@@ -144,11 +174,18 @@
       <div class="card">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
-            <h2 id="ow-welcome" style="margin:0;font-size:20px;">أهلاً بكِ</h2>
+            <span style="padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:900;font-size:12px;">👑 حساب المالكة الدائم — جلسة موثوقة محفوظة</span>
+            <h2 id="ow-welcome" style="margin:8px 0 2px;font-size:20px;">أهلاً بكِ</h2>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="index.html" class="btn btn-pink">🎀 فتح السبورة الذكية (تعديل حر)</a>
+            <a href="index.html" class="btn btn-pink">🎀 فتح السبورة الذكية 3D (تعديل حر)</a>
           </div>
+        </div>
+        <div style="margin-bottom:12px;padding:10px 14px;border-radius:14px;background:#ecfdf5;border:1.5px solid #6ee7b7;color:#065f46;font-size:12.5px;line-height:1.6;">
+          <strong>👑 دخول المالكة الموثوق مفعّل:</strong> بمجرد توثيق جلستكِ على هذا الجهاز يُحفظ دخولكِ كمديرة تلقائياً دون تكرار تسجيل الدخول — بينما يظل هذا الرابط محمياً ومغلقاً أمام أي زائر أو معلم أو طالب. ابعثي للناس <strong>رابط الناس المحمي</strong> أدناه فقط.
+          <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:800;cursor:pointer;color:#0f172a;">
+            <input id="ow-lock-toggle" type="checkbox" onchange="toggleOwnerLock(this.checked)" /> 🔒 طلب كلمة سر لرابط المالكة مستقبلاً (اختياري — مغلق حالياً)
+          </label>
         </div>
 
         <div class="grid2">
@@ -387,10 +424,47 @@
       }
       box.classList.remove('hidden');
     }
+    function switchOwTab(t) {
+      const isIn = t === 'in';
+      document.getElementById('ow-f-in').classList.toggle('hidden', !isIn);
+      document.getElementById('ow-f-reg').classList.toggle('hidden', isIn);
+      document.getElementById('ow-t-in').className = isIn ? 'btn btn-violet' : 'btn';
+      document.getElementById('ow-t-reg').className = !isIn ? 'btn btn-violet' : 'btn';
+    }
     function copyInp(id, msg) {
       const el = document.getElementById(id);
       if (el) try { navigator.clipboard?.writeText(el.value); } catch (_) {}
       showOwAlert(msg, true);
+    }
+    async function submitOwnerIn(e) {
+      e.preventDefault(); showOwAlert('');
+      try {
+        await AyatAuthGate.loginEmail({
+          email: document.getElementById('ow-in-email').value,
+          password: document.getElementById('ow-in-pwd').value,
+          ownerKey: document.getElementById('ow-secret-key').value
+        });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function submitOwnerReg(e) {
+      e.preventDefault(); showOwAlert('');
+      try {
+        await AyatAuthGate.registerEmail({
+          name: document.getElementById('ow-reg-name').value,
+          email: document.getElementById('ow-reg-email').value,
+          password: document.getElementById('ow-reg-pwd').value,
+          ownerKey: document.getElementById('ow-secret-key').value
+        });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
+    }
+    async function ownerGoogle() {
+      showOwAlert('');
+      try {
+        await AyatAuthGate.loginWithGoogle({ ownerKey: document.getElementById('ow-secret-key').value });
+        refreshOwnerUi();
+      } catch (err) { showOwAlert(err.message, false); }
     }
     async function owEmailRule(allowed) {
       try {
@@ -448,6 +522,18 @@
     function previewVisitorScreen() {
       AyatAuthGate.logout();
       window.location.href = 'index.html';
+    }
+    function toggleOwnerLock(enabled) {
+      AyatAuthGate.setOwnerPasswordRequired(enabled);
+      showOwAlert(enabled ? 'تم تفعيل حماية رابط المالكة بكلمة سر ومفتاح ✓' : 'تم إلغاء طلب تسجيل الدخول للمالكة — دخول مباشر دائماً ✓', true);
+    }
+    function doOwnerLogout() {
+      AyatAuthGate.logout();
+      if (!AyatAuthGate.isOwnerPasswordRequired()) {
+        window.location.href = 'index.html';
+        return;
+      }
+      refreshOwnerUi();
     }
     function filterAndSelectOwUser() {
       const q = String(document.getElementById('ow-user-search')?.value || '').trim().toLowerCase();
@@ -545,17 +631,25 @@
         showOwAlert(err && err.message ? err.message : 'تعذر ربط السحابة حالياً.', false);
       }
     }
+    function switchVisitorToOwnerLogin() {
+      AyatAuthGate.logout();
+      refreshOwnerUi();
+    }
     function refreshOwnerUi() {
-      let u = AyatAuthGate.getCurrentUserSync();
-      if (!u) {
-        try { u = AyatAuthGate.enterOwnerDirectly(); } catch (_e) {}
-      }
+      const u = AyatAuthGate.getCurrentUserSync();
       const isAdmin = AyatAuthGate.isOwner();
       const isNonAdminUser = Boolean(u && u.role !== 'admin');
       const deniedCard = document.getElementById('ow-denied-card');
+      const loginCard = document.getElementById('ow-login-card');
       const dashCard = document.getElementById('ow-dash');
+      const switchBtn = document.getElementById('ow-switch-owner-btn');
       if (deniedCard) deniedCard.classList.toggle('hidden', isAdmin || !isNonAdminUser);
+      if (switchBtn) switchBtn.classList.toggle('hidden', !isNonAdminUser);
+      if (loginCard) loginCard.classList.toggle('hidden', isAdmin || isNonAdminUser);
       if (dashCard) dashCard.classList.toggle('hidden', !isAdmin);
+      document.getElementById('ow-logout-btn').classList.toggle('hidden', !u);
+      const lockChk = document.getElementById('ow-lock-toggle');
+      if (lockChk) lockChk.checked = AyatAuthGate.isOwnerPasswordRequired();
       if (!isAdmin) return;
       document.getElementById('ow-welcome').textContent = `أهلاً بكِ ${u.name}`;
       const base = location.href.replace(/\/owner\.html.*$/, '/');

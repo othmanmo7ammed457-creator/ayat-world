@@ -179,8 +179,8 @@
       const logoutBtn = document.getElementById('nav-logout-btn');
       const wbBar = document.getElementById('wb-owner-bar');
       if (userPill) {
-        userPill.textContent = '';
-        userPill.classList.add('hidden');
+        userPill.textContent = '📡 وضع تحكم الطالب عن بُعد';
+        userPill.classList.remove('hidden');
       }
       if (logoutBtn) logoutBtn.classList.add('hidden');
       if (wbBar) wbBar.classList.add('hidden');
@@ -193,8 +193,14 @@
     const userPill = document.getElementById('nav-user-pill');
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (userPill) {
-      userPill.textContent = '';
-      userPill.classList.add('hidden');
+      if (u) {
+        userPill.textContent = owner
+          ? ('👑 ' + (u.name || 'المالكة'))
+          : ('🔒 ' + (u.name || u.email) + (u.daysLeft != null ? (' · ' + u.daysLeft + ' يوم') : ''));
+        userPill.classList.remove('hidden');
+      } else {
+        userPill.classList.add('hidden');
+      }
     }
     if (logoutBtn) logoutBtn.classList.toggle('hidden', !u);
     const wbBar = document.getElementById('wb-owner-bar');
@@ -210,7 +216,7 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20270101p').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20270101i').catch(() => {});
     }
     await global.RNStorage.initStorage();
     // Kick off Quran JSON & PDF engine pre-warming asynchronously without blocking initial navigation!

@@ -11,16 +11,7 @@
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker.hivemq.com:8884/mqtt'
   ];
-  const HOST_ORIGIN_KEY = (() => {
-    try {
-      const h = String((global.location && global.location.host) || 'local').toLowerCase().replace(/[^a-z0-9.-]/g, '_');
-      return h || 'local';
-    } catch (_e) {
-      return 'local';
-    }
-  })();
-  const TOPIC_NS = `ayatworld/edu2026/${HOST_ORIGIN_KEY}/remote/games/`;
-  const SESSION_HOST_ID = 'h_' + Math.random().toString(36).slice(2, 10);
+  const TOPIC_NS = 'ayatworld/edu2026/remote/games/';
   const LS_ENABLED_PREFIX = 'ayat_games_remote_enabled_v1_';
   const LS_STATE_PREFIX = 'ayat_games_remote_state_v1_';
   const LS_CMD_PREFIX = 'ayat_games_remote_cmd_v1_';
@@ -223,10 +214,6 @@
   let _pid = 1;
   let _bc = null;
   let _lastSnapshot = null;
-  let _lastStateUpdatedAt = 0;
-  let _lastHostId = '';
-  let _lastHostSeq = 0;
-  let _hostSeq = 0;
   let _pendingStatePacket = null;
   let _storageBound = false;
   const _seenCmdIds = new Set();
@@ -273,20 +260,6 @@
   function handleIncomingStateMsg(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (!isStudentMode()) return; // Teacher is authoritative for state!
-    const ts = Number(msg.updatedAt) || 0;
-    const hId = String(msg.hostId || '');
-    const hSeq = Number(msg.hostSeq) || 0;
-    if (hId && hId === _lastHostId && hSeq > 0 && hSeq < _lastHostSeq) {
-      return;
-    }
-    if (ts > 0 && _lastStateUpdatedAt > 0 && ts < _lastStateUpdatedAt) {
-      return; // Never let a stale retained broker packet overwrite newer state
-    }
-    if (hId) {
-      _lastHostId = hId;
-      _lastHostSeq = hSeq;
-    }
-    if (ts > _lastStateUpdatedAt) _lastStateUpdatedAt = ts;
     _hasRemoteState = true;
     const prevEnabled = _enabled;
     _enabled = Boolean(msg.enabled);
@@ -329,12 +302,9 @@
   function broadcastStateEnvelope() {
     if (isStudentMode()) return;
     const slug = _activeSlug || getRoomSlug();
-    _hostSeq += 1;
     const env = {
       v: 1,
       slug,
-      hostId: SESSION_HOST_ID,
-      hostSeq: _hostSeq,
       enabled: Boolean(_enabled),
       hostOnline: true,
       updatedAt: Date.now(),
@@ -481,11 +451,6 @@
       if (existing && typeof existing.enabled === 'boolean') {
         _hasRemoteState = true;
         _enabled = Boolean(existing.enabled);
-        _lastStateUpdatedAt = Number(existing.updatedAt) || 0;
-        if (existing.hostId) {
-          _lastHostId = String(existing.hostId);
-          _lastHostSeq = Number(existing.hostSeq) || 0;
-        }
         if (existing.snapshot) _lastSnapshot = existing.snapshot;
       } else {
         _enabled = false;
