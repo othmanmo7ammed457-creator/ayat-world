@@ -1227,6 +1227,13 @@ body.is-student-remote-mode .games-fs-back-btn {
   gap: 6px;
 }
 
+#screen-games.is-game-open .qt-passengers-tray {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  max-height: 126px;
+  overflow-y: auto;
+  padding-inline-end: 4px;
+}
+
 #screen-games.is-game-open .qt-audio-status-bar {
   padding: 5px 12px;
 }

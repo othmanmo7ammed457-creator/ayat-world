@@ -8,12 +8,15 @@
 
   const LS_CFG_KEY = 'ayat_quran_train_3d_cfg_v3';
 
-  const ASSET_VER = '20270101m';
+  const ASSET_VER = '20270101p';
+  const ASSET_BASE_VER = '20270101k';
   const TRAIN_ASSETS = {
-    emptyRight: `assets/images/train-empty-right.png?v=${ASSET_VER}`,
-    fullRight: `assets/images/train-full-right.png?v=${ASSET_VER}`,
-    modPurple: `assets/images/train-car-mod-purple.png?v=${ASSET_VER}`,
-    modPink: `assets/images/train-car-mod-pink.png?v=${ASSET_VER}`
+    car1Right: `assets/images/train-1car-right.png?v=${ASSET_VER}`,
+    car2Right: `assets/images/train-2car-right.png?v=${ASSET_VER}`,
+    emptyRight: `assets/images/train-empty-right.png?v=${ASSET_BASE_VER}`,
+    fullRight: `assets/images/train-full-right.png?v=${ASSET_BASE_VER}`,
+    modPurple: `assets/images/train-car-mod-purple.png?v=20270101m`,
+    modPink: `assets/images/train-car-mod-pink.png?v=20270101m`
   };
 
   // Exact normalized rects inside train-empty-right.png (1234x739, front pointing RIGHT)
@@ -134,7 +137,6 @@
       fromAyah: 1,
       toAyah: 3,
       gameMode: 'order',
-      passengerCount: 3,
       soundEnabled: globalSound
     };
   }
@@ -147,7 +149,7 @@
     const fromAyah = Math.max(1, Math.min(maxA, Number(c.fromAyah) || 1));
     const toAyah = Math.max(fromAyah, Math.min(maxA, Number(c.toAyah) || Math.min(maxA, fromAyah + 2)));
     const gameMode = c.gameMode === 'random' ? 'random' : 'order';
-    const passengerCount = Math.max(2, Math.min(8, Number(c.passengerCount) || 3));
+    const passengerCount = Math.max(1, toAyah - fromAyah + 1);
     return {
       surahNum,
       fromAyah,
@@ -227,6 +229,10 @@
   let _rafId = 0;
   let _trainRoot = null;
   let _trainBaseLoaded = false;
+  let _trainAssetUsed = 'emptyRight';
+  let _trainSpanHalf = 4.55;
+  let _smokeOffsetX = 3.22;
+  let _texMap = new Map();
   let _wheelSpinOverlay = [];
   let _seatOverlays = []; // [{ passengerIdx, mesh, popT, loaded }]
   let _smokePuffs = [];
@@ -605,22 +611,42 @@
     return tex;
   }
 
-  function loadSpriteTexture(T, url, onReady) {
-    const loader = new T.TextureLoader();
-    const tex = loader.load(url, () => {
-      if (typeof onReady === 'function') onReady(tex);
-    });
-    tex.encoding = T.sRGBEncoding || 3001;
-    return tex;
+  function loadCachedTex(T, url, onReady) {
+    let entry = _texMap.get(url);
+    if (!entry) {
+      entry = { loaded: false, cbs: [], tex: null };
+      const loader = new T.TextureLoader();
+      entry.tex = loader.load(url, () => {
+        entry.loaded = true;
+        entry.cbs.forEach((fn) => fn(entry.tex));
+        entry.cbs.length = 0;
+      });
+      entry.tex.encoding = T.sRGBEncoding || 3001;
+      _texMap.set(url, entry);
+    }
+    if (entry.loaded) {
+      if (typeof onReady === 'function') onReady(entry.tex);
+    } else if (typeof onReady === 'function') {
+      entry.cbs.push(onReady);
+    }
+    return entry.tex;
   }
 
-  function buildStationEnvironment(T, scene) {
+  function buildStationEnvironment(T, scene, spanHalf) {
+    const ext = Math.max(12, spanHalf || 5);
+    const platW = Math.max(22.0, ext * 2 + 10.0);
+    const trackMinX = -Math.max(84, Math.ceil(ext) + 34);
+    const trackMaxX = Math.max(116, Math.ceil(ext) + 96);
+    const trackLen = Math.max(240, trackMaxX - trackMinX + 40);
+    const trackMidX = (trackMinX + trackMaxX) * 0.5;
+
     // Rich green grassy field & soft rolling hills
     const ground = new T.Mesh(
-      new T.PlaneGeometry(240, 140),
+      new T.PlaneGeometry(trackLen + 60, 140),
       new T.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
     );
     ground.rotation.x = -Math.PI / 2;
+    ground.position.x = trackMidX;
     ground.receiveShadow = true;
     scene.add(ground);
 
@@ -634,28 +660,28 @@
 
     // Gravel Ballast + Wooden Sleepers + Steel Rails extending far RIGHT (+X) for departure!
     const ballast = new T.Mesh(
-      new T.BoxGeometry(240, 0.12, 2.8),
+      new T.BoxGeometry(trackLen, 0.12, 2.8),
       new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 })
     );
-    ballast.position.set(20, 0.04, -0.75);
+    ballast.position.set(trackMidX, 0.04, -0.75);
     scene.add(ballast);
 
     const sleeperMat = new T.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
     const railMat = new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
-    for (let sx = -84; sx <= 116; sx += 1.05) {
+    for (let sx = trackMinX; sx <= trackMaxX; sx += 1.05) {
       const tie = new T.Mesh(new T.BoxGeometry(0.32, 0.09, 2.15), sleeperMat);
       tie.position.set(sx, 0.08, -0.75);
       scene.add(tie);
     }
     [-1.4, -0.1].forEach((rz) => {
-      const rail = new T.Mesh(new T.BoxGeometry(240, 0.1, 0.1), railMat);
-      rail.position.set(20, 0.13, rz);
+      const rail = new T.Mesh(new T.BoxGeometry(trackLen, 0.1, 0.1), railMat);
+      rail.position.set(trackMidX, 0.13, rz);
       scene.add(rail);
     });
 
-    // Station Waiting Platform in foreground (children stand here facing the train!)
+    // Station Waiting Platform in foreground (children stand here facing toward the viewer!)
     const platform = new T.Mesh(
-      new T.BoxGeometry(22.0, 0.42, 4.1),
+      new T.BoxGeometry(platW, 0.42, 4.1),
       new T.MeshStandardMaterial({ color: 0xf4d598, roughness: 0.88 })
     );
     platform.position.set(0, 0.21, 3.05);
@@ -663,7 +689,7 @@
     scene.add(platform);
 
     const safetyStripe = new T.Mesh(
-      new T.BoxGeometry(22.0, 0.435, 0.22),
+      new T.BoxGeometry(platW, 0.435, 0.22),
       new T.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 })
     );
     safetyStripe.position.set(0, 0.215, 1.12);
@@ -684,9 +710,10 @@
     signFace.position.set(-4.3, 5.75, -4.38);
     scene.add(signFrame, signFace);
 
-    // Station Clock cleanly on far left edge
+    // Station Clock cleanly on far left edge (shifted outward if train is very long)
+    const clockX = Math.min(-8.6, -ext - 2.2);
     const clockGroup = new T.Group();
-    clockGroup.position.set(-8.6, 3.75, -3.6);
+    clockGroup.position.set(clockX, 3.75, -3.6);
     const clockPost = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 3.75, 12), new T.MeshStandardMaterial({ color: 0x334155 }));
     clockPost.position.y = -1.87;
     const clockBody = new T.Mesh(new T.CylinderGeometry(0.74, 0.74, 0.32, 24), goldMat);
@@ -705,12 +732,13 @@
     // Cartoon Trees symmetrically framing track horizon
     let treeMat = null;
     try {
-      const tTex = new T.TextureLoader().load('assets/images/tree-cartoon.png?v=20261231t');
-      tTex.encoding = T.sRGBEncoding || 3001;
+      const tTex = loadCachedTex(T, 'assets/images/tree-cartoon.png?v=20261231t');
       treeMat = new T.MeshBasicMaterial({ map: tTex, transparent: true, alphaTest: 0.14, side: T.DoubleSide });
     } catch (_e) {}
 
-    [-11.8, -9.2, 8.6, 11.4].forEach((tx, idx) => {
+    const treeLeftBase = Math.min(-9.2, -ext - 2.6);
+    const treeRightBase = Math.max(8.6, ext + 2.6);
+    [treeLeftBase - 2.6, treeLeftBase, treeRightBase, treeRightBase + 2.8].forEach((tx, idx) => {
       if (treeMat) {
         const sp = new T.Mesh(new T.PlaneGeometry(3.4, 4.3), treeMat);
         sp.position.set(tx, 2.05, -6.2 - (idx % 2) * 1.4);
@@ -753,12 +781,19 @@
             else if (typeof obj.material.dispose === 'function') obj.material.dispose();
           }
         });
+        _texMap.forEach((entry) => {
+          if (entry && entry.tex && typeof entry.tex.dispose === 'function') entry.tex.dispose();
+        });
+        _texMap.clear();
         _scene3d.renderer.dispose();
       } catch (_e) {}
       _scene3d = null;
     }
     _trainRoot = null;
     _trainBaseLoaded = false;
+    _trainAssetUsed = 'emptyRight';
+    _trainSpanHalf = 4.55;
+    _smokeOffsetX = 3.22;
     _wheelSpinOverlay = [];
     _seatOverlays = [];
     _smokePuffs = [];
@@ -766,6 +801,38 @@
     _passengerModels = [];
     _starsFx = [];
     _activeCanvasId = '';
+  }
+
+  function computeTrainSpanMetrics(count) {
+    const TRAIN_H = 5.4;
+    const TRAIN_W = TRAIN_H * (1234 / 739);
+    const modW = TRAIN_W * (278 / 1234);
+    const carStep = modW - 0.14;
+    const extraCarsCount = Math.max(0, count - 3);
+    let visLeftNx = 0.0;
+    let centerShiftX = 0;
+    if (count === 1) {
+      visLeftNx = 0.464;
+      centerShiftX = -((visLeftNx + 1.0) * 0.5 - 0.5) * TRAIN_W;
+    } else if (count === 2) {
+      visLeftNx = 0.220;
+      centerShiftX = -((visLeftNx + 1.0) * 0.5 - 0.5) * TRAIN_W;
+    } else if (extraCarsCount > 0) {
+      centerShiftX = (extraCarsCount * carStep) / 2;
+    }
+    const trainRightX = centerShiftX + 0.5 * TRAIN_W;
+    const trainLeftX = count >= 4
+      ? (centerShiftX - TRAIN_W / 2 - (modW / 2 - 0.12) - (extraCarsCount - 1) * carStep - modW / 2)
+      : (centerShiftX + (visLeftNx - 0.5) * TRAIN_W);
+    return {
+      TRAIN_H,
+      TRAIN_W,
+      modW,
+      carStep,
+      extraCarsCount,
+      centerShiftX,
+      spanHalf: Math.max(4.5, (trainRightX - trainLeftX) * 0.5)
+    };
   }
 
   function buildTrainAndPassengers3D(T, scene) {
@@ -777,20 +844,44 @@
     _seatOverlays = [];
     _wheelSpinOverlay = [];
 
-    const TRAIN_H = 5.4;
-    const TRAIN_W = TRAIN_H * (1234 / 739); // ~9.02
-    const TRAIN_Y = 0.06 + TRAIN_H / 2;   // Bottom touches rails cleanly
-    const TRAIN_Z = -0.68;
-
     const count = Math.max(1, _passengers.length);
-    const extraCarsCount = Math.max(0, count - 3);
-    // Keep train horizontally centered cleanly on screen
-    const centerShiftX = extraCarsCount > 0 ? extraCarsCount * 1.05 : 0;
+    const {
+      TRAIN_H,
+      TRAIN_W,
+      modW,
+      carStep,
+      extraCarsCount,
+      centerShiftX,
+      spanHalf
+    } = computeTrainSpanMetrics(count);
+
+    const TRAIN_Y = 0.06 + TRAIN_H / 2; // Bottom touches rails cleanly
+    const TRAIN_Z = -0.68;
+    // Exact modular car slice inside train-empty-right.png is (0..278, 171..703) -> 278x532
+    const modH = TRAIN_H * (532 / 739);
+    const modY = TRAIN_Y + (0.5 - (168 + 532 / 2) / 739) * TRAIN_H;
+
+    let baseUrl = TRAIN_ASSETS.emptyRight;
+    let hubStartIdx = 0;
+    if (count === 1) {
+      baseUrl = TRAIN_ASSETS.car1Right;
+      _trainAssetUsed = 'car1Right';
+      hubStartIdx = 4; // 3 locomotive wheels only
+    } else if (count === 2) {
+      baseUrl = TRAIN_ASSETS.car2Right;
+      _trainAssetUsed = 'car2Right';
+      hubStartIdx = 2; // pink car + locomotive wheels
+    } else {
+      _trainAssetUsed = extraCarsCount > 0 ? 'emptyRight+modular' : 'emptyRight';
+    }
+
+    _trainSpanHalf = spanHalf;
+    _smokeOffsetX = centerShiftX + 3.22;
 
     _trainRoot = new T.Group();
     _trainBaseLoaded = false;
 
-    const baseTex = loadSpriteTexture(T, TRAIN_ASSETS.emptyRight, () => {
+    const baseTex = loadCachedTex(T, baseUrl, () => {
       _trainBaseLoaded = true;
     });
     const trainPlane = new T.Mesh(
@@ -800,25 +891,32 @@
     trainPlane.position.set(centerShiftX, TRAIN_Y, TRAIN_Z);
     _trainRoot.add(trainPlane);
 
-    // Subtle orange/gold spoke-spin star overlays centered over wheel hubs (spinning clockwise when train rolls RIGHT!)
-    TRAIN_WHEEL_HUBS.forEach((wh) => {
-      const wx = centerShiftX + (wh.nx - 0.5) * TRAIN_W;
-      const wy = TRAIN_Y + (0.5 - wh.ny) * TRAIN_H;
+    const addWheelOverlay = (wx, wy, r) => {
       const spinGrp = new T.Group();
       spinGrp.position.set(wx, wy, TRAIN_Z + 0.02);
+      spinGrp.visible = false;
       const spokeMat = new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.0 });
       for (let k = 0; k < 2; k++) {
-        const bar = new T.Mesh(new T.BoxGeometry(wh.r * 1.45, wh.r * 0.16, 0.01), spokeMat);
+        const bar = new T.Mesh(new T.BoxGeometry(r * 1.45, r * 0.16, 0.01), spokeMat);
         bar.rotation.z = (k * Math.PI) / 2;
         spinGrp.add(bar);
       }
       _trainRoot.add(spinGrp);
-      _wheelSpinOverlay.push({ group: spinGrp, mat: spokeMat, r: wh.r });
+      _wheelSpinOverlay.push({ group: spinGrp, mat: spokeMat, r });
+    };
+
+    // Subtle spoke-spin overlays centered on active visible wheel hubs
+    TRAIN_WHEEL_HUBS.slice(hubStartIdx).forEach((wh) => {
+      const wx = centerShiftX + (wh.nx - 0.5) * TRAIN_W;
+      const wy = TRAIN_Y + (0.5 - wh.ny) * TRAIN_H;
+      addWheelOverlay(wx, wy, wh.r);
     });
 
-    // Core 3 exact seated child window patches aligned strictly to train-empty-right.png
+    // Core compartments (1..3) aligned strictly to base train artwork
     const seatCoords = [];
-    CORE_SEATS.forEach((cs) => {
+    const baseSeatCount = Math.min(count, CORE_SEATS.length);
+    for (let i = 0; i < baseSeatCount; i++) {
+      const cs = CORE_SEATS[i];
       const sx = centerShiftX + (cs.cx - 0.5) * TRAIN_W;
       const sy = TRAIN_Y + (0.5 - cs.cy) * TRAIN_H;
       seatCoords.push({
@@ -828,16 +926,13 @@
         ph: cs.nh * TRAIN_H,
         seatImg: cs.seatImg
       });
-    });
+    }
 
-    // Extra modular Pink & Purple Flower Carriages to the LEFT if teacher picked > 3 passengers
-    const modH = TRAIN_H * (532 / 739); // ~3.888
-    const modW = modH * (278 / 532);    // ~2.031
-    const modY = 0.06 + modH / 2 + 0.14;
+    // Extra modular Pink & Purple Flower Carriages on the LEFT — exact 1 carriage per extra passenger!
     for (let e = 0; e < extraCarsCount; e++) {
       const isPink = e % 2 === 0;
-      const modX = centerShiftX - TRAIN_W / 2 - modW / 2 + 0.12 - e * (modW - 0.14);
-      const modTex = loadSpriteTexture(T, isPink ? TRAIN_ASSETS.modPink : TRAIN_ASSETS.modPurple);
+      const modX = centerShiftX - TRAIN_W / 2 - modW / 2 + 0.12 - e * carStep;
+      const modTex = loadCachedTex(T, isPink ? TRAIN_ASSETS.modPink : TRAIN_ASSETS.modPurple);
       const modMesh = new T.Mesh(
         new T.PlaneGeometry(modW, modH),
         new T.MeshBasicMaterial({ map: modTex, transparent: true, alphaTest: 0.08, side: T.DoubleSide })
@@ -845,22 +940,27 @@
       modMesh.position.set(modX, modY, TRAIN_Z - 0.02 - e * 0.004);
       _trainRoot.add(modMesh);
 
+      const modWheelY = TRAIN_Y + (0.5 - 0.812) * TRAIN_H;
+      addWheelOverlay(modX - 0.44, modWheelY, 0.32);
+      addWheelOverlay(modX + 0.48, modWheelY, 0.32);
+
+      const seatSpec = CORE_SEATS[isPink ? 1 : 2];
       seatCoords.push({
-        wx: modX,
-        wy: modY + modH * 0.1,
-        pw: modW * 0.88,
-        ph: modH * 0.48,
-        seatImg: CORE_SEATS[1 + (e % 2)].seatImg
+        wx: modX + ((142 - 139) / 1234) * TRAIN_W,
+        wy: TRAIN_Y + (0.5 - CORE_SEATS[2].cy) * TRAIN_H,
+        pw: seatSpec.nw * TRAIN_W,
+        ph: seatSpec.nh * TRAIN_H,
+        seatImg: seatSpec.seatImg
       });
     }
 
-    // Create all seated window overlays inside _trainRoot (hidden until student recites & boards!)
+    // Create 1 seated window overlay per passenger/carriage inside _trainRoot (hidden until recited!)
     _passengers.forEach((p, idx) => {
-      const sc = seatCoords[idx % seatCoords.length];
+      const sc = seatCoords[idx];
       p.targetSeatX = sc.wx;
       p.targetSeatY = sc.wy;
       const seatObj = { passengerIdx: idx, loaded: false, popT: 0, mesh: null };
-      const stTex = loadSpriteTexture(T, p.seatImg || sc.seatImg, () => {
+      const stTex = loadCachedTex(T, p.seatImg || sc.seatImg, () => {
         seatObj.loaded = true;
       });
       const sm = new T.Mesh(
@@ -879,15 +979,11 @@
     _trainRoot.position.x = _trainX;
     scene.add(_trainRoot);
 
-    // Waiting Children on the Foreground Platform — strictly Back-View / Facing TOWARD the Train!
+    // Waiting Children on the Foreground Platform — each standing directly aligned with their own carriage!
     const ringMatBase = new T.MeshBasicMaterial({ color: 0xff3d94, side: T.DoubleSide, transparent: true, opacity: 0.72 });
-    const totalPlatSpan = Math.min(11.4, Math.max(4.8, (count - 1) * 2.9));
 
     _passengers.forEach((p, idx) => {
-      // Align neatly directly in front of each kid's assigned carriage (or spaced cleanly across platform)
-      const px = count <= 3
-        ? (p.targetSeatX * 0.96)
-        : (totalPlatSpan * 0.5 - (idx / Math.max(1, count - 1)) * totalPlatSpan);
+      const px = count <= 3 ? (p.targetSeatX * 0.96) : p.targetSeatX;
       const pz = 2.85 + (idx % 2) * 0.25;
       const py = 0.42;
       p.platformX = px;
@@ -913,7 +1009,7 @@
         loaded: false
       };
 
-      const kTex = loadSpriteTexture(T, p.backImg, () => {
+      const kTex = loadCachedTex(T, p.backImg, () => {
         pmObj.loaded = true;
       });
       const kPlane = new T.Mesh(
@@ -980,11 +1076,14 @@
 
     const scene = new T.Scene();
     scene.background = new T.Color(0xc2ecff);
-    scene.fog = new T.Fog(0xdbeafe, 28, 95);
+    scene.fog = new T.Fog(0xdbeafe, 36, 130);
 
+    const spanMetrics = computeTrainSpanMetrics(Math.max(1, _passengers.length));
     const aspect = w / h;
-    const camZ = aspect < 1.35 ? 18.2 : 14.2;
-    const camera = new T.PerspectiveCamera(42, aspect, 0.1, 160);
+    const tanHalfFov = Math.tan((42 * Math.PI) / 360);
+    const fitCamZ = (spanMetrics.spanHalf + 1.15) / Math.max(0.28, tanHalfFov * aspect * 0.92);
+    const camZ = Math.min(24.0, Math.max(aspect < 1.35 ? 18.2 : 14.2, fitCamZ));
+    const camera = new T.PerspectiveCamera(42, aspect, 0.1, 180);
     _camPosCurrent = { x: 0, y: 5.0, z: camZ };
     _camLookCurrent = { x: 0, y: 2.1, z: 0.15 };
     camera.position.set(_camPosCurrent.x, _camPosCurrent.y, _camPosCurrent.z);
@@ -996,7 +1095,7 @@
     sunLight.position.set(10, 16, 14);
     scene.add(sunLight);
 
-    _stationEnv = buildStationEnvironment(T, scene);
+    _stationEnv = buildStationEnvironment(T, scene, spanMetrics.spanHalf);
     buildTrainAndPassengers3D(T, scene);
 
     _scene3d = { T, renderer, scene, camera, canvas };
@@ -1079,9 +1178,11 @@
         _trainRoot.position.y = Math.sin(sec * 12) * 0.008;
       }
 
-      // Spin wheel overlays clockwise when rolling right!
+      // Spin wheel overlays clockwise ONLY while rolling right!
       for (const wo of _wheelSpinOverlay) {
-        if (_trainVel > 0.1) {
+        const rolling = _trainVel > 0.1;
+        wo.group.visible = rolling;
+        if (rolling) {
           wo.mat.opacity = 0.65;
           wo.group.rotation.z -= (_trainVel * dt) / Math.max(0.2, wo.r);
         } else {
@@ -1110,7 +1211,7 @@
           new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
         );
         puff.position.set(
-          _trainX + 3.22,
+          _trainX + _smokeOffsetX,
           4.18,
           -0.64 + (Math.random() - 0.5) * 0.08
         );
@@ -1146,7 +1247,7 @@
 
         if (_boardingAnim && _boardingAnim.idx === pm.idx) {
           const b = _boardingAnim;
-          b.t = Math.min(1, b.t + dt * 0.95);
+          b.t = Math.min(1, b.t + dt * 1.18);
           const ease = b.t < 0.5 ? 2 * b.t * b.t : 1 - Math.pow(-2 * b.t + 2, 2) / 2;
           const cx = b.startX + (b.targetX - b.startX) * ease;
           const cz = b.startZ + (b.targetZ - b.startZ) * ease;
@@ -1171,6 +1272,10 @@
         } else if (pass.boarded) {
           pm.group.visible = false;
           pm.ring.visible = false;
+          const seatOv = _seatOverlays.find((s) => s.passengerIdx === pm.idx);
+          if (seatOv && seatOv.mesh && !seatOv.mesh.visible) {
+            seatOv.mesh.visible = true;
+          }
         } else {
           pm.group.visible = true;
           pm.group.scale.setScalar(1);
@@ -1207,18 +1312,29 @@
       }
 
       const aspectNow = Math.max(0.6, curW / curH);
-      const baseZ = aspectNow < 1.35 ? 18.4 : 14.2;
-      let goalCam = { x: 0, y: 4.95, z: baseZ };
-      let goalLook = { x: 0, y: 2.1, z: 0.15 };
+      const tanNow = Math.tan((42 * Math.PI) / 360);
+      const fitZ = (_trainSpanHalf + 1.15) / Math.max(0.28, tanNow * aspectNow * 0.92);
+      const baseZ = Math.min(24.0, Math.max(aspectNow < 1.35 ? 18.4 : 14.2, fitZ));
+      const maxVisHalf = baseZ * tanNow * aspectNow * 0.88;
+      let panX = 0;
+      if (_trainSpanHalf > maxVisHalf && _screenMode === 'play') {
+        const nextP = getNextTargetPassenger();
+        if (nextP) {
+          const maxPan = Math.max(0, _trainSpanHalf - maxVisHalf + 1.1);
+          panX = Math.max(-maxPan, Math.min(maxPan, nextP.platformX));
+        }
+      }
+      let goalCam = { x: panX * 0.85, y: baseZ > 17 ? 5.35 : 4.95, z: baseZ };
+      let goalLook = { x: panX, y: 2.1, z: 0.15 };
 
       if (_camTargetMode === 'preview') {
-        goalCam = { x: Math.sin(sec * 0.45) * 3.0, y: 4.8, z: baseZ - 0.6 };
+        goalCam = { x: Math.sin(sec * 0.45) * 3.0, y: baseZ > 17 ? 5.2 : 4.8, z: Math.max(12.2, baseZ - 0.6) };
       } else if (_camTargetMode === 'boarding') {
-        goalCam = { x: _camFocusPos.x * 0.45, y: 4.35, z: baseZ * 0.85 };
-        goalLook = { x: _camFocusPos.x * 0.6, y: 2.0, z: 0.1 };
+        goalCam = { x: _camFocusPos.x * 0.55, y: 4.35, z: Math.max(11.6, baseZ * 0.85) };
+        goalLook = { x: _camFocusPos.x * 0.72, y: 2.0, z: 0.1 };
       } else if (_camTargetMode === 'depart') {
-        goalCam = { x: 3.5, y: 5.3, z: baseZ + 0.8 };
-        goalLook = { x: Math.min(28, _trainX + 2.0), y: 2.1, z: -0.68 };
+        goalCam = { x: 3.5, y: 5.3, z: Math.min(25.0, baseZ + 0.8) };
+        goalLook = { x: Math.min(36, _trainX + 2.0), y: 2.1, z: -0.68 };
       }
 
       _camPosCurrent.x += (goalCam.x - _camPosCurrent.x) * Math.min(1, dt * 3.0);
@@ -1245,6 +1361,22 @@
     }
   }
 
+  function seatSpecForIndex(idx) {
+    if (idx < CORE_SEATS.length) return CORE_SEATS[idx];
+    const extraIdx = idx - CORE_SEATS.length;
+    return CORE_SEATS[1 + (extraIdx % 2)];
+  }
+
+  function syncSetupInputsIntoCfg() {
+    if (_screenMode !== 'setup') return;
+    const fEl = document.getElementById('qt-from-ayah');
+    const tEl = document.getElementById('qt-to-ayah');
+    if (fEl && fEl.value !== '') _cfg.fromAyah = Number(fEl.value);
+    if (tEl && tEl.value !== '') _cfg.toAyah = Number(tEl.value);
+    _cfg = sanitizeCfg(_cfg);
+    saveCfg(_cfg);
+  }
+
   function buildRoundFromCfg() {
     const sNum = _cfg.surahNum;
     const surah = global.RNQuran ? global.RNQuran.getSurah(sNum) : null;
@@ -1265,13 +1397,14 @@
       }
     }
 
-    const targetCount = Math.min(_cfg.passengerCount, poolAyahs.length);
     const chosenAyahs = _cfg.gameMode === 'random'
-      ? shuffle(poolAyahs).slice(0, targetCount)
-      : poolAyahs.slice(0, targetCount);
+      ? shuffle(poolAyahs)
+      : poolAyahs.slice();
+
+    _cfg.passengerCount = chosenAyahs.length;
 
     _passengers = chosenAyahs.map((ay, idx) => {
-      const seatSpec = CORE_SEATS[idx % CORE_SEATS.length];
+      const seatSpec = seatSpecForIndex(idx);
       return {
         idx,
         ayahNumber: Number(ay.n),
@@ -1393,6 +1526,17 @@
     scheduleTimer(() => {
       if (_screenMode !== 'play') return;
       p.boarded = true;
+      if (_boardingAnim && _boardingAnim.idx === idx) _boardingAnim = null;
+      const pmDone = _passengerModels[idx];
+      if (pmDone) {
+        if (pmDone.group) pmDone.group.visible = false;
+        if (pmDone.ring) pmDone.ring.visible = false;
+      }
+      const seatOv = _seatOverlays.find((s) => s.passengerIdx === idx);
+      if (seatOv && seatOv.mesh) {
+        seatOv.mesh.visible = true;
+        seatOv.popT = 0.85;
+      }
       _stepIdx += 1;
       updateHudCounters();
       const remaining = _passengers.some((x) => !x.boarded);
@@ -1434,6 +1578,7 @@
 
   async function startNewRound() {
     if (isStudentControlBlocked()) return;
+    syncSetupInputsIntoCfg();
     clearRoundTimers();
     stopMicRecognition();
     getAudioCtx();
@@ -1521,12 +1666,6 @@
               <label class="lcl-label" for="qt-to-ayah">إلى الآية:</label>
               <input id="qt-to-ayah" type="number" min="${_cfg.fromAyah}" max="${maxAyah}" value="${_cfg.toAyah}" class="lcl-num-input" />
             </div>
-            <div class="lcl-field">
-              <label class="lcl-label" for="qt-pass-count">عدد الركاب:</label>
-              <select id="qt-pass-count" class="lcl-select">
-                ${[2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === _cfg.passengerCount ? 'selected' : ''}>${n}</option>`).join('')}
-              </select>
-            </div>
           </div>
 
           <div style="display:flex;justify-content:center;padding-top:6px;">
@@ -1553,6 +1692,7 @@
     };
 
     document.getElementById('qt-setup-preview-btn').onclick = async () => {
+      syncSetupInputsIntoCfg();
       _previewOpen = !_previewOpen;
       if (_previewOpen) {
         await ensureQuranReady();
@@ -1572,9 +1712,25 @@
       _cfg.toAyah = Math.min(mx, 3);
       commitCfg(true);
     };
-    document.getElementById('qt-from-ayah').onchange = (e) => { _cfg.fromAyah = Number(e.target.value) || 1; commitCfg(true); };
-    document.getElementById('qt-to-ayah').onchange = (e) => { _cfg.toAyah = Number(e.target.value) || _cfg.fromAyah; commitCfg(true); };
-    document.getElementById('qt-pass-count').onchange = (e) => { _cfg.passengerCount = Number(e.target.value) || 3; commitCfg(true); };
+    const fromEl = document.getElementById('qt-from-ayah');
+    const toEl = document.getElementById('qt-to-ayah');
+    fromEl.oninput = (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 1) {
+        _cfg.fromAyah = v;
+        if (_cfg.toAyah < v) _cfg.toAyah = v;
+        commitCfg(false);
+      }
+    };
+    toEl.oninput = (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 1) {
+        _cfg.toAyah = v;
+        commitCfg(false);
+      }
+    };
+    fromEl.onchange = (e) => { _cfg.fromAyah = Number(e.target.value) || 1; commitCfg(true); };
+    toEl.onchange = (e) => { _cfg.toAyah = Number(e.target.value) || _cfg.fromAyah; commitCfg(true); };
     document.getElementById('qt-start-btn').onclick = startNewRound;
 
     if (_previewOpen) {
@@ -1779,6 +1935,7 @@
     _lastAppliedSeq = Number(s.seq) || 0;
 
     const prevMode = _screenMode;
+    const prevCount = _passengers.length;
     _cfg = sanitizeCfg(s.cfg);
     _roundId = String(s.roundId || _roundId);
     _screenMode = (s.screenMode === 'play' || s.screenMode === 'win') ? s.screenMode : 'setup';
@@ -1789,7 +1946,7 @@
     if (Array.isArray(s.passengers)) _passengers = s.passengers.map((p) => ({ ...p }));
     if (Array.isArray(s.targetQueue)) _targetQueue = s.targetQueue.slice();
 
-    if (_screenMode !== prevMode || !_scene3d) {
+    if (_screenMode !== prevMode || prevCount !== _passengers.length || !_scene3d) {
       if (_screenMode === 'play') _phase = 'waiting';
       render();
     } else if (_screenMode === 'play') {
@@ -1883,8 +2040,10 @@
         recitationSource: 'student-self',
         screenAudioPlaysAyah: false,
         trainBaseLoaded: _trainBaseLoaded,
+        trainAssetUsed: _trainAssetUsed,
         kidsSpritesLoaded: _passengerModels.filter((pm) => pm.loaded).length,
         seatsLoaded: _seatOverlays.filter((s) => s.loaded).length,
+        seatsVisibleCount: _seatOverlays.filter((s) => s.mesh && s.mesh.visible).length,
         cfg: { ..._cfg },
         stepIdx: _stepIdx,
         totalSteps: _passengers.length,
@@ -1898,7 +2057,8 @@
           boarded: p.boarded,
           role: p.role
         })),
-        carriageCount: 2 + Math.max(0, _passengers.length - 3),
+        carriageCount: _passengers.length,
+        extraModularCars: Math.max(0, _passengers.length - 3),
         trainX: _trainX,
         trainVel: _trainVel,
         sfxPlayCount: _sfxPlayCount,
