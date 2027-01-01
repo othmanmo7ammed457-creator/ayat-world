@@ -89,9 +89,12 @@
     const key = nextKey === 'quran-train' ? 'quran-train' : 'car-letters';
     const options = opts || {};
     const changed = key !== _activeGameKey;
+    const hostEl = document.getElementById('lcl-game-host');
+    const alreadyMounted = Boolean(hostEl && hostEl.children.length > 0 && !changed);
     _activeGameKey = key;
     mountShell();
     updateFullscreenUi();
+    if (options.fromRemote && alreadyMounted) return;
 
     if (key === 'quran-train') {
       if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
@@ -266,8 +269,8 @@
               <span class="game-circle-3d-shine" aria-hidden="true"></span>
               <span class="game-circle-3d-ring" aria-hidden="true"></span>
               <span class="game-circle-3d-badge">٣D 🚂</span>
-              <span class="game-circle-3d-media game-circle-3d-media--contain">
-                <img src="assets/images/train-full-ref.jpg?v=20270101h" alt="قطار الآيات 3D" />
+              <span class="game-circle-3d-media">
+                <img src="assets/images/train-toy-ref.jpg?v=20270101h" alt="قطار الآيات 3D" />
               </span>
               <span class="game-circle-3d-title">🚂 قطار الآيات 3D</span>
               <span class="game-circle-3d-tag">اضغطي للفتح بملء الشاشة</span>
