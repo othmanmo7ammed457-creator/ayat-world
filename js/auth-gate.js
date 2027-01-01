@@ -114,14 +114,12 @@
   };
 
   function isOwnerPasswordRequired() {
-    try { return global.localStorage.getItem(LS_OWNER_LOCK) === '1'; } catch (_e) { return false; }
+    try { global.localStorage.removeItem(LS_OWNER_LOCK); } catch (_e) {}
+    return false;
   }
 
-  function setOwnerPasswordRequired(enabled) {
-    try {
-      if (enabled) global.localStorage.setItem(LS_OWNER_LOCK, '1');
-      else global.localStorage.removeItem(LS_OWNER_LOCK);
-    } catch (_e) {}
+  function setOwnerPasswordRequired(_enabled) {
+    try { global.localStorage.removeItem(LS_OWNER_LOCK); } catch (_e) {}
   }
 
   function isOwnerUrlHint() {
@@ -134,9 +132,6 @@
   function enterOwnerDirectly() {
     if (!isOwnerUrlHint()) {
       throw new Error('غير مصرح بالدخول المباشر إلا عبر بوابة المالكة الرسمية (owner.html).');
-    }
-    if (isOwnerPasswordRequired()) {
-      throw new Error('بوابة المالكة محمية بكلمة سر حالياً — يرجى إدخال مفتاح المالكة.');
     }
     const ownerEmail = 'owner@ayat-world.local';
     const users = getUsersMap();
@@ -171,7 +166,6 @@
   }
 
   function restoreTrustedOwnerSession() {
-    if (isOwnerPasswordRequired()) return null;
     const ses = readJson(LS_SESSION, null);
     if (ses && ses.email && ses.role && ses.role !== 'admin') return null;
     const trust = readJson(LS_OWNER_TRUST, null);

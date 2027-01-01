@@ -210,7 +210,7 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20270101o').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20270101p').catch(() => {});
     }
     await global.RNStorage.initStorage();
     // Kick off Quran JSON & PDF engine pre-warming asynchronously without blocking initial navigation!

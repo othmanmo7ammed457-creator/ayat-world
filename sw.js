@@ -4,7 +4,7 @@
    page views avoid hammering origin servers while keeping HTML fresh.
    ========================================================================== */
 const CACHE_PREFIX = 'ayat-world-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v20270101o';
+const CACHE_NAME = CACHE_PREFIX + 'v20270101p';
 
 const CORE_PRECACHE = [
   'vendor/three/three.min.js',
@@ -21,8 +21,8 @@ const CORE_PRECACHE = [
   'css/library.css?v=20261231d',
   'css/ceremony.css?v=20261231d',
   'css/games-hub.css?v=20270101d',
-  'js/auth-gate.js?v=20270101o',
-  'js/main.js?v=20270101o',
+  'js/auth-gate.js?v=20270101p',
+  'js/main.js?v=20270101p',
   'js/core/quran-library.js?v=20270101d',
   'js/core/reciters-library.js?v=20261230z',
   'js/core/pdf-hd-viewer.js?v=20261231d',
