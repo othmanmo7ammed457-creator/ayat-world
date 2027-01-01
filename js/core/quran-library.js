@@ -6,9 +6,12 @@
   'use strict';
 
   let _surahs = [];
-  let _meta = [];
+  let _meta = (global.RN_SURAHS_META_BUNDLE && Array.isArray(global.RN_SURAHS_META_BUNDLE.surahs))
+    ? global.RN_SURAHS_META_BUNDLE.surahs
+    : [];
   let _sourceLabel = 'لم يتم التحميل بعد';
   let _loaded = false;
+  let _initPromise = null;
 
   function validateDataset(data) {
     if (!data || !Array.isArray(data.surahs) || data.surahs.length !== 114) {
@@ -40,55 +43,61 @@
 
   async function initQuranLibrary() {
     if (_loaded) return true;
-    const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
-    if (!isFileProto) {
-      try {
-        const [metaRes, qRes] = await Promise.all([
-          fetch('data/surahs-meta.json'),
-          fetch('data/quran-uthmani.json')
-        ]);
-        if (qRes.ok) {
-          const qData = await qRes.json();
-          const checked = validateDataset(qData);
-          _surahs = checked.surahs;
-          _meta = checked.meta;
-          _sourceLabel = checked.source;
-          if (metaRes.ok) {
-            const mData = await metaRes.json();
-            if (mData && Array.isArray(mData.surahs) && mData.surahs.length === 114) {
-              _meta = mData.surahs;
+    if (_initPromise) return _initPromise;
+    _initPromise = (async () => {
+      const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
+      if (!isFileProto) {
+        try {
+          const [metaRes, qRes] = await Promise.all([
+            fetch('data/surahs-meta.json'),
+            fetch('data/quran-uthmani.json')
+          ]);
+          if (qRes.ok) {
+            const qData = await qRes.json();
+            const checked = validateDataset(qData);
+            _surahs = checked.surahs;
+            _meta = checked.meta;
+            _sourceLabel = checked.source;
+            if (metaRes.ok) {
+              const mData = await metaRes.json();
+              if (mData && Array.isArray(mData.surahs) && mData.surahs.length === 114) {
+                _meta = mData.surahs;
+              }
             }
+            _loaded = true;
+            return true;
           }
-          _loaded = true;
-          return true;
+        } catch (_fetchErr) {
+          // المتصفحات المحلية تحت بروتوكول file:// قد تمنع fetch؛ نحمّل الحزمة المضمنة ديناميكياً دون إبطاء الويب
         }
-      } catch (_fetchErr) {
-        // المتصفحات المحلية تحت بروتوكول file:// قد تمنع fetch؛ نحمّل الحزمة المضمنة ديناميكياً دون إبطاء الويب
       }
-    }
 
-    if (!global.RN_QURAN_UTHMANI_BUNDLE) {
-      await new Promise((resolve) => {
-        const s = document.createElement('script');
-        s.src = 'data/quran-uthmani.js';
-        s.onload = resolve;
-        s.onerror = resolve;
-        document.head.appendChild(s);
-      });
-    }
-
-    if (global.RN_QURAN_UTHMANI_BUNDLE) {
-      const checked = validateDataset(global.RN_QURAN_UTHMANI_BUNDLE);
-      _surahs = checked.surahs;
-      _meta = checked.meta;
-      _sourceLabel = checked.source;
-      if (global.RN_SURAHS_META_BUNDLE && Array.isArray(global.RN_SURAHS_META_BUNDLE.surahs)) {
-        _meta = global.RN_SURAHS_META_BUNDLE.surahs;
+      if (!global.RN_QURAN_UTHMANI_BUNDLE) {
+        await new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'data/quran-uthmani.js';
+          s.onload = resolve;
+          s.onerror = resolve;
+          document.head.appendChild(s);
+        });
       }
-      _loaded = true;
-      return true;
-    }
-    return false;
+
+      if (global.RN_QURAN_UTHMANI_BUNDLE) {
+        const checked = validateDataset(global.RN_QURAN_UTHMANI_BUNDLE);
+        _surahs = checked.surahs;
+        _meta = checked.meta;
+        _sourceLabel = checked.source;
+        if (global.RN_SURAHS_META_BUNDLE && Array.isArray(global.RN_SURAHS_META_BUNDLE.surahs)) {
+          _meta = global.RN_SURAHS_META_BUNDLE.surahs;
+        }
+        _loaded = true;
+        return true;
+      }
+      return false;
+    })().finally(() => {
+      _initPromise = null;
+    });
+    return _initPromise;
   }
 
   function importVerifiedJson(jsonText) {

@@ -12,11 +12,24 @@
   const DB_VERSION = 1;
   const CHUNK_RAW_BYTES = 680 * 1024; // 680 KB raw -> ~907 KB Base64 (< 950 KB limit & < 1 MiB Firestore limit)
   const MAX_CLOUD_CHUNKS = 3000; // Up to ~2 GB cloud chunks
+  const CLOUD_CHUNK_CONCURRENCY = 6;
   const MAX_OUTLINE_ITEMS = 500;
   const BOOKS_COL = 'ayat_library_books';
   const CHUNKS_COL = 'ayat_library_chunks';
   const SS_PUB_CACHE = 'ayat_pub_books_cache_v1';
   const PUB_CACHE_TTL_MS = 180 * 1000; // 3-min catalog cache cuts Firestore reads for 1M+ visitors
+  const _recentBytesCache = new Map();
+  let _prefetchPromise = null;
+
+  function rememberRecentBytes(bookId, data) {
+    if (!bookId || !data) return;
+    if (_recentBytesCache.has(bookId)) _recentBytesCache.delete(bookId);
+    _recentBytesCache.set(bookId, data);
+    while (_recentBytesCache.size > 2) {
+      const oldestKey = _recentBytesCache.keys().next().value;
+      _recentBytesCache.delete(oldestKey);
+    }
+  }
 
   function readPubBooksCache() {
     try {
@@ -610,6 +623,7 @@
     };
 
     await idbPut(record);
+    rememberRecentBytes(id, file);
     invalidatePubBooksCache();
     let cloudRes = { synced: false, reason: 'local_only' };
     try {
@@ -697,6 +711,7 @@
       throw new Error('غير مصرح: لا يمكنك حذف كتب الأكاديمية.');
     }
     await idbDelete(bookId).catch(() => {});
+    _recentBytesCache.delete(bookId);
     invalidatePubBooksCache();
     if (admin) {
       const fb = await getFbCtx();
@@ -733,6 +748,47 @@
       if (res.synced) syncedCount++;
     }
     return { syncedCount, totalPending: pending.length };
+  }
+
+  async function listLocalCachedBooks() {
+    const admin = isAdminUser();
+    const curEmail = getCurrentUserEmail();
+    const byId = new Map();
+    try {
+      const localList = await idbGetAll();
+      for (const b of localList) {
+        if (!b || !b.id) continue;
+        const scope = (b.scope === 'visitor_private' || b.scope === 'personal') ? 'visitor_private' : 'academy';
+        if (scope === 'visitor_private') {
+          if (!admin && (!curEmail || String(b.ownerEmail || '').trim().toLowerCase() !== curEmail)) continue;
+        } else if (!admin && !b.published) {
+          continue;
+        }
+        byId.set(b.id, {
+          ...b,
+          scope,
+          hasLocalBytes: Boolean(b.data && (b.data.size || b.data.byteLength)),
+          data: undefined
+        });
+      }
+    } catch (_e) {}
+    const cachedCloud = !admin ? readPubBooksCache() : null;
+    if (cachedCloud) {
+      for (const d of cachedCloud) {
+        if (!d || !d.id) continue;
+        const docScope = (d.scope === 'visitor_private' || d.scope === 'personal') ? 'visitor_private' : 'academy';
+        if (!d.published || docScope !== 'academy') continue;
+        const prev = byId.get(d.id);
+        byId.set(d.id, {
+          ...d,
+          scope: docScope,
+          hasLocalBytes: prev ? prev.hasLocalBytes : false,
+          currentPage: prev ? prev.currentPage : 1,
+          cloudSynced: true
+        });
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')));
   }
 
   async function listBooks() {
@@ -829,8 +885,13 @@
     } else if (!isAdminUser() && !book.published) {
       throw new Error('هذا الكتاب غير متاح للعرض حالياً.');
     }
+    const memHit = _recentBytesCache.get(book.id);
+    if (memHit && (memHit.size || memHit.byteLength)) {
+      return memHit;
+    }
     const localRec = await idbGet(book.id).catch(() => null);
     if (localRec && localRec.data && (localRec.data.size || localRec.data.byteLength)) {
+      rememberRecentBytes(book.id, localRec.data);
       return localRec.data;
     }
 
@@ -839,19 +900,33 @@
       throw new Error('يرجى تسجيل الدخول لتحميل صفحات هذا الكتاب من السحابة.');
     }
     const total = Math.max(1, Number(book.totalChunks || 0));
-    const parts = [];
-    for (let i = 0; i < total; i++) {
-      const cid = `${book.id}_c${i}`;
-      const snap = await fb.mods.getDoc(fb.mods.doc(fb.db, CHUNKS_COL, cid));
-      if (!snap || !snap.exists()) {
-        throw new Error(`تعذر تحميل الجزء (${i + 1}/${total}) من السحابة.`);
+    const parts = new Array(total);
+    let doneCount = 0;
+
+    // Parallel batched downloads cut cloud PDF fetch time ~5-6x!
+    for (let base = 0; base < total; base += CLOUD_CHUNK_CONCURRENCY) {
+      const end = Math.min(total, base + CLOUD_CHUNK_CONCURRENCY);
+      const batchPromises = [];
+      for (let i = base; i < end; i++) {
+        const idx = i;
+        batchPromises.push((async () => {
+          const cid = `${book.id}_c${idx}`;
+          const snap = await fb.mods.getDoc(fb.mods.doc(fb.db, CHUNKS_COL, cid));
+          if (!snap || !snap.exists()) {
+            throw new Error(`تعذر تحميل الجزء (${idx + 1}/${total}) من السحابة.`);
+          }
+          const d = snap.data();
+          parts[idx] = base64ToUint8(d.dataB64 || '');
+          doneCount += 1;
+          if (onProgress) onProgress({ step: 'download', current: doneCount, total });
+        })());
       }
-      const d = snap.data();
-      parts.push(base64ToUint8(d.dataB64 || ''));
-      if (onProgress) onProgress({ step: 'download', current: i + 1, total });
+      await Promise.all(batchPromises);
     }
+
     const blob = new Blob(parts, { type: 'application/pdf' });
-    // Cache locally for fast reopen without granting edit permissions
+    rememberRecentBytes(book.id, blob);
+    // Cache locally for instant future opens without granting edit permissions
     await idbPut({
       ...book,
       data: blob,
@@ -861,17 +936,35 @@
     return blob;
   }
 
+  async function prefetchPublishedBooksIdle() {
+    if (_prefetchPromise) return _prefetchPromise;
+    _prefetchPromise = (async () => {
+      try {
+        const list = await listBooks();
+        const candidates = list.filter((b) =>
+          b && !b.hasLocalBytes && b.published && b.scope === 'academy' && Number(b.totalChunks || 0) > 0 && Number(b.totalChunks || 0) <= 85
+        ).slice(0, 3);
+        for (const bk of candidates) {
+          await getBookBytes(bk).catch(() => null);
+        }
+      } catch (_e) {}
+    })().finally(() => {
+      _prefetchPromise = null;
+    });
+    return _prefetchPromise;
+  }
+
   async function openPdfDocument(source) {
     const lib = await ensurePdfJs();
     if (typeof Blob !== 'undefined' && source instanceof Blob) {
       const url = URL.createObjectURL(source);
-      const pdfDoc = await lib.getDocument({ url }).promise;
+      const pdfDoc = await lib.getDocument({ url, enableXfa: false }).promise;
       pdfDoc.__ayatBlobUrl = url;
       return pdfDoc;
     }
     const copy = new Uint8Array(source.byteLength);
     copy.set(new Uint8Array(source));
-    return lib.getDocument({ data: copy }).promise;
+    return lib.getDocument({ data: copy, enableXfa: false }).promise;
   }
 
   async function closePdfDocument(pdfDoc) {
@@ -887,10 +980,10 @@
     const page = await pdfDoc.getPage(pageNum);
     const isMobile = (global.innerWidth || 1280) <= 768;
     const rawDpr = global.devicePixelRatio || 1;
-    let dpr = isMobile ? Math.min(1.65, Math.max(1.2, rawDpr)) : Math.max(2, Math.min(3.5, rawDpr * 1.4));
+    let dpr = isMobile ? Math.min(1.55, Math.max(1.2, rawDpr)) : Math.max(1.5, Math.min(2.2, rawDpr * 1.25));
     const viewport = page.getViewport({ scale: zoom });
     const basePx = Math.max(1, viewport.width * viewport.height);
-    const maxPxBudget = isMobile ? 2200000 : 14000000;
+    const maxPxBudget = isMobile ? 1900000 : 4800000;
     if (basePx * dpr * dpr > maxPxBudget) {
       dpr = Math.max(1, Math.sqrt(maxPxBudget / basePx));
     }
@@ -925,12 +1018,14 @@
     ensurePdfJs,
     inspectPdfBytes,
     compressCoverImageFile,
+    listLocalCachedBooks,
     listBooks,
     saveNewBook,
     updateBookMetadata,
     deleteBook,
     syncPendingBooksToCloud,
     getBookBytes,
+    prefetchPublishedBooksIdle,
     openPdfDocument,
     closePdfDocument,
     renderPdfPageHd,

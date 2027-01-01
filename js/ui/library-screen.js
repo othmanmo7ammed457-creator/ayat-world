@@ -2396,6 +2396,30 @@
     }
   }
 
+  let _neighborWarmTimer = 0;
+
+  function scheduleNeighborPrewarm(centerPage) {
+    clearTimeout(_neighborWarmTimer);
+    _neighborWarmTimer = setTimeout(async () => {
+      if (!_pdfDoc || _renderQueueRunning) return;
+      const stage = document.getElementById('lib-reader-stage');
+      if (!stage) return;
+      const cssW = getTargetCssWidth(stage);
+      const total = _pdfDoc.numPages;
+      const neighbors = [];
+      if (centerPage + 1 <= total) neighbors.push(centerPage + 1);
+      if (centerPage - 1 >= 1) neighbors.push(centerPage - 1);
+      for (const p of neighbors) {
+        if (!_pdfDoc || _renderQueueRunning) break;
+        const slot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
+        const hasCanvas = Boolean(slot && slot.querySelector('.lib-slot-canvas'));
+        if (!_renderedPages.has(p) || !hasCanvas) {
+          await renderSlotPage(p, cssW).catch(() => {});
+        }
+      }
+    }, 24);
+  }
+
   async function ensureVisiblePagesRendered(centerPage, zoomChanged = false) {
     if (!_pdfDoc) return;
     if (_renderQueueRunning) {
@@ -2404,6 +2428,7 @@
       return;
     }
     _renderQueueRunning = true;
+    clearTimeout(_neighborWarmTimer);
     try {
       let curCenter = centerPage;
       let curZoom = zoomChanged;
@@ -2414,13 +2439,7 @@
         const cssW = getTargetCssWidth(stage);
         const total = _pdfDoc.numPages;
         const mobileView = isMobileViewport();
-        const lookAhead = mobileView ? 1 : 2;
         const keepRadius = mobileView ? 2 : 4;
-        const targets = [curCenter];
-        for (let d = 1; d <= lookAhead; d++) {
-          if (curCenter + d <= total) targets.push(curCenter + d);
-          if (curCenter - d >= 1) targets.push(curCenter - d);
-        }
 
         // Evict far-off canvases on massive books to keep memory steady (especially tight on phones)
         if (total > (mobileView ? 5 : 12)) {
@@ -2442,13 +2461,11 @@
           }
         }
 
-        for (const p of targets) {
-          if (!_pdfDoc) break;
-          const slot = document.querySelector(`.lib-page-slot[data-page="${p}"]`);
-          const hasCanvas = Boolean(slot && slot.querySelector('.lib-slot-canvas'));
-          if (curZoom || !_renderedPages.has(p) || !hasCanvas) {
-            await renderSlotPage(p, cssW);
-          }
+        // Priority 1: render ONLY the currently viewed page immediately so books appear at lightning speed!
+        const curSlot = document.querySelector(`.lib-page-slot[data-page="${curCenter}"]`);
+        const curHasCanvas = Boolean(curSlot && curSlot.querySelector('.lib-slot-canvas'));
+        if (curZoom || !_renderedPages.has(curCenter) || !curHasCanvas) {
+          await renderSlotPage(curCenter, cssW);
         }
         assignActiveSlotDomIds(_currentPage);
         await drawBabyBluePdfHighlight();
@@ -2456,6 +2473,7 @@
         curCenter = _queuedRenderPage;
         curZoom = _queuedZoomChanged;
       }
+      scheduleNeighborPrewarm(centerPage);
     } finally {
       _renderQueueRunning = false;
     }
@@ -2645,13 +2663,43 @@
     }
   }
 
+  function booksSignature(list) {
+    return (Array.isArray(list) ? list : [])
+      .map((b) => `${b.id}:${b.title}:${b.published ? 1 : 0}:${b.updatedAt || ''}`)
+      .join('|');
+  }
+
   async function refreshLibrary() {
     mountShell();
     if (!global.AyatDigitalLibrary) return;
-    _books = await global.AyatDigitalLibrary.listBooks();
-    renderAdminHeaderControls();
-    renderCategoryPills();
-    renderShelfGrid();
+
+    // 1. Instant local shelf display (~5-15ms with zero cloud blocking!)
+    let shownSig = '';
+    if (typeof global.AyatDigitalLibrary.listLocalCachedBooks === 'function') {
+      const fastList = await global.AyatDigitalLibrary.listLocalCachedBooks().catch(() => null);
+      if (fastList && fastList.length) {
+        _books = fastList;
+        shownSig = booksSignature(_books);
+        renderAdminHeaderControls();
+        renderCategoryPills();
+        renderShelfGrid();
+      }
+    }
+
+    // 2. Sync authoritative list; re-render only if catalog actually changed!
+    const freshBooks = await global.AyatDigitalLibrary.listBooks();
+    const freshSig = booksSignature(freshBooks);
+    if (!shownSig || freshSig !== shownSig) {
+      _books = freshBooks;
+      renderAdminHeaderControls();
+      renderCategoryPills();
+      renderShelfGrid();
+    }
+
+    // Quietly cache published books in background for instant future reads
+    if (typeof global.AyatDigitalLibrary.prefetchPublishedBooksIdle === 'function') {
+      global.AyatDigitalLibrary.prefetchPublishedBooksIdle().catch(() => {});
+    }
 
     // If a non-admin user had a hidden book open when permissions changed, close immediately
     if (_currentBook && !isOwner() && !_currentBook.published) {

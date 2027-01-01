@@ -19,6 +19,11 @@
     global.RNGameShell.destroyActiveGame();
     global.RNApp.showView('teacher');
     render();
+    if (global.RNQuran && !global.RNQuran.isLoaded()) {
+      global.RNQuran.initQuranLibrary().then(() => {
+        if (!document.getElementById('screen-teacher')?.classList.contains('hidden')) renderVersePreview();
+      }).catch(() => {});
+    }
   }
 
   function render() {

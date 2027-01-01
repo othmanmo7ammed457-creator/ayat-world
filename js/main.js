@@ -212,11 +212,15 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20261230u').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20270101d').catch(() => {});
     }
     await global.RNStorage.initStorage();
-    await global.RNQuran.initQuranLibrary();
-    await loadLocalSpritesIfNeeded();
+    // Kick off Quran JSON & PDF engine pre-warming asynchronously without blocking initial navigation!
+    if (global.RNQuran && typeof global.RNQuran.initQuranLibrary === 'function') {
+      global.RNQuran.initQuranLibrary().catch(() => {});
+    }
+    loadLocalSpritesIfNeeded().catch(() => {});
+
     bindGlobalUi();
     document.getElementById('nav-reciters-btn')?.addEventListener('click', () => {
       if (global.AyatReciters && typeof global.AyatReciters.openModal === 'function') {
@@ -243,7 +247,16 @@
       global.RNStartScreen.render();
     }
 
-      if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
+    const warmBackgroundCaches = () => {
+      if (global.AyatPdfHd && typeof global.AyatPdfHd.ensurePdfJs === 'function') {
+        global.AyatPdfHd.ensurePdfJs().catch(() => {});
+      }
+      if (global.AyatDigitalLibrary && typeof global.AyatDigitalLibrary.prefetchPublishedBooksIdle === 'function') {
+        global.AyatDigitalLibrary.prefetchPublishedBooksIdle().catch(() => {});
+      }
+    };
+
+    if (global.AyatAuthGate && typeof global.AyatAuthGate.requireAuth === 'function') {
       if (global.AyatAuthGate.getCurrentUserSync && global.AyatAuthGate.getCurrentUserSync()) {
         syncNavAccessUi();
       }
@@ -252,6 +265,7 @@
         onReady: () => {
           syncNavAccessUi();
           refreshTopBar();
+          setTimeout(warmBackgroundCaches, 250);
           if (isRemoteStudentMode()) {
             showView('games');
             if (global.AyatGamesScreen && typeof global.AyatGamesScreen.refreshGamesSection === 'function') {
@@ -271,6 +285,7 @@
       });
     } else {
       syncNavAccessUi();
+      setTimeout(warmBackgroundCaches, 250);
     }
   }
 

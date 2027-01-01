@@ -430,7 +430,7 @@
       const isFileProto = Boolean(global.location && global.location.protocol === 'file:');
       if ((!cfg || !cfg.apiKey) && !isFileProto) {
         try {
-          const res = await withNetTimeout(fetch('data/firebase-config.json', { cache: 'no-store' }), 5000, 'CONFIG_TIMEOUT');
+          const res = await withNetTimeout(fetch('data/firebase-config.json', { cache: 'default' }), 4000, 'CONFIG_TIMEOUT');
           if (res.ok) {
             const parsed = await res.json();
             if (parsed && parsed.apiKey && parsed.authDomain && parsed.projectId) {
@@ -2042,36 +2042,62 @@
       if (opts.onReady) opts.onReady();
       return true;
     }
-    await loadFirebaseIfConfigured();
-    if (_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com') {
-      const fbUser = _fbAuth.currentUser;
-      const e = normEmail(fbUser.email);
-      const u = await syncCloudUserRecord(e, {
-        name: fbUser.displayName || 'مالكة المنصة',
-        role: 'admin',
-        authProvider: 'google',
-        uid: fbUser.uid
-      }).catch(() => null);
-      if (u) {
-        const users = getUsersMap();
-        users[e] = { ...u, uid: fbUser.uid };
-        saveUsersMap(users);
-        await issueTrustedOwnerSession(e, u.name);
-        _currentUser = users[e];
-      }
-    } else if (_fbDb && _fbMods) {
-      await refreshCurrentUserFromCloud().catch(() => null);
-    }
-    const u = getCurrentUserSync();
+
+    const syncUser = getCurrentUserSync();
+    const syncActive = Boolean(syncUser && isUserActive(syncUser));
     applyProtectionLocks();
     ensureFloatingWhatsAppWidget();
     startExpiryWatcher(opts.onReady);
-    if (!u || !isUserActive(u)) {
+
+    const runBackgroundCloudSync = () => {
+      loadFirebaseIfConfigured().then(async () => {
+        try {
+          if (_fbAuth && _fbAuth.currentUser && normEmail(_fbAuth.currentUser.email) === 'othman.mo7ammed457@gmail.com') {
+            const fbUser = _fbAuth.currentUser;
+            const e = normEmail(fbUser.email);
+            const u = await syncCloudUserRecord(e, {
+              name: fbUser.displayName || 'مالكة المنصة',
+              role: 'admin',
+              authProvider: 'google',
+              uid: fbUser.uid
+            }).catch(() => null);
+            if (u) {
+              const users = getUsersMap();
+              users[e] = { ...u, uid: fbUser.uid };
+              saveUsersMap(users);
+              await issueTrustedOwnerSession(e, u.name);
+              _currentUser = users[e];
+              const bd = document.getElementById('ayat-gate-backdrop');
+              if (bd) bd.remove();
+              applyProtectionLocks();
+              if (!syncActive && opts.onReady) opts.onReady();
+              return;
+            }
+          } else if (_fbDb && _fbMods) {
+            await refreshCurrentUserFromCloud().catch(() => null);
+          }
+          const latest = getCurrentUserSync();
+          if (syncActive && (!latest || !isUserActive(latest))) {
+            applyProtectionLocks();
+            if (!document.getElementById('ayat-gate-backdrop')) renderAuthOverlay(opts.onReady);
+          } else if (syncActive && latest && isUserActive(latest)) {
+            checkAndShowPlatformUpdateBanner().catch(() => {});
+          }
+        } catch (_e) {}
+      }).catch(() => {});
+    };
+
+    if (!syncActive) {
+      // Render login overlay immediately with zero network wait while Firebase SDK warms in background
       renderAuthOverlay(opts.onReady);
+      runBackgroundCloudSync();
       return false;
     }
+
+    // Active cached session: unlock & display platform immediately (~1ms); sync cloud silently in background!
     checkAndShowPlatformUpdateBanner().catch(() => {});
     if (opts.onReady) opts.onReady();
+    runBackgroundCloudSync();
     return true;
   }
 
