@@ -33,10 +33,10 @@
     { id: 'rhombus', ar: 'معين', en: 'Rhombus' },
     { id: 'parallelogram', ar: 'متوازي أضلاع', en: 'Parallelogram' },
     { id: 'angleLines', ar: 'خطوط وزوايا', en: 'Lines & Angles' },
-    { id: 'cube3d', ar: 'مكعب 3D', en: '3D Cube' },
-    { id: 'cylinder3d', ar: 'أسطوانة 3D', en: '3D Cylinder' },
-    { id: 'cone3d', ar: 'مخروط 3D', en: '3D Cone' },
-    { id: 'pyramid3d', ar: 'هرم 3D', en: '3D Pyramid' }
+    { id: 'cube3d', ar: 'مكعب', en: 'Cube' },
+    { id: 'cylinder3d', ar: 'أسطوانة', en: 'Cylinder' },
+    { id: 'cone3d', ar: 'مخروط', en: 'Cone' },
+    { id: 'pyramid3d', ar: 'هرم', en: 'Pyramid' }
   ];
 
   const EMOJI_CATEGORIES = [

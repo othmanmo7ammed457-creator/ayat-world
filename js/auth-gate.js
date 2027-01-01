@@ -1619,7 +1619,7 @@
         <div style="text-align:center;margin-bottom:12px;">
           <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:#fce7f3;color:#9d174d;font-size:11.5px;font-weight:900;">✨ منصة ayat-world التفاعلية المحمية</div>
           <h2 style="margin:8px 0 4px;font-size:20px;">تسجيل الدخول للمنصة</h2>
-          <p style="margin:0;font-size:12px;color:#64748b;">السبورة الذكية 3D • المكتبة الإلكترونية • كل القراء</p>
+          <p style="margin:0;font-size:12px;color:#64748b;">السبورة الذكية • المكتبة الإلكترونية • كل القراء</p>
         </div>
         <div id="ayat-g-msg" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:12px;font-size:12px;font-weight:700;"></div>
 
@@ -1904,7 +1904,6 @@
             <path fill="#FFFFFF" d="M16 3C8.82 3 3 8.82 3 16c0 2.66.8 5.14 2.18 7.21L3.6 28.4l5.36-1.53A12.92 12.92 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Zm7.56 18.23c-.32.9-1.85 1.72-2.55 1.82-.66.09-1.48.13-2.39-.15-.55-.18-1.26-.41-2.16-.8-3.8-1.64-6.28-5.48-6.47-5.73-.19-.25-1.55-2.06-1.55-3.93s.98-2.79 1.33-3.17c.35-.38.76-.48 1.02-.48.25 0 .5 0 .72.01.23.01.54-.09.85.64.32.76 1.08 2.64 1.18 2.83.09.19.16.41.03.66-.13.25-.19.41-.38.63-.19.22-.4.5-.57.67-.19.19-.39.4-.17.78.22.38.98 1.62 2.1 2.62 1.44 1.29 2.66 1.69 3.04 1.88.38.19.6.16.82-.09.22-.25.95-1.11 1.2-1.49.25-.38.5-.32.85-.19.35.13 2.21 1.04 2.59 1.23.38.19.63.29.72.45.1.16.1.94-.22 1.84Z"/>
           </svg>
         </span>
-        <span class="ayat-wa-3d-pill">تواصل واتساب</span>
       `;
       document.body.appendChild(btn);
     }

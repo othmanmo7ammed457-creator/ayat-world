@@ -14,10 +14,10 @@
 
   const GAME_META = {
     'car-letters': {
-      title: '🚗 مغامرة سيارة الحروف 3D'
+      title: '🚗 مغامرة سيارة الحروف'
     },
     'quran-train': {
-      title: '🚂 قطار الآيات 3D — رحلة الاستماع'
+      title: '🚂 قطار الآيات — رحلة الاستماع'
     }
   };
 
@@ -212,8 +212,8 @@
         <div id="games-hub-view" class="games-hub-view">
           <div class="games-sec-hero">
             <div>
-              <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية 3D</h1>
-              <p class="games-sec-sub">اختاري أي لعبة من الدوائر ثلاثية الأبعاد لتُفتح لكِ بملء الشاشة الكاملة</p>
+              <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية</h1>
+              <p class="games-sec-sub">اختاري أي لعبة من الدوائر التفاعلية لتُفتح لكِ بملء الشاشة الكاملة</p>
             </div>
             <div id="games-hub-orb-slot" class="games-selector-strip">
               <div id="games-remote-orb-wrap" class="games-remote-orb-wrap ${isStu ? 'hidden' : ''}" dir="rtl">
@@ -253,26 +253,26 @@
             </div>
           </div>
 
-          <div class="games-circles-grid" role="list" aria-label="الألعاب التعليمية 3D">
+          <div class="games-circles-grid" role="list" aria-label="الألعاب التعليمية">
             <button type="button" id="games-pick-car-letters" class="game-circle-3d game-circle-3d--pink" role="listitem">
               <span class="game-circle-3d-shine" aria-hidden="true"></span>
               <span class="game-circle-3d-ring" aria-hidden="true"></span>
               <span class="game-circle-3d-badge">أ ب ت</span>
               <span class="game-circle-3d-media game-circle-3d-media--contain">
-                <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="مغامرة سيارة الحروف 3D" />
+                <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="مغامرة سيارة الحروف" />
               </span>
-              <span class="game-circle-3d-title">🚗 سيارة الحروف 3D</span>
+              <span class="game-circle-3d-title">🚗 سيارة الحروف</span>
               <span class="game-circle-3d-tag">اضغطي للفتح بملء الشاشة</span>
             </button>
 
             <button type="button" id="games-pick-quran-train" class="game-circle-3d game-circle-3d--sky" role="listitem">
               <span class="game-circle-3d-shine" aria-hidden="true"></span>
               <span class="game-circle-3d-ring" aria-hidden="true"></span>
-              <span class="game-circle-3d-badge">٣D 🚂</span>
+              <span class="game-circle-3d-badge">🚂</span>
               <span class="game-circle-3d-media">
-                <img src="assets/images/train-toy-ref.jpg?v=20270101h" alt="قطار الآيات 3D" />
+                <img src="assets/images/train-toy-ref.jpg?v=20270101h" alt="قطار الآيات" />
               </span>
-              <span class="game-circle-3d-title">🚂 قطار الآيات 3D</span>
+              <span class="game-circle-3d-title">🚂 قطار الآيات</span>
               <span class="game-circle-3d-tag">اضغطي للفتح بملء الشاشة</span>
             </button>
           </div>

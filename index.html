@@ -34,7 +34,6 @@
       </div>
       <div class="brand-titles">
         <h1>ayat-world</h1>
-        <p>عالم تفاعلي ثلاثي الأبعاد للحفظ والمراجعة والتشجيع</p>
       </div>
     </div>
 
@@ -143,7 +142,7 @@
         <p>إدارة جلسات الحفظ والمراجعة، تقييم التسميع اليدوي الموثوق، ومراقبة التطور الشهري لكل طفل</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="tp-open-whiteboard-btn" class="btn-3d" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 فتح السبورة الذكية 3D</button>
+        <button type="button" id="tp-open-whiteboard-btn" class="btn-3d" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 فتح السبورة الذكية</button>
         <button type="button" id="tp-start-session-btn" class="btn-3d btn-3d--green">🚀 بدء جلسة التسميع والمغامرة</button>
       </div>
     </div>
@@ -328,7 +327,7 @@
   <div id="add-child-modal" class="modal-backdrop hidden">
     <div class="modal-card anim-modal-in">
       <h3 style="margin:0 0 8px;">➕ ملف مستكشف جديد</h3>
-      <p style="margin:0 0 12px;font-size:0.9rem;color:#47637D;">أدخل لقباً مستعاراً للطفل واختر شخصيته ليحصل على عالمه الثلاثي الأبعاد الخاص به.</p>
+      <p style="margin:0 0 12px;font-size:0.9rem;color:#47637D;">أدخل لقباً مستعاراً للطفل واختر شخصيته ليحصل على عالمه الخاص به.</p>
       <div class="form-field" style="margin-bottom:12px;">
         <label for="quick-child-nickname">الاسم المستعار أو اللقب:</label>
         <input type="text" id="quick-child-nickname" placeholder="مثال: ليان البطلة" maxlength="40" />
@@ -393,8 +392,7 @@
 
   <!-- الشاشة 5: السبورة التعليمية التفاعلية القطيفة 3D -->
   <section id="screen-whiteboard" class="screen wb-shell hidden" data-wb-lang="ar">
-    <div id="wb-owner-bar" class="wb-owner-only hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-radius:18px;border:2px solid #F59E0B;background:#FEF3C7;color:#78350F;font-size:0.8rem;font-weight:800;margin-bottom:8px;">
-      <span>👑 وضع تعديل المالكة — تعديلاتكِ في السبورة تُحفظ كأصل محمي للمنصة ولا يستطيع الزوار تعديلها أو حذفها.</span>
+    <div id="wb-owner-bar" class="wb-owner-only hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;padding:8px 14px;border-radius:18px;border:2px solid #F59E0B;background:#FEF3C7;color:#78350F;font-size:0.8rem;font-weight:800;margin-bottom:8px;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="wb-btn-plush wb-btn-plush--pink" style="padding:5px 12px;font-size:0.78rem;" id="wb-owner-save-master-btn">💾 حفظ كأصل المنصة</button>
         <button type="button" class="wb-btn-plush wb-btn-plush--sky" style="padding:5px 12px;font-size:0.78rem;" id="wb-owner-export-master-btn">⬇️ تصدير master-board.json</button>
@@ -407,12 +405,10 @@
         <span class="plush-bow-badge" style="transform:scale(1.15);"><span class="plush-bow-knot"></span></span>
         <div>
           <h2 id="wb-title-heading">السبورة الذكية</h2>
-          <div class="wb-brand-sub" id="wb-subtitle-text">تصميم 3D وردي ولبني · أدوات تعليمية وتفاعلية حقيقية</div>
         </div>
       </div>
 
       <div class="wb-quick-controls">
-        <span class="wb-pill-stat" id="wb-save-indicator">💾 محفوظ تلقائياً</span>
         <button type="button" class="wb-btn-plush wb-btn-plush--pink" id="wb-top-calc-btn">🧮 الآلة الحاسبة الحديثة</button>
         <button type="button" class="wb-btn-plush" id="wb-undo-btn">↩️ تراجع</button>
         <button type="button" class="wb-btn-plush" id="wb-redo-btn">↪️ إعادة</button>
@@ -480,7 +476,7 @@
       <div class="wb-popover-head">
         <h3>
           <span class="plush-bow-badge"><span class="plush-bow-knot"></span></span>
-          <span>🎡 عجلة الحظ التفاعلية 3D للطلاب</span>
+          <span>🎡 عجلة الحظ التفاعلية للطلاب</span>
         </h3>
         <button type="button" class="wb-close-x" id="wb-wheel-close">✕</button>
       </div>
@@ -518,7 +514,7 @@
   <script src="data/surahs-meta.js"></script>
   <script src="data/game-catalog.js"></script>
   <script src="data/reciters-catalog.js"></script>
-  <script src="js/auth-gate.js?v=20270101e"></script>
+  <script src="js/auth-gate.js?v=20270101o"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261231d"></script>
 
   <!-- النواة -->
@@ -537,31 +533,31 @@
   <!-- الواجهات -->
   <script src="js/ui/start-screen.js?v=20270101a"></script>
   <script src="js/ui/teacher-panel.js?v=20270101d"></script>
-  <script src="js/ui/library-screen.js?v=20270101d"></script>
+  <script src="js/ui/library-screen.js?v=20270101o"></script>
   <script src="js/ui/ceremony-screen.js?v=20261230x"></script>
-  <script src="js/ui/games-screen.js?v=20270101k"></script>
+  <script src="js/ui/games-screen.js?v=20270101o"></script>
 
   <!-- أدوات التحديات والألعاب 3D -->
   <script src="js/games/challenge-utils.js"></script>
   <script src="js/games/games-remote.js?v=20270101k"></script>
-  <script src="js/games/listen-choose-letter-3d.js?v=20270101c"></script>
-  <script src="js/games/quran-train-3d.js?v=20270101n"></script>
+  <script src="js/games/listen-choose-letter-3d.js?v=20270101o"></script>
+  <script src="js/games/quran-train-3d.js?v=20270101o"></script>
 
   <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
-  <script src="js/whiteboard/wb-i18n.js?v=20261231b"></script>
+  <script src="js/whiteboard/wb-i18n.js?v=20270101o"></script>
   <script src="js/whiteboard/wb-storage.js"></script>
   <script src="js/whiteboard/wb-smart-draw.js"></script>
   <script src="js/whiteboard/wb-pens.js"></script>
   <script src="js/whiteboard/wb-export.js"></script>
-  <script src="js/whiteboard/wb-objects.js"></script>
+  <script src="js/whiteboard/wb-objects.js?v=20270101o"></script>
   <script src="js/whiteboard/wb-wheel.js"></script>
   <script src="js/whiteboard/wb-rewards.js?v=20261231d"></script>
   <script src="js/whiteboard/wb-math.js?v=20261231c"></script>
-  <script src="js/whiteboard/wb-math-master.js?v=20261231b"></script>
+  <script src="js/whiteboard/wb-math-master.js?v=20270101o"></script>
   <script src="js/whiteboard/wb-camera.js"></script>
   <script src="js/whiteboard/wb-canvas.js?v=20261231d"></script>
-  <script src="js/whiteboard/wb-app.js?v=20261231b"></script>
+  <script src="js/whiteboard/wb-app.js?v=20270101o"></script>
 
-  <script src="js/main.js?v=20270101n"></script>
+  <script src="js/main.js?v=20270101o"></script>
 </body>
 </html>

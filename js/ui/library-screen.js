@@ -230,8 +230,7 @@
             <!-- Sidebar Table of Contents -->
             <aside id="lib-sidebar" class="lib-sidebar" aria-label="فهرس الكتاب">
               <div class="lib-sidebar-head">
-                <div class="lib-sidebar-head-row">
-                  <h2 class="lib-sidebar-title">📑 الفهرس الجانبي</h2>
+                <div class="lib-sidebar-head-row" style="justify-content:flex-end;">
                   <span id="lib-sidebar-admin-slot"></span>
                 </div>
                 <input type="search" id="lib-toc-filter-inp" class="lib-toc-filter" placeholder="ابحث في السور أو العناوين..." />

@@ -2525,14 +2525,10 @@
 
     mount.innerHTML = `
       <div class="lcl-root qt-root" dir="rtl">
-        <div class="lcl-header">
-          <div>
-            <h2 class="lcl-title">🚂 قطار الآيات — رحلة الاستماع 3D</h2>
-            <p class="lcl-subtitle">محطة قطار ثلاثية الأبعاد تفاعلية لمراجعة الآيات القرآنية بالاستماع النقي والترتيب، بتصميم القطار الكرتوني والأطفال ثلاثي الأبعاد</p>
-          </div>
+        <div class="lcl-header" style="justify-content:flex-end;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="qt-setup-preview-btn" class="lcl-small-btn" style="background:#e0f2fe;border-color:#0ea5e9;color:#0369a1;font-weight:900;">
-              ${_previewOpen ? '🔽 إخفاء معاينة 3D' : '👁️ معاينة القطار والمحطة 3D'}
+              ${_previewOpen ? '🔽 إخفاء المعاينة' : '👁️ معاينة القطار والمحطة'}
             </button>
             <button type="button" id="qt-setup-sound-btn" class="lcl-small-btn">
               ${_cfg.soundEnabled ? '🔊 الصوت مفعّل' : '🔇 الصوت مكتوم'}
@@ -2541,32 +2537,17 @@
           </div>
         </div>
 
-        <!-- لوحة المعاينة الحية ثلاثية الأبعاد قبل البدء -->
+        <!-- لوحة المعاينة الحية قبل البدء -->
         <div id="qt-preview-stage-wrap" class="qt-preview-box ${_previewOpen ? '' : 'hidden'}">
           <div class="qt-preview-head">
-            <strong>🎬 معاينة حية للمحطة والقطار والشخصيات 3D قبل البدء</strong>
+            <strong>🎬 معاينة حية للمحطة والقطار والشخصيات قبل البدء</strong>
             <span>يتحدث القطار والشخصيات فوراً حسب اختياراتكِ أدناه</span>
           </div>
           <canvas id="qt-preview-canvas"></canvas>
         </div>
 
         <div class="lcl-setup-card qt-setup-card">
-          <!-- اختيار وضع اللعب (الاثنان المطلوبان) -->
-          <div class="lcl-field">
-            <label class="lcl-label">🎯 اختر وضع اللعبة:</label>
-            <div class="qt-mode-grid">
-              <button type="button" class="qt-mode-card ${_cfg.gameMode === 'order' ? 'is-active' : ''}" data-qt-mode="order">
-                <strong>🚂 وضع ترتيب الآيات (بالتسلسل)</strong>
-                <span>يركب المسافرون القطار بالترتيب الصحيح للآيات من البداية إلى النهاية</span>
-              </button>
-              <button type="button" class="qt-mode-card ${_cfg.gameMode === 'random' ? 'is-active' : ''}" data-qt-mode="random">
-                <strong>🎲 وضع الاستماع العشوائي</strong>
-                <span>يسمع الطالب آية عشوائية من النطاق المحدد ويختار المسافر المطابق لها</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- اختيار السورة ونطاق الآيات وعدد المشاركين -->
+          <!-- اختيار السورة ونطاق الآيات ووضع اللعب -->
           <div class="lcl-setup-row">
             <div class="lcl-field">
               <label class="lcl-label" for="qt-surah-select">📖 السورة القرآنية:</label>
@@ -2583,15 +2564,12 @@
               <input id="qt-to-ayah" type="number" min="${_cfg.fromAyah}" max="${maxAyah}" value="${_cfg.toAyah}" class="lcl-num-input" />
             </div>
             <div class="lcl-field">
-              <span class="lcl-label">👥 عدد الأشخاص على الرصيف:</span>
-              <div id="qt-pass-count-badge" class="qt-info-strip" style="margin:0;padding:10px 12px;text-align:center;">
-                <strong>${activeCount}</strong> ${activeCount <= 10 ? (activeCount === 1 ? 'شخص' : 'أشخاص') : 'شخصاً'} (مطابق لعدد الآيات)
-              </div>
+              <label class="lcl-label" for="qt-mode-select">🎯 وضع اللعبة:</label>
+              <select id="qt-mode-select" class="lcl-select">
+                <option value="order" ${_cfg.gameMode === 'order' ? 'selected' : ''}>🚂 ترتيب الآيات (بالتسلسل)</option>
+                <option value="random" ${_cfg.gameMode === 'random' ? 'selected' : ''}>🎲 الاستماع العشوائي</option>
+              </select>
             </div>
-          </div>
-
-          <div class="qt-info-strip">
-            📌 يتحدد عدد الأشخاص على الرصيف تلقائياً مطابقاً لعدد الآيات التي حددتها المعلمة (<strong>${activeCount}</strong> مسافر للآيات من ${esc(_cfg.fromAyah)} إلى ${esc(_cfg.toAyah)}) بالتلاوة الموثقة دون كشف الإجابة مسبقاً.
           </div>
 
           <!-- اختيار الرواية والقارئ + موسيقى خلفية اختيارية -->
@@ -2616,45 +2594,9 @@
             </div>
           </div>
 
-          <!-- اختيار تصميم القطار ثلاثي الأبعاد -->
-          <div class="lcl-field">
-            <label class="lcl-label">🚆 اختيار تصميم القطار والعربات 3D:</label>
-            <div class="qt-cards-grid">
-              ${Object.values(TRAIN_DESIGNS).map((td) => `
-                <button type="button" class="qt-design-card ${_cfg.trainDesign === td.id ? 'is-active' : ''}" data-qt-train="${td.id}">
-                  <div class="qt-design-thumb">
-                    ${td.previewImg
-                      ? `<img src="${td.previewImg}" alt="${esc(td.name)}" style="height:44px;width:44px;object-fit:cover;border-radius:10px;" />`
-                      : `<span class="qt-swatch-dots"><i style="background:#${td.boiler.toString(16).padStart(6,'0')}"></i><i style="background:#${td.cab.toString(16).padStart(6,'0')}"></i><i style="background:#${td.roof.toString(16).padStart(6,'0')}"></i></span>`}
-                  </div>
-                  <div>
-                    <strong>${esc(td.name)}</strong>
-                    <span>${esc(td.desc)}</span>
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- اختيار شكل الأشخاص الواقفين على الرصيف -->
-          <div class="lcl-field">
-            <label class="lcl-label">👧👦 اختيار شكل الشخصيات الكرتونية على الرصيف:</label>
-            <div class="qt-cards-grid">
-              ${Object.values(CHAR_STYLES).map((cs) => `
-                <button type="button" class="qt-design-card ${_cfg.charStyle === cs.id ? 'is-active' : ''}" data-qt-char="${cs.id}">
-                  <span style="font-size:1.7rem;">${cs.id === 'kids' ? '👦👧' : cs.id === 'academy' ? '🧕🧢' : '🎒👒'}</span>
-                  <div>
-                    <strong>${esc(cs.name)}</strong>
-                    <span>${esc(cs.desc)}</span>
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
           <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;padding-top:6px;">
             <button type="button" id="qt-start-btn" class="btn-3d" style="padding:14px 36px;font-size:1.15rem;background:linear-gradient(180deg,#ff3d94,#db1d74);box-shadow:0 7px 0 #9d174d;color:#fff;">
-              ${stuMode ? '🚂 ابدأ رحلة قطار الآيات!' : '🚂 ابدأ لعبة قطار الآيات 3D'}
+              ${stuMode ? '🚂 ابدأ رحلة قطار الآيات!' : '🚂 ابدأ لعبة قطار الآيات'}
             </button>
           </div>
         </div>
@@ -2707,15 +2649,10 @@
       renderSetupView(mount);
     };
 
-    mount.querySelectorAll('[data-qt-mode]').forEach((btn) => {
-      btn.onclick = () => { _cfg.gameMode = btn.dataset.qtMode; commitCfg(true); };
-    });
-    mount.querySelectorAll('[data-qt-train]').forEach((btn) => {
-      btn.onclick = () => { _cfg.trainDesign = btn.dataset.qtTrain; commitCfg(true); };
-    });
-    mount.querySelectorAll('[data-qt-char]').forEach((btn) => {
-      btn.onclick = () => { _cfg.charStyle = btn.dataset.qtChar; commitCfg(true); };
-    });
+    const modeSel = document.getElementById('qt-mode-select');
+    if (modeSel) {
+      modeSel.onchange = (e) => { _cfg.gameMode = e.target.value; commitCfg(true); };
+    }
 
     document.getElementById('qt-surah-select').onchange = (e) => {
       _cfg.surahNum = Number(e.target.value) || 1;
@@ -2766,7 +2703,7 @@
         <div class="lcl-header">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <button type="button" id="qt-back-setup-btn" class="lcl-small-btn">⚙️ إعدادات المعلم</button>
-            <h2 class="lcl-title" style="font-size:1.22rem;">🚂 قطار الآيات 3D — ${esc(sMeta.name)} (${_cfg.gameMode === 'order' ? 'وضع الترتيب' : 'استماع عشوائي'})</h2>
+            <h2 class="lcl-title" style="font-size:1.22rem;">🚂 قطار الآيات — ${esc(sMeta.name)} (${_cfg.gameMode === 'order' ? 'وضع الترتيب' : 'استماع عشوائي'})</h2>
           </div>
           <div class="lcl-hud-stats">
             <span id="qt-hud-step" class="lcl-stat-badge">الآية ${Math.min(_stepIdx + 1, totalQ)} من ${totalQ}</span>

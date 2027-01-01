@@ -1352,11 +1352,7 @@
 
     mount.innerHTML = `
       <div class="lcl-root" dir="rtl">
-        <div class="lcl-header">
-          <div>
-            <h2 class="lcl-title">🚗 مغامرة سيارة الحروف 3D 🌳</h2>
-            <p class="lcl-subtitle">اسمع صوت الحرف وقُد السيارة الكرتونية لتعبر من تحت البوابة الصحيحة في شارع المغامرات!</p>
-          </div>
+        <div class="lcl-header" style="justify-content:flex-end;">
           <button type="button" id="lcl-setup-sound-btn" class="lcl-small-btn" style="padding:8px 14px;font-size:0.9rem;">
             ${_cfg.soundEnabled ? '🔊 الصوت مفعّل' : '🔇 الصوت مكتوم'}
           </button>
@@ -1505,7 +1501,7 @@
       <div class="lcl-root" dir="rtl">
         <div class="lcl-header">
           <div>
-            <h2 class="lcl-title">🚗 مغامرة سيارة الحروف 3D 🌳</h2>
+            <h2 class="lcl-title">🚗 مغامرة سيارة الحروف 🌳</h2>
           </div>
           <div class="lcl-hud-stats">
             <span id="lcl-hud-q" class="lcl-stat-badge">السؤال ${_qIdx + 1} من ${_cfg.questionCount}</span>

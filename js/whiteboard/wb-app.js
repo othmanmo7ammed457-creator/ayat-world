@@ -105,7 +105,6 @@
 
     const setText = (id, text) => { const n = document.getElementById(id); if (n) n.textContent = text; };
     setText('wb-title-heading', t('title'));
-    setText('wb-subtitle-text', t('subtitle'));
     setText('wb-lang-btn', t('langBtn'));
     setText('wb-top-calc-btn', t('topCalcBtn'));
     setText('wb-undo-btn', t('undo'));
