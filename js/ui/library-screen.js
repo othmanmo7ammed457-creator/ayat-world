@@ -941,68 +941,322 @@
     // Removed standalone text Mushaf ribbon above uploaded PDF per user request; highlight renders directly on PDF canvas.
   }
 
+  let _hlMeasureCtx = null;
+  function getHlMeasureCtx(fontPx) {
+    if (!_hlMeasureCtx) {
+      const c = document.createElement('canvas');
+      _hlMeasureCtx = c.getContext('2d');
+    }
+    _hlMeasureCtx.font = `${Math.max(10, Math.round(fontPx || 16))}px "Amiri", "Traditional Arabic", "Simplified Arabic", "Tahoma", sans-serif`;
+    return _hlMeasureCtx;
+  }
+
+  function measureSubFractions(str, startIdx, endIdx, fontPx) {
+    const len = str.length;
+    if (startIdx <= 0 && endIdx >= len) return [0, 1];
+    const mCtx = getHlMeasureCtx(fontPx);
+    const totalW = mCtx ? mCtx.measureText(str).width : 0;
+    if (totalW > 0.2) {
+      const w0 = mCtx.measureText(str.slice(0, startIdx)).width;
+      const w1 = mCtx.measureText(str.slice(0, endIdx)).width;
+      return [
+        Math.max(0, Math.min(1, w0 / totalW)),
+        Math.max(0, Math.min(1, w1 / totalW))
+      ];
+    }
+    const baseWeight = (s) => s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').length;
+    const totB = Math.max(1, baseWeight(str));
+    return [
+      Math.max(0, Math.min(1, baseWeight(str.slice(0, startIdx)) / totB)),
+      Math.max(0, Math.min(1, baseWeight(str.slice(0, endIdx)) / totB))
+    ];
+  }
+
+  function normArSkeleton(str) {
+    return String(str || '').replace(/ا/g, '');
+  }
+
+  function ayahTokensEquiv(pageNorm, targetNorm) {
+    if (!pageNorm || !targetNorm) return 0;
+    if (pageNorm === targetNorm) return 4;
+    if (pageNorm.length >= 4 && targetNorm.length >= 4) {
+      const skP = normArSkeleton(pageNorm);
+      const skT = normArSkeleton(targetNorm);
+      if (skP.length >= 2 && skP === skT) return 3;
+    }
+    return 0;
+  }
+
+  function extractLineSortedItems(items, vp) {
+    const rawMapped = [];
+    for (const it of items) {
+      const raw = String((it && it.str) || '');
+      if (!raw.trim()) continue;
+      const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
+      const h = Math.max(10, Math.hypot(tx[2], tx[3]) || ((it.height || 14) * vp.scale));
+      let w = (it.width && Math.abs(it.width) > 0) ? Math.abs(it.width) * vp.scale : 0;
+      if (w <= 0.5) {
+        const mc = getHlMeasureCtx(h);
+        w = mc ? Math.max(2, mc.measureText(raw).width) : Math.max(2, raw.length * h * 0.45);
+      }
+      const xLeft = tx[4];
+      const yTop = tx[5] - h * 0.84;
+      const hBox = h * 1.08;
+      rawMapped.push({
+        raw,
+        dir: String(it.dir || ''),
+        xLeft,
+        xRight: xLeft + w,
+        w,
+        yTop,
+        h,
+        hBox,
+        midY: tx[5] - h * 0.3
+      });
+    }
+
+    const lines = [];
+    rawMapped.forEach((item) => {
+      let line = lines.find((ln) => Math.abs(ln.midY - item.midY) < Math.max(item.h, ln.h) * 0.55);
+      if (!line) {
+        line = { midY: item.midY, h: item.h, items: [] };
+        lines.push(line);
+      }
+      line.items.push(item);
+    });
+    lines.sort((a, b) => a.midY - b.midY);
+    lines.forEach((ln) => {
+      // Visual Arabic reading order: Right-to-Left (largest xRight first)
+      ln.items.sort((a, b) => b.xRight - a.xRight);
+    });
+    return lines;
+  }
+
+  function buildPageWordStream(lines, reverseGlyphOrder) {
+    const tokens = [];
+    // Matches contiguous word clusters while cleanly excluding spaces, digits, and Quranic ayah ornaments
+    const wordRe = /[^\s﴿﴾۝۞،؛؟«»()\[\]{}0-9\u0660-\u0669\u06F0-\u06F9]+/g;
+
+    lines.forEach((ln, lineIdx) => {
+      ln.items.forEach((item) => {
+        const raw = item.raw;
+        const scanStr = reverseGlyphOrder ? raw.split('').reverse().join('') : raw;
+        const isLtrNonArabic = item.dir === 'ltr' && !/[\u0600-\u06FF]/.test(scanStr);
+        let m;
+        wordRe.lastIndex = 0;
+        while ((m = wordRe.exec(scanStr)) !== null) {
+          const piece = m[0];
+          const nm = normArText(piece);
+          if (!nm) continue;
+
+          const startC = m.index;
+          const endC = startC + piece.length;
+          let xLeft;
+          let xRight;
+
+          if (reverseGlyphOrder) {
+            const vis0 = raw.length - endC;
+            const vis1 = raw.length - startC;
+            const [f0, f1] = measureSubFractions(raw, vis0, vis1, item.h);
+            xLeft = item.xLeft + f0 * item.w;
+            xRight = item.xLeft + f1 * item.w;
+          } else {
+            const [f0, f1] = measureSubFractions(scanStr, startC, endC, item.h);
+            if (isLtrNonArabic) {
+              xLeft = item.xLeft + f0 * item.w;
+              xRight = item.xLeft + f1 * item.w;
+            } else {
+              // Logical RTL Arabic string inside PDF box: index 0 sits at xRight -> advances left toward xLeft
+              xRight = item.xLeft + (1 - f0) * item.w;
+              xLeft = item.xLeft + (1 - f1) * item.w;
+            }
+          }
+
+          tokens.push({
+            norm: nm,
+            lineIdx,
+            midY: item.midY,
+            yTop: item.yTop,
+            hBox: item.hBox,
+            xLeft: Math.min(xLeft, xRight),
+            xRight: Math.max(xLeft, xRight)
+          });
+        }
+      });
+    });
+    return tokens;
+  }
+
+  function findBestOrderedSpan(pageTokens, ayahWords, expectedRelPos) {
+    const L = ayahWords.length;
+    if (!L || !pageTokens.length) return null;
+    const candidates = [];
+
+    for (let s = 0; s < pageTokens.length; s++) {
+      // Strict start anchor: first letter/word of the Ayah MUST match at index s (never start before!)
+      let pCursor = s;
+      let aCursor = 0;
+      let score = 0;
+      let matched = 0;
+
+      const eqStart = ayahTokensEquiv(pageTokens[s].norm, ayahWords[0]);
+      if (eqStart > 0) {
+        score += eqStart + 2;
+        matched = 1;
+        aCursor = 1;
+      } else if (L >= 2 && s + 1 < pageTokens.length && ayahTokensEquiv(pageTokens[s].norm + pageTokens[s + 1].norm, ayahWords[0]) > 0) {
+        score += 5;
+        matched = 1;
+        aCursor = 1;
+        pCursor = s + 1;
+      } else if (L >= 2 && ayahTokensEquiv(pageTokens[s].norm, ayahWords[0] + ayahWords[1]) > 0) {
+        score += 6;
+        matched = 2;
+        aCursor = 2;
+      } else {
+        continue;
+      }
+
+      if (L === 1 || aCursor >= L) {
+        candidates.push({ s, e: pCursor, score, ratio: 1 });
+        continue;
+      }
+
+      let endIdx = -1;
+      let pSkipBudget = 1;
+      let aSkipBudget = L >= 5 ? 1 : 0;
+      const maxSearchP = Math.min(pageTokens.length - 1, s + L + 3);
+
+      for (let p = pCursor + 1; p <= maxSearchP && aCursor < L; p++) {
+        const ptNorm = pageTokens[p].norm;
+        const eq = ayahTokensEquiv(ptNorm, ayahWords[aCursor]);
+        if (eq > 0) {
+          score += eq;
+          matched += 1;
+          endIdx = p;
+          aCursor += 1;
+          if (aCursor >= L) break;
+          continue;
+        }
+        // Handle split token inside PDF ("ال" + "حمد")
+        if (p + 1 <= maxSearchP && ayahTokensEquiv(ptNorm + pageTokens[p + 1].norm, ayahWords[aCursor]) > 0) {
+          score += 3;
+          matched += 1;
+          endIdx = p + 1;
+          p += 1;
+          aCursor += 1;
+          if (aCursor >= L) break;
+          continue;
+        }
+        // Handle glued token in PDF ("بسمالله")
+        if (aCursor + 1 < L && ayahTokensEquiv(ptNorm, ayahWords[aCursor] + ayahWords[aCursor + 1]) > 0) {
+          score += 5;
+          matched += 2;
+          endIdx = p;
+          aCursor += 2;
+          if (aCursor >= L) break;
+          continue;
+        }
+        // Tolerate 1 middle variation without ever skipping the FINAL word of the Ayah!
+        if (aCursor < L - 1 && aSkipBudget > 0 && aCursor + 1 < L && ayahTokensEquiv(ptNorm, ayahWords[aCursor + 1]) > 0) {
+          aSkipBudget -= 1;
+          matched += 1;
+          score += 2;
+          endIdx = p;
+          aCursor += 2;
+          if (aCursor >= L) break;
+          continue;
+        }
+        if (pSkipBudget > 0) {
+          pSkipBudget -= 1;
+          continue;
+        }
+        break;
+      }
+
+      if (aCursor >= L && endIdx >= s) {
+        const ratio = matched / L;
+        if (ratio >= 0.78) {
+          candidates.push({ s, e: endIdx, score, ratio });
+        }
+      }
+    }
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const distA = Math.abs((a.s / Math.max(1, pageTokens.length)) - expectedRelPos);
+      const distB = Math.abs((b.s / Math.max(1, pageTokens.length)) - expectedRelPos);
+      return distA - distB;
+    });
+    return candidates[0];
+  }
+
   function paintTranslucentAyahRows(ctx, rows, isActive) {
-    ctx.fillStyle = isActive ? 'rgba(137, 207, 240, 0.17)' : 'rgba(186, 230, 253, 0.08)';
+    ctx.fillStyle = isActive ? 'rgba(137, 207, 240, 0.20)' : 'rgba(186, 230, 253, 0.08)';
     ctx.strokeStyle = isActive ? 'rgba(56, 189, 248, 0.34)' : 'rgba(56, 189, 248, 0.16)';
-    ctx.lineWidth = isActive ? 1.2 : 0.8;
+    ctx.lineWidth = isActive ? 1.15 : 0.8;
     for (const row of rows) {
+      // Exact 0px horizontal overshoot so highlight starts strictly on the 1st letter and stops on the last letter
+      const rx = Math.round(row.x);
+      const rw = Math.max(2, Math.round(row.x + row.w) - rx);
+      const ry = Math.round(row.y - 1);
+      const rh = Math.max(8, Math.round(row.h + 2));
+      const rad = Math.min(5, Math.floor(rh * 0.18));
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(row.x - 4, row.y - 2, row.w + 8, row.h + 4, 8);
-      else ctx.rect(row.x - 4, row.y - 2, row.w + 8, row.h + 4);
+      if (ctx.roundRect) ctx.roundRect(rx, ry, rw, rh, rad);
+      else ctx.rect(rx, ry, rw, rh);
       ctx.fill();
       ctx.stroke();
     }
   }
 
-  function findAyahRowsInTextItems(items, vp, ayahText) {
-    const words = buildAyahMatchTokens(ayahText);
-    if (words.length < 2 || !Array.isArray(items) || !items.length) return null;
-    const revWords = words.map((w) => w.split('').reverse().join(''));
-    const mapped = items.map((it) => {
-      const tx = global.pdfjsLib.Util.transform(vp.transform, it.transform);
-      const h = Math.max(14, Math.hypot(tx[2], tx[3]) || ((it.height || 14) * vp.scale));
-      const w = Math.max(18, (it.width || 24) * vp.scale);
-      const nm = normArText(it.str || '');
-      return { norm: nm, revNorm: nm.split('').reverse().join(''), x: tx[4], y: tx[5] - h * 0.85, w, h };
-    });
+  function findAyahRowsInTextItems(items, vp, ayahText, hint) {
+    const words = normArText(ayahText).split(' ').filter((w) => w.length >= 1 && !/^\d+$/.test(w));
+    if (!words.length || !Array.isArray(items) || !items.length) return null;
 
-    let bestScore = 0;
-    let bestSpan = null;
-    const winLen = Math.min(mapped.length, Math.max(words.length + 6, Math.round(words.length * 1.9)));
-    for (let i = 0; i < mapped.length; i++) {
-      const nm0 = mapped[i].norm;
-      if (!nm0) continue;
-      const headMatch = words.some((w) => nm0.includes(w) || w.includes(nm0)) || revWords.some((rw) => nm0.includes(rw) || rw.includes(nm0));
-      if (!headMatch) continue;
-      let score = 0;
-      let endIdx = i;
-      for (let j = i; j < Math.min(mapped.length, i + winLen); j++) {
-        const nm = mapped[j].norm;
-        if (!nm) continue;
-        if (words.some((w) => nm.includes(w) || w.includes(nm)) || revWords.some((rw) => nm.includes(rw) || rw.includes(nm))) {
-          score += Math.min(6, nm.length);
-          endIdx = j;
-        }
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        bestSpan = mapped.slice(i, endIdx + 1).filter((it) => it.norm);
+    const lines = extractLineSortedItems(items, vp);
+    const expectedRelPos = hint && Number.isFinite(hint.expectedRelPos) ? hint.expectedRelPos : 0.5;
+
+    const logicalTokens = buildPageWordStream(lines, false);
+    const logicalMatch = findBestOrderedSpan(logicalTokens, words, expectedRelPos);
+
+    let chosenTokens = logicalTokens;
+    let bestSpan = logicalMatch;
+
+    if (!bestSpan) {
+      const reversedTokens = buildPageWordStream(lines, true);
+      const revMatch = findBestOrderedSpan(reversedTokens, words, expectedRelPos);
+      if (revMatch) {
+        chosenTokens = reversedTokens;
+        bestSpan = revMatch;
       }
     }
-    if (!bestSpan || bestSpan.length < 2) return null;
+
+    if (!bestSpan) return null;
+    const matchedSlice = chosenTokens.slice(bestSpan.s, bestSpan.e + 1);
+    if (!matchedSlice.length) return null;
 
     const rows = [];
-    bestSpan.forEach((r) => {
-      const existing = rows.find((row) => Math.abs(row.y - r.y) < r.h * 0.65);
+    matchedSlice.forEach((tok) => {
+      const existing = rows.find((row) => Math.abs(row.midY - tok.midY) < tok.hBox * 0.6);
       if (existing) {
-        const minX = Math.min(existing.x, r.x);
-        const maxX = Math.max(existing.x + existing.w, r.x + r.w);
+        const minX = Math.min(existing.x, tok.xLeft);
+        const maxX = Math.max(existing.x + existing.w, tok.xRight);
         existing.x = minX;
         existing.w = maxX - minX;
-        existing.y = Math.min(existing.y, r.y);
-        existing.h = Math.max(existing.h, r.h);
+        const minY = Math.min(existing.y, tok.yTop);
+        const maxB = Math.max(existing.y + existing.h, tok.yTop + tok.hBox);
+        existing.y = minY;
+        existing.h = maxB - minY;
       } else {
-        rows.push({ ...r });
+        rows.push({
+          x: tok.xLeft,
+          y: tok.yTop,
+          w: Math.max(2, tok.xRight - tok.xLeft),
+          h: tok.hBox,
+          midY: tok.midY
+        });
       }
     });
     return rows;
@@ -1056,50 +1310,6 @@
     const ayahObj = sObj && sObj.ayahs ? sObj.ayahs[_qState.currentAyah - 1] : null;
     if (!ayahObj) return;
 
-    // 1. Exact Unicode/NFKC text-layer highlight directly on the uploaded Mushaf PDF page
-    try {
-      const pt = await getNormalizedPageText(activePageNum);
-      if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
-      if (pt && Array.isArray(pt.items) && pt.items.length > 5) {
-        const page = await _pdfDoc.getPage(activePageNum);
-        if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
-        const vp = page.getViewport({ scale: cssW / Math.max(1, page.getViewport({ scale: 1 }).width) });
-        const fromA = Math.max(1, Number(_qState.fromAyah) || 1);
-        const toA = Math.max(fromA, Number(_qState.toAyah) || fromA);
-        const rangeRowList = [];
-        if (toA > fromA && (toA - fromA) <= 25) {
-          for (let aNum = fromA; aNum <= toA; aNum++) {
-            if (aNum === _qState.currentAyah) continue;
-            const rAyah = sObj.ayahs[aNum - 1];
-            if (!rAyah) continue;
-            const rangeRows = findAyahRowsInTextItems(pt.items, vp, rAyah.t);
-            if (rangeRows && rangeRows.length) rangeRowList.push(rangeRows);
-          }
-        }
-        const activeRows = findAyahRowsInTextItems(pt.items, vp, ayahObj.t);
-        if (activeRows && activeRows.length) {
-          hlCanvas.width = cssW;
-          hlCanvas.height = cssH;
-          hlCanvas.style.width = `${cssW}px`;
-          hlCanvas.style.height = `${cssH}px`;
-          const ctx = hlCanvas.getContext('2d');
-          ctx.clearRect(0, 0, cssW, cssH);
-          for (const rr of rangeRowList) paintTranslucentAyahRows(ctx, rr, false);
-          paintTranslucentAyahRows(ctx, activeRows, true);
-          return;
-        }
-      }
-    } catch (_e) {}
-
-    if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
-    hlCanvas.width = cssW;
-    hlCanvas.height = cssH;
-    hlCanvas.style.width = `${cssW}px`;
-    hlCanvas.style.height = `${cssH}px`;
-    const ctx = hlCanvas.getContext('2d');
-    ctx.clearRect(0, 0, cssW, cssH);
-
-    // 2. Ultra-transparent soft Baby Blue fallback band for scanned-image Mushaf PDFs (zero text label overlaid)
     let totalOnStdPage = 15;
     let idxOnStdPage = 0;
     let hasSurahHeaderTop = _qState.fromAyah === 1 || ayahObj.n === 1;
@@ -1123,19 +1333,81 @@
       }
     } catch (_e) {}
 
+    // 1. Exact first-letter to last-letter match inside searchable PDF text layer
+    try {
+      const pt = await getNormalizedPageText(activePageNum);
+      if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
+      if (pt && Array.isArray(pt.items) && pt.items.length >= 1) {
+        const page = await _pdfDoc.getPage(activePageNum);
+        if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
+        const vp = page.getViewport({ scale: cssW / Math.max(1, page.getViewport({ scale: 1 }).width) });
+        const expectedRelPos = idxOnStdPage / Math.max(1, totalOnStdPage - 1);
+        const activeRows = findAyahRowsInTextItems(pt.items, vp, ayahObj.t, { expectedRelPos });
+        if (activeRows && activeRows.length) {
+          hlCanvas.width = cssW;
+          hlCanvas.height = cssH;
+          hlCanvas.style.width = `${cssW}px`;
+          hlCanvas.style.height = `${cssH}px`;
+          const ctx = hlCanvas.getContext('2d');
+          ctx.clearRect(0, 0, cssW, cssH);
+          paintTranslucentAyahRows(ctx, activeRows, true);
+          return;
+        }
+      }
+    } catch (_e) {}
+
+    if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
+    hlCanvas.width = cssW;
+    hlCanvas.height = cssH;
+    hlCanvas.style.width = `${cssW}px`;
+    hlCanvas.style.height = `${cssH}px`;
+    const ctx = hlCanvas.getContext('2d');
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    // 2. Tight scanned-image Baby Blue highlight clamped cleanly to printed calligraphy bounds
     const marginTop = cssH * (hasSurahHeaderTop ? 0.16 : 0.09);
     const usableH = cssH * (hasSurahHeaderTop ? 0.74 : 0.82);
     const bandH = Math.max(24, Math.min(48, usableH / Math.max(4, totalOnStdPage)));
     const bandY = marginTop + (idxOnStdPage / Math.max(1, totalOnStdPage)) * (usableH - bandH);
-    const bandX = cssW * 0.08;
-    const bandW = cssW * 0.84;
+    let bandX = cssW * 0.08;
+    let bandW = cssW * 0.84;
 
-    ctx.fillStyle = 'rgba(137, 207, 240, 0.17)';
+    try {
+      const sCtx = slotCanvas.getContext('2d');
+      if (sCtx && slotCanvas.width > 40 && slotCanvas.height > 40) {
+        const sxRatio = slotCanvas.width / cssW;
+        const syRatio = slotCanvas.height / cssH;
+        const py0 = Math.max(0, Math.floor(bandY * syRatio));
+        const ph = Math.max(4, Math.min(slotCanvas.height - py0, Math.ceil(bandH * syRatio)));
+        const rowPixels = sCtx.getImageData(0, py0, slotCanvas.width, ph).data;
+        let minCol = slotCanvas.width;
+        let maxCol = -1;
+        for (let x = Math.floor(slotCanvas.width * 0.04); x < Math.floor(slotCanvas.width * 0.96); x += 2) {
+          let darkHits = 0;
+          for (let y = 1; y < ph; y += 2) {
+            const pIdx = (y * slotCanvas.width + x) * 4;
+            if (rowPixels[pIdx + 3] > 60 && (rowPixels[pIdx] * 0.3 + rowPixels[pIdx + 1] * 0.59 + rowPixels[pIdx + 2] * 0.11) < 205) {
+              darkHits += 1;
+            }
+          }
+          if (darkHits >= 1) {
+            if (x < minCol) minCol = x;
+            if (x > maxCol) maxCol = x;
+          }
+        }
+        if (maxCol > minCol + 12) {
+          bandX = Math.max(0, minCol / sxRatio);
+          bandW = Math.min(cssW - bandX, (maxCol - minCol) / sxRatio);
+        }
+      }
+    } catch (_e) {}
+
+    ctx.fillStyle = 'rgba(137, 207, 240, 0.20)';
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bandX, bandY, bandW, bandH, 9);
-    else ctx.rect(bandX, bandY, bandW, bandH);
+    if (ctx.roundRect) ctx.roundRect(Math.round(bandX), Math.round(bandY), Math.max(4, Math.round(bandW)), Math.round(bandH), 6);
+    else ctx.rect(Math.round(bandX), Math.round(bandY), Math.max(4, Math.round(bandW)), Math.round(bandH));
     ctx.fill();
     ctx.stroke();
   }
@@ -2426,6 +2698,7 @@
     openBookReader,
     openMushafWithReciterConfig,
     closeBookReader,
-    getQuranStudioSnapshot: () => ({ ..._qState, zoom: _zoom, currentPage: _currentPage })
+    getQuranStudioSnapshot: () => ({ ..._qState, zoom: _zoom, currentPage: _currentPage }),
+    debugFindAyahRows: (items, vp, ayahText, hint) => findAyahRowsInTextItems(items, vp, ayahText, hint)
   };
 })(window);

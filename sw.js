@@ -4,7 +4,7 @@
    page views avoid hammering origin servers while keeping HTML fresh.
    ========================================================================== */
 const CACHE_PREFIX = 'ayat-world-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v20270101b';
+const CACHE_NAME = CACHE_PREFIX + 'v20270101c';
 
 const CORE_PRECACHE = [
   'vendor/three/three.min.js',
