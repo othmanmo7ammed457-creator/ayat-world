@@ -1521,8 +1521,7 @@
           </div>
 
           <div class="lcl-scene-box">
-            <div class="lcl-prompt-float">
-              <span style="font-weight:900;color:#831843;font-size:0.95rem;">اسمع صوت الحرف ومرّر السيارة من البوابة الصحيحة:</span>
+            <div class="lcl-prompt-float" style="padding:5px 8px;">
               <button type="button" id="lcl-hear-btn" class="btn-3d btn-sm btn-3d--gold" style="padding:7px 15px;font-size:0.95rem;">
                 🔊 اسمع صوت الحرف
               </button>
