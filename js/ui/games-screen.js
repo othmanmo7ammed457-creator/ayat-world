@@ -265,8 +265,8 @@
               <span class="game-circle-3d-shine" aria-hidden="true"></span>
               <span class="game-circle-3d-ring" aria-hidden="true"></span>
               <span class="game-circle-3d-badge">٣D 🚂</span>
-              <span class="game-circle-3d-media">
-                <img src="assets/images/train-toy-ref.jpg?v=20270101h" alt="قطار الآيات 3D" />
+              <span class="game-circle-3d-media game-circle-3d-media--contain">
+                <img src="assets/images/train-full-right.png?v=20270101k" alt="قطار الآيات 3D" />
               </span>
               <span class="game-circle-3d-title">🚂 قطار الآيات 3D</span>
               <span class="game-circle-3d-tag">ابدأ اللعب</span>

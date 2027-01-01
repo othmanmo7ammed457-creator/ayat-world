@@ -1,71 +1,64 @@
 /**
  * Interactive 3D Educational Game: قطار الآيات 3D
- * Faithfully modeled 3D cartoon train + pink/purple flower carriages + 3D kids,
- * where the student recites memorized Quran ayahs aloud themselves and each recited
- * ayah boards a waiting character onto the train until departure.
+ * Exact right-facing cartoon train artwork + back-view children facing toward the train
+ * while waiting to board, boarding one by one as the student recites memorized ayahs aloud.
  */
 (function (global) {
   'use strict';
 
-  const LS_CFG_KEY = 'ayat_quran_train_3d_cfg_v2';
+  const LS_CFG_KEY = 'ayat_quran_train_3d_cfg_v3';
 
-  const TRAIN_PALETTE = {
-    boiler: 0x0ea5e9,
-    boilerBand: 0xfacc15,
-    nose: 0x7c3aed,
-    chimney: 0xef4444,
-    cab: 0x06b6d4,
-    cabRoof: 0xef4444,
-    chassis: 0x8b5cf6,
-    wheelRim: 0x7c3aed,
-    wheelSpoke: 0xf97316,
-    cowcatcher: 0xef4444,
-    carThemes: [
-      { body: 0xff3d94, roof: 0xf43f9b }, // Carriage 1: Vibrant Pink + Pink Roof
-      { body: 0x8b5cf6, roof: 0x7c3aed }, // Carriage 2: Vibrant Purple + Purple Roof
-      { body: 0xff4fa3, roof: 0xec4899 }, // Carriage 3: Rose Pink
-      { body: 0x9333ea, roof: 0x7e22ce }  // Carriage 4: Royal Violet
-    ]
+  const ASSET_VER = '20270101k';
+  const TRAIN_ASSETS = {
+    emptyRight: `assets/images/train-empty-right.png?v=${ASSET_VER}`,
+    fullRight: `assets/images/train-full-right.png?v=${ASSET_VER}`,
+    modPurple: `assets/images/train-car-mod-purple.png?v=${ASSET_VER}`,
+    modPink: `assets/images/train-car-mod-pink.png?v=${ASSET_VER}`
   };
 
-  // Faithfully modeled after the 3 cartoon kids in reference artwork
-  const CHILD_APPEARANCES = [
+  // Exact normalized rects inside train-empty-right.png (1234x739, front pointing RIGHT)
+  const CORE_SEATS = [
+    {
+      role: 'boy_beige_jacket',
+      backImg: `assets/images/train-kid-back-1.png?v=${ASSET_VER}`,
+      seatImg: `assets/images/train-seat-cab.png?v=${ASSET_VER}`,
+      cx: 0.5818,
+      cy: 0.3992,
+      nw: 0.2917,
+      nh: 0.3978,
+      aspectRatio: 243 / 688
+    },
     {
       role: 'girl_pink_bow',
-      skin: 0xfbe0c8,
-      hair: 0x7c3a1a,
-      outfit: 'pink_dress',
-      dressColor: 0xf472b6,
-      bowColor: 0xff4fa3,
-      pants: 0xf472b6,
-      shoes: 0xf472b6,
-      isGirl: true
+      backImg: `assets/images/train-kid-back-2.png?v=${ASSET_VER}`,
+      seatImg: `assets/images/train-seat-pink.png?v=${ASSET_VER}`,
+      cx: 0.3290,
+      cy: 0.4553,
+      nw: 0.2139,
+      nh: 0.3559,
+      aspectRatio: 314 / 675
     },
     {
       role: 'boy_blue_hoodie',
-      skin: 0xf9d8be,
-      hair: 0x6d3518,
-      outfit: 'blue_hoodie',
-      shirt: 0x1d7cf2,
-      pants: 0x1e3a8a,
-      cuff: 0x3b82f6,
-      shoes: 0xffffff,
-      shoeAccent: 0x2563eb,
-      isGirl: false
-    },
-    {
-      role: 'boy_beige_jacket',
-      skin: 0xfce1ca,
-      hair: 0x85431c,
-      outfit: 'beige_jacket',
-      shirt: 0xfacc15,
-      jacket: 0xdcc29e,
-      pants: 0x2563eb,
-      cuff: 0x60a5fa,
-      shoes: 0xffffff,
-      shoeAccent: 0x2563eb,
-      isGirl: false
+      backImg: `assets/images/train-kid-back-3.png?v=${ASSET_VER}`,
+      seatImg: `assets/images/train-seat-purple.png?v=${ASSET_VER}`,
+      cx: 0.1151,
+      cy: 0.4553,
+      nw: 0.2204,
+      nh: 0.3559,
+      aspectRatio: 243 / 678
     }
+  ];
+
+  // Wheel hub centers in normalized coordinates on 1234x739 right-facing train
+  const TRAIN_WHEEL_HUBS = [
+    { nx: 0.068, ny: 0.808, r: 0.32 },
+    { nx: 0.175, ny: 0.818, r: 0.32 },
+    { nx: 0.285, ny: 0.822, r: 0.33 },
+    { nx: 0.396, ny: 0.826, r: 0.33 },
+    { nx: 0.556, ny: 0.818, r: 0.52 },
+    { nx: 0.706, ny: 0.838, r: 0.42 },
+    { nx: 0.805, ny: 0.864, r: 0.31 }
   ];
 
   const SURAH_NAMES_FALLBACK = [
@@ -139,7 +132,7 @@
     return {
       surahNum: 112,
       fromAyah: 1,
-      toAyah: 4,
+      toAyah: 3,
       gameMode: 'order',
       passengerCount: 3,
       soundEnabled: globalSound
@@ -152,7 +145,7 @@
     const surahNum = Math.max(1, Math.min(114, Number(c.surahNum) || def.surahNum));
     const maxA = getSurahAyahMax(surahNum);
     const fromAyah = Math.max(1, Math.min(maxA, Number(c.fromAyah) || 1));
-    const toAyah = Math.max(fromAyah, Math.min(maxA, Number(c.toAyah) || Math.min(maxA, fromAyah + 3)));
+    const toAyah = Math.max(fromAyah, Math.min(maxA, Number(c.toAyah) || Math.min(maxA, fromAyah + 2)));
     const gameMode = c.gameMode === 'random' ? 'random' : 'order';
     const passengerCount = Math.max(2, Math.min(8, Number(c.passengerCount) || 3));
     return {
@@ -191,7 +184,7 @@
   }
 
   /* =========================================================
-     Component State (Student Recites From Memory -> Boards Train)
+     Component State
   ========================================================= */
   let _cfg = loadCfg();
   let _mountId = 'lcl-game-host';
@@ -206,7 +199,7 @@
   let _remoteBound = false;
 
   let _surahObj = null;
-  let _passengers = []; // [{ idx, ayahNumber, ayahText, surahNumber, surahName, platformX, carriageIdx, seatSlot, boarded, appearance }]
+  let _passengers = []; // [{ idx, ayahNumber, ayahText, surahNumber, surahName, platformX, seatSpec, boarded, role, backImg, seatImg }]
   let _targetQueue = [];
   let _stepIdx = 0;
   let _points = 0;
@@ -217,39 +210,33 @@
   let _departTimer = 0;
   let _roundTimers = [];
 
-  // Voice recitation microphone state (100% student-voiced, ZERO screen ayah playback!)
+  // Voice mic detection (Student self-recitation)
   let _micActive = false;
   let _recognition = null;
   let _micCooldownUntil = 0;
   let _micStatusText = '';
 
-  // Sound effects (NO Quran ayah audio played from screen!)
+  // Sound effects ONLY (NO screen Quran ayah audio!)
   let _ctx = null;
   let _masterGain = null;
   let _sfxPlayCount = 0;
   const _sfxCache = {};
 
-  // 3D WebGL Scene State
+  // 3D WebGL Scene Objects
   let _scene3d = null;
   let _rafId = 0;
   let _trainRoot = null;
-  let _locoObj = null;
-  let _carriages = [];
-  let _wheelGroups = [];
-  let _sideRods = [];
-  let _headlightSpot = null;
-  let _headlightLensMat = null;
-  let _smokeEmitterWorldX = -4.2;
+  let _trainBaseLoaded = false;
+  let _wheelSpinOverlay = [];
+  let _seatOverlays = []; // [{ passengerIdx, mesh, popT, loaded }]
   let _smokePuffs = [];
   let _smokeSpawnAcc = 0;
   let _stationEnv = null;
-  let _passengerModels = [];
+  let _passengerModels = []; // [{ idx, group, spriteMesh, ringMat, ring, baseX, baseY, baseZ, shakeT, phaseOffset, loaded }]
   let _starsFx = [];
 
   let _trainX = 0;
   let _trainVel = 0;
-  let _wheelAngle = 0;
-  let _headlightPower = 0.5;
   let _camPosCurrent = null;
   let _camLookCurrent = null;
   let _camTargetMode = 'overview';
@@ -468,7 +455,7 @@
     const stEl = document.getElementById('qt-mic-status');
     if (btn) {
       btn.classList.toggle('is-active', _micActive);
-      btn.textContent = _micActive ? '🎙️ المايك مفتوح (جاري الاستماع)' : '🎤 فتح مايك التسميع';
+      btn.textContent = _micActive ? '🎙️ المايك مفتوح' : '🎤 مايك التسميع';
     }
     if (stEl) {
       stEl.textContent = _micStatusText || (_micActive ? '🎙️ استمع لتسميع الطالب...' : '');
@@ -499,7 +486,7 @@
     }
     const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
     if (!SR) {
-      _micStatusText = 'اضغطي على زر «تم التسميع» بعد قراءة الطالب للآية';
+      _micStatusText = 'اضغط على زر «تم التسميع»';
       updateMicUi();
       return;
     }
@@ -510,7 +497,7 @@
       rec.interimResults = true;
       _recognition = rec;
       _micActive = true;
-      _micStatusText = '🎙️ جاهز — ليقرأ الطالب الآية بصوته الآن';
+      _micStatusText = '🎙️ جاهز لتسميع الطالب...';
       updateMicUi();
 
       rec.onresult = (ev) => {
@@ -521,21 +508,21 @@
         if (!res || !res[0]) return;
         const spokenNorm = normalizeArabic(res[0].transcript || '');
         if (!spokenNorm) return;
-        _micStatusText = `🗣️ «${spokenNorm.slice(0, 42)}»`;
+        _micStatusText = `🗣️ «${spokenNorm.slice(0, 40)}»`;
         updateMicUi();
 
         const targetP = getNextTargetPassenger();
         if (!targetP) return;
         if ((res.isFinal && spokenNorm.split(' ').length >= 2) || isTranscriptMatchingAyah(spokenNorm, targetP.ayahText)) {
-          _micCooldownUntil = now + 2300;
-          _micStatusText = '✅ أحسنت! تم تسميع الآية';
+          _micCooldownUntil = now + 2200;
+          _micStatusText = '✅ أحسنت!';
           updateMicUi();
           boardPassengerIndex(targetP.idx);
         }
       };
 
       rec.onerror = () => {
-        _micStatusText = 'يمكنك الضغط على «تم التسميع» مباشرة مع الطالب';
+        _micStatusText = 'اضغط على «تم التسميع»';
         _micActive = false;
         _recognition = null;
         updateMicUi();
@@ -550,33 +537,33 @@
       rec.start();
     } catch (_e) {
       _micActive = false;
-      _micStatusText = 'اضغطي على زر «تم التسميع» مع الطالب';
+      _micStatusText = 'اضغط على «تم التسميع»';
       updateMicUi();
     }
   }
 
   /* =========================================================
-     3D Textures & Pixar Toy Builders (Faithful to Pictures!)
+     3D Textures & Environment Helpers
   ========================================================= */
   function createSignboardTexture(T, titleText) {
     const cv = document.createElement('canvas');
     cv.width = 960;
-    cv.height = 210;
+    cv.height = 190;
     const g = cv.getContext('2d');
 
-    const grad = g.createLinearGradient(0, 0, 960, 210);
+    const grad = g.createLinearGradient(0, 0, 960, 190);
     grad.addColorStop(0, '#ff3d94');
     grad.addColorStop(0.5, '#0ea5e9');
     grad.addColorStop(1, '#8b5cf6');
     g.fillStyle = grad;
-    g.fillRect(0, 0, 960, 210);
+    g.fillRect(0, 0, 960, 190);
 
     g.fillStyle = '#ffffff';
     g.strokeStyle = '#fbbf24';
     g.lineWidth = 12;
     g.beginPath();
-    if (g.roundRect) g.roundRect(16, 16, 928, 178, 34);
-    else g.rect(16, 16, 928, 178);
+    if (g.roundRect) g.roundRect(14, 14, 932, 162, 32);
+    else g.rect(14, 14, 932, 162);
     g.fill();
     g.stroke();
 
@@ -584,8 +571,8 @@
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#831843';
-    g.font = '900 72px "Cairo", "Amiri", "Tahoma", sans-serif';
-    g.fillText(titleText, 480, 108);
+    g.font = '900 70px "Cairo", "Amiri", "Tahoma", sans-serif';
+    g.fillText(titleText, 480, 96);
 
     const tex = new T.CanvasTexture(cv);
     tex.encoding = T.sRGBEncoding || 3001;
@@ -618,600 +605,17 @@
     return tex;
   }
 
-  function buildCartoonWheel(T, radius, thickness, tireHex, spokeHex, hubHex) {
-    const grp = new T.Group();
-    const tireMat = new T.MeshStandardMaterial({ color: tireHex, roughness: 0.34, metalness: 0.05 });
-    const spokeMat = new T.MeshStandardMaterial({ color: spokeHex, roughness: 0.32 });
-    const hubMat = new T.MeshStandardMaterial({ color: hubHex, roughness: 0.25, metalness: 0.14 });
-
-    // Outer smooth purple tire
-    const tire = new T.Mesh(new T.CylinderGeometry(radius, radius, thickness, 26), tireMat);
-    tire.rotation.x = Math.PI / 2;
-    tire.castShadow = true;
-
-    // Bright orange spoked center disc
-    const inner = new T.Mesh(new T.CylinderGeometry(radius * 0.72, radius * 0.72, thickness + 0.02, 22), spokeMat);
-    inner.rotation.x = Math.PI / 2;
-    grp.add(tire, inner);
-
-    for (let s = 0; s < 3; s++) {
-      const bar = new T.Mesh(new T.BoxGeometry(radius * 1.42, radius * 0.12, thickness + 0.04), tireMat);
-      bar.rotation.z = (s * Math.PI) / 3;
-      grp.add(bar);
-    }
-
-    const hub = new T.Mesh(new T.CylinderGeometry(radius * 0.28, radius * 0.28, thickness + 0.08, 16), hubMat);
-    hub.rotation.x = Math.PI / 2;
-    grp.add(hub);
-    return grp;
+  function loadSpriteTexture(T, url, onReady) {
+    const loader = new T.TextureLoader();
+    const tex = loader.load(url, () => {
+      if (typeof onReady === 'function') onReady(tex);
+    });
+    tex.encoding = T.sRGBEncoding || 3001;
+    return tex;
   }
 
-  // Embossed 3D Yellow Daisy Flower with Pink Center (matches carriages & skirt flowers!)
-  function buildYellowDaisyFlower3D(T, scale, petalHex, centerHex) {
-    const fg = new T.Group();
-    const petalMat = new T.MeshStandardMaterial({ color: petalHex || 0xfde047, roughness: 0.26 });
-    const centerMat = new T.MeshStandardMaterial({ color: centerHex || 0xf472b6, roughness: 0.28 });
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const petal = new T.Mesh(new T.SphereGeometry(0.11, 10, 8), petalMat);
-      petal.scale.set(1, 1, 0.52);
-      petal.position.set(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0);
-      fg.add(petal);
-    }
-    const core = new T.Mesh(new T.SphereGeometry(0.105, 12, 10), centerMat);
-    core.scale.set(1, 1, 0.6);
-    core.position.z = 0.03;
-    fg.add(core);
-    if (scale) fg.scale.setScalar(scale);
-    return fg;
-  }
-
-  /* =========================================================
-     Faithful 3D Locomotive (Matches Reference Toy Image!)
-  ========================================================= */
-  function buildLocomotive(T) {
-    const d = TRAIN_PALETTE;
-    const root = new T.Group();
-    const wheels = [];
-    const crankRods = [];
-
-    const matBoiler = new T.MeshStandardMaterial({ color: d.boiler, roughness: 0.26, metalness: 0.06 });
-    const matBand = new T.MeshStandardMaterial({ color: d.boilerBand, roughness: 0.25, metalness: 0.12 });
-    const matNose = new T.MeshStandardMaterial({ color: d.nose, roughness: 0.28 });
-    const matChimney = new T.MeshStandardMaterial({ color: d.chimney, roughness: 0.28 });
-    const matCab = new T.MeshStandardMaterial({ color: d.cab, roughness: 0.28 });
-    const matRoof = new T.MeshStandardMaterial({ color: d.cabRoof, roughness: 0.28 });
-    const matChassis = new T.MeshStandardMaterial({ color: d.chassis, roughness: 0.32 });
-    const matCow = new T.MeshStandardMaterial({ color: d.cowcatcher, roughness: 0.34 });
-    const matDark = new T.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
-
-    // Purple rounded chassis rail deck
-    const baseDeck = new T.Mesh(new T.BoxGeometry(4.48, 0.36, 1.98), matChassis);
-    baseDeck.position.set(0.12, 0.68, 0);
-    baseDeck.castShadow = true;
-    baseDeck.receiveShadow = true;
-    root.add(baseDeck);
-
-    // Front red slatted cowcatcher grille at -X
-    const cowBody = new T.Mesh(new T.ConeGeometry(0.96, 0.94, 4), matCow);
-    cowBody.rotation.set(0, Math.PI / 4, Math.PI / 2.2);
-    cowBody.scale.set(0.68, 0.96, 1.16);
-    cowBody.position.set(-2.24, 0.42, 0);
-    cowBody.castShadow = true;
-    root.add(cowBody);
-    for (let s = -2; s <= 2; s++) {
-      const slat = new T.Mesh(new T.BoxGeometry(0.66, 0.48, 0.08), matDark);
-      slat.position.set(-2.3, 0.38, s * 0.24);
-      slat.rotation.z = -0.32;
-      root.add(slat);
-    }
-
-    // Vibrant Sky-Blue Boiler Barrel + Yellow Nose Rim + Gold Bands + Purple Cap
-    const boiler = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 2.26, 26), matBoiler);
-    boiler.rotation.z = Math.PI / 2;
-    boiler.position.set(-0.78, 1.56, 0);
-    boiler.castShadow = true;
-    root.add(boiler);
-
-    const frontFace = new T.Mesh(new T.CylinderGeometry(0.83, 0.83, 0.28, 26), matBand);
-    frontFace.rotation.z = Math.PI / 2;
-    frontFace.position.set(-1.9, 1.56, 0);
-    root.add(frontFace);
-
-    [-1.15, -0.3].forEach((bx) => {
-      const band = new T.Mesh(new T.CylinderGeometry(0.825, 0.825, 0.14, 26), matBand);
-      band.rotation.z = Math.PI / 2;
-      band.position.set(bx, 1.56, 0);
-      root.add(band);
-    });
-
-    const noseCap = new T.Mesh(new T.SphereGeometry(0.42, 18, 14), matNose);
-    noseCap.scale.set(0.7, 1, 1);
-    noseCap.position.set(-2.08, 1.52, 0);
-    root.add(noseCap);
-
-    // Glowing Headlight Lens
-    const lampHousing = new T.Mesh(new T.CylinderGeometry(0.18, 0.2, 0.26, 16), matBand);
-    lampHousing.rotation.z = Math.PI / 2;
-    lampHousing.position.set(-1.95, 2.3, 0);
-    const lensMat = new T.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 0.6 });
-    _headlightLensMat = lensMat;
-    const lampLens = new T.Mesh(new T.CircleGeometry(0.15, 16), lensMat);
-    lampLens.rotation.y = -Math.PI / 2;
-    lampLens.position.set(-2.09, 2.3, 0);
-    root.add(lampHousing, lampLens);
-
-    const spot = new T.SpotLight(0xfef08a, 0.7, 18, Math.PI / 5.5, 0.55);
-    spot.position.set(-2.08, 2.3, 0);
-    const spotTgt = new T.Object3D();
-    spotTgt.position.set(-10.5, 0.5, 0);
-    root.add(spot, spotTgt);
-    spot.target = spotTgt;
-    _headlightSpot = spot;
-
-    // Red Flared Smokestack + Thick Yellow Lip + Gold Steam Dome
-    const stackNeck = new T.Mesh(new T.CylinderGeometry(0.34, 0.21, 0.84, 20), matChimney);
-    stackNeck.position.set(-1.46, 2.66, 0);
-    stackNeck.castShadow = true;
-    const stackLip = new T.Mesh(new T.TorusGeometry(0.34, 0.085, 12, 24), matBand);
-    stackLip.rotation.x = Math.PI / 2;
-    stackLip.position.set(-1.46, 3.08, 0);
-    const dome = new T.Mesh(new T.SphereGeometry(0.3, 18, 14), matBand);
-    dome.scale.set(1, 1.15, 1);
-    dome.position.set(-0.56, 2.44, 0);
-    root.add(stackNeck, stackLip, dome);
-
-    // Hollow Teal Cab so Beige-Jacket Driver Kid is clearly visible waving inside the Golden Window!
-    const cabBack = new T.Mesh(new T.BoxGeometry(1.98, 2.08, 0.18), matCab);
-    cabBack.position.set(1.22, 1.88, -0.86);
-    cabBack.castShadow = true;
-    const cabSideL = new T.Mesh(new T.BoxGeometry(0.42, 2.08, 1.9), matCab);
-    cabSideL.position.set(0.44, 1.88, 0);
-    cabSideL.castShadow = true;
-    const cabSideR = new T.Mesh(new T.BoxGeometry(0.42, 2.08, 1.9), matCab);
-    cabSideR.position.set(2.0, 1.88, 0);
-    cabSideR.castShadow = true;
-    const cabApron = new T.Mesh(new T.BoxGeometry(1.2, 0.78, 0.18), matCab);
-    cabApron.position.set(1.22, 1.24, 0.86);
-    const cabHeader = new T.Mesh(new T.BoxGeometry(1.2, 0.34, 0.18), matCab);
-    cabHeader.position.set(1.22, 2.75, 0.86);
-    const cabInterior = new T.Mesh(
-      new T.PlaneGeometry(1.5, 1.5),
-      new T.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfde68a, emissiveIntensity: 0.14 })
-    );
-    cabInterior.position.set(1.22, 2.0, -0.75);
-    root.add(cabBack, cabSideL, cabSideR, cabApron, cabHeader, cabInterior);
-
-    const roof = new T.Mesh(new T.BoxGeometry(2.3, 0.24, 2.2), matRoof);
-    roof.position.set(1.22, 2.98, 0);
-    roof.castShadow = true;
-    const roofCrown = new T.Mesh(new T.CylinderGeometry(1.06, 1.06, 2.24, 18, 1, false, 0, Math.PI), matRoof);
-    roofCrown.rotation.z = Math.PI / 2;
-    roofCrown.scale.set(0.28, 1, 1);
-    roofCrown.position.set(1.22, 3.05, 0);
-    root.add(roof, roofCrown);
-
-    // Thick Golden-Yellow Cab Window Frame around the open window aperture
-    const cabWinTop = new T.Mesh(new T.BoxGeometry(1.24, 0.14, 0.14), matBand);
-    cabWinTop.position.set(1.22, 2.58, 0.92);
-    const cabWinBot = new T.Mesh(new T.BoxGeometry(1.24, 0.14, 0.14), matBand);
-    cabWinBot.position.set(1.22, 1.62, 0.92);
-    const cabWinL = new T.Mesh(new T.BoxGeometry(0.14, 1.04, 0.14), matBand);
-    cabWinL.position.set(0.67, 2.1, 0.92);
-    const cabWinR = new T.Mesh(new T.BoxGeometry(0.14, 1.04, 0.14), matBand);
-    cabWinR.position.set(1.77, 2.1, 0.92);
-    root.add(cabWinTop, cabWinBot, cabWinL, cabWinR);
-
-    // Beige-Jacket Boy leaning cheerfully inside the open Teal Cab Window!
-    const driver = buildCartoonChild(T, CHILD_APPEARANCES[2]);
-    driver.rig.scale.setScalar(0.76);
-    driver.rig.position.set(1.22, 1.05, 0.36);
-    root.add(driver.rig);
-    driver.parts.headGroup.rotation.y = 0.16;
-
-    // Rear Yellow Coupling Bar
-    const coupler = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.56, 10), matBand);
-    coupler.rotation.z = Math.PI / 2;
-    coupler.position.set(2.44, 0.66, 0);
-    root.add(coupler);
-
-    // 3 Pairs of Purple-Rim / Orange-Dish Wheels + Yellow Connecting Side Rod
-    const wheelSpecs = [
-      { x: -1.42, r: 0.44 },
-      { x: 0.14,  r: 0.58 },
-      { x: 1.54,  r: 0.68 }
-    ];
-    wheelSpecs.forEach((ws) => {
-      [0.96, -0.96].forEach((wz) => {
-        const w = buildCartoonWheel(T, ws.r, 0.22, d.wheelRim, d.wheelSpoke, d.nose);
-        w.position.set(ws.x, ws.r + 0.08, wz);
-        root.add(w);
-        wheels.push({ mesh: w, r: ws.r });
-      });
-    });
-
-    [1.12, -1.12].forEach((rz) => {
-      const rod = new T.Mesh(new T.BoxGeometry(1.64, 0.15, 0.08), matBand);
-      rod.position.set(0.84, 0.72, rz);
-      root.add(rod);
-      crankRods.push({ mesh: rod, baseX: 0.84, baseY: 0.72 });
-    });
-
-    return { root, wheels, crankRods, driver, chimneyLocalX: -1.46, chimneyLocalY: 3.24 };
-  }
-
-  /* =========================================================
-     Pink & Purple Flower Carriages (Matches Reference Image!)
-  ========================================================= */
-  function buildCarriage(T, carIdx) {
-    const d = TRAIN_PALETTE;
-    const theme = d.carThemes[carIdx % d.carThemes.length];
-    const grp = new T.Group();
-    const wheels = [];
-
-    const matBody = new T.MeshStandardMaterial({ color: theme.body, roughness: 0.26 });
-    const matRoof = new T.MeshStandardMaterial({ color: theme.roof, roughness: 0.28 });
-    const matTrim = new T.MeshStandardMaterial({ color: d.boilerBand, roughness: 0.25 });
-    const matChassis = new T.MeshStandardMaterial({ color: d.chassis, roughness: 0.34 });
-    const matInterior = new T.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfde68a, emissiveIntensity: 0.12 });
-
-    // Undercarriage & Yellow Coupling Bars
-    const deck = new T.Mesh(new T.BoxGeometry(2.86, 0.28, 1.88), matChassis);
-    deck.position.set(0, 0.56, 0);
-    deck.castShadow = true;
-    grp.add(deck);
-
-    [-1.56, 1.56].forEach((cx) => {
-      const hook = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.38, 10), matTrim);
-      hook.rotation.z = Math.PI / 2;
-      hook.position.set(cx, 0.56, 0);
-      grp.add(hook);
-    });
-
-    // Main Coach Walls framing ONE large iconic central yellow window (exact reference look!)
-    const floor = new T.Mesh(new T.BoxGeometry(2.74, 0.12, 1.76), matTrim);
-    floor.position.set(0, 0.72, 0);
-    const backWall = new T.Mesh(new T.BoxGeometry(2.74, 1.78, 0.18), matBody);
-    backWall.position.set(0, 1.62, -0.82);
-    backWall.castShadow = true;
-    const sideLeft = new T.Mesh(new T.BoxGeometry(0.68, 1.78, 1.82), matBody);
-    sideLeft.position.set(-1.04, 1.62, 0);
-    sideLeft.castShadow = true;
-    const sideRight = new T.Mesh(new T.BoxGeometry(0.68, 1.78, 1.82), matBody);
-    sideRight.position.set(1.04, 1.62, 0);
-    sideRight.castShadow = true;
-
-    const lowerApron = new T.Mesh(new T.BoxGeometry(1.44, 0.76, 0.18), matBody);
-    lowerApron.position.set(0, 1.1, 0.82);
-    const topApron = new T.Mesh(new T.BoxGeometry(1.44, 0.22, 0.18), matBody);
-    topApron.position.set(0, 2.4, 0.82);
-    const backGlow = new T.Mesh(new T.PlaneGeometry(2.3, 1.48), matInterior);
-    backGlow.position.set(0, 1.64, -0.71);
-    grp.add(floor, backWall, sideLeft, sideRight, lowerApron, topApron, backGlow);
-
-    // Thick Golden-Yellow Arched Window Frame (center of carriage face)
-    const winTrimTop = new T.Mesh(new T.BoxGeometry(1.48, 0.14, 0.14), matTrim);
-    winTrimTop.position.set(0, 2.31, 0.88);
-    const winTrimBot = new T.Mesh(new T.BoxGeometry(1.48, 0.14, 0.14), matTrim);
-    winTrimBot.position.set(0, 1.42, 0.88);
-    const winTrimL = new T.Mesh(new T.BoxGeometry(0.14, 0.96, 0.14), matTrim);
-    winTrimL.position.set(-0.67, 1.86, 0.88);
-    const winTrimR = new T.Mesh(new T.BoxGeometry(0.14, 0.96, 0.14), matTrim);
-    winTrimR.position.set(0.67, 1.86, 0.88);
-    grp.add(winTrimTop, winTrimBot, winTrimL, winTrimR);
-
-    // Signature Cute Yellow Flower Emblem with Pink Center directly below the window!
-    const flowerBadge = buildYellowDaisyFlower3D(T, 1.05, 0xfde047, 0xff3d94);
-    flowerBadge.position.set(0, 1.04, 0.94);
-    grp.add(flowerBadge);
-
-    // Curved Plush Toy Roof matching the Carriage Color!
-    const roof = new T.Mesh(new T.BoxGeometry(2.98, 0.22, 2.04), matRoof);
-    roof.position.set(0, 2.58, 0);
-    roof.castShadow = true;
-    const roofDome = new T.Mesh(new T.CylinderGeometry(0.92, 0.92, 2.9, 16, 1, false, 0, Math.PI), matRoof);
-    roofDome.rotation.z = Math.PI / 2;
-    roofDome.scale.set(0.26, 1, 1);
-    roofDome.position.set(0, 2.66, 0);
-    grp.add(roof, roofDome);
-
-    // Interior Window Seats for waving boarded passengers
-    const seatSlots = [-0.28, 0.28];
-    seatSlots.forEach((sx) => {
-      const seat = new T.Mesh(new T.BoxGeometry(0.46, 0.22, 0.56), matTrim);
-      seat.position.set(sx, 0.98, 0.16);
-      grp.add(seat);
-    });
-
-    // Two pairs of Purple-Rim / Orange-Spoked Wheels
-    [-0.86, 0.86].forEach((wx) => {
-      [0.92, -0.92].forEach((wz) => {
-        const w = buildCartoonWheel(T, 0.44, 0.2, d.wheelRim, d.wheelSpoke, d.nose);
-        w.position.set(wx, 0.52, wz);
-        grp.add(w);
-        wheels.push({ mesh: w, r: 0.44 });
-      });
-    });
-
-    return { group: grp, wheels, seatSlots, seatedChildren: [] };
-  }
-
-  /* =========================================================
-     Pixar-Style 3D Animated Children (Exact Image Outfits!)
-  ========================================================= */
-  function buildCartoonChild(T, app) {
-    const a = app || CHILD_APPEARANCES[0];
-    const rig = new T.Group();
-    const skinMat = new T.MeshStandardMaterial({ color: a.skin, roughness: 0.45 });
-    const hairMat = new T.MeshStandardMaterial({ color: a.hair, roughness: 0.5 });
-
-    // Legs & Chunky Sneakers / Mary-Jane Bow Shoes
-    function buildLeg(side) {
-      const leg = new T.Group();
-      leg.position.set(side * 0.145, 0.54, 0);
-      if (a.outfit === 'pink_dress') {
-        const legSkin = new T.Mesh(new T.CylinderGeometry(0.075, 0.068, 0.3, 12), skinMat);
-        legSkin.position.y = -0.14;
-        const sockMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-        const sock = new T.Mesh(new T.CylinderGeometry(0.088, 0.08, 0.18, 12), sockMat);
-        sock.position.y = -0.34;
-        const ruffle = new T.Mesh(new T.TorusGeometry(0.088, 0.025, 8, 14), sockMat);
-        ruffle.rotation.x = Math.PI / 2;
-        ruffle.position.y = -0.25;
-        const shoeMat = new T.MeshStandardMaterial({ color: a.shoes, roughness: 0.3 });
-        const shoe = new T.Mesh(new T.SphereGeometry(0.125, 12, 10), shoeMat);
-        shoe.scale.set(0.95, 0.65, 1.38);
-        shoe.position.set(0, -0.46, 0.05);
-        leg.add(legSkin, sock, ruffle, shoe);
-      } else {
-        const pantsMat = new T.MeshStandardMaterial({ color: a.pants, roughness: 0.45 });
-        const cuffMat = new T.MeshStandardMaterial({ color: a.cuff || a.pants, roughness: 0.45 });
-        const legJeans = new T.Mesh(new T.CylinderGeometry(0.105, 0.092, 0.38, 12), pantsMat);
-        legJeans.position.y = -0.18;
-        legJeans.castShadow = true;
-        const cuff = new T.Mesh(new T.CylinderGeometry(0.106, 0.104, 0.09, 12), cuffMat);
-        cuff.position.y = -0.38;
-        const shoeWhite = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32 });
-        const shoeStripe = new T.MeshStandardMaterial({ color: a.shoeAccent || 0x2563eb, roughness: 0.32 });
-        const sneaker = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), shoeWhite);
-        sneaker.scale.set(0.95, 0.66, 1.42);
-        sneaker.position.set(0, -0.47, 0.05);
-        const stripe = new T.Mesh(new T.BoxGeometry(0.22, 0.06, 0.16), shoeStripe);
-        stripe.position.set(0, -0.46, 0.06);
-        leg.add(legJeans, cuff, sneaker, stripe);
-      }
-      return leg;
-    }
-    const legL = buildLeg(-1);
-    const legR = buildLeg(1);
-
-    // Character-Specific Torso Outfit!
-    const torso = new T.Group();
-    torso.position.y = 0.82;
-    let sleeveHex = a.shirt || 0xf472b6;
-
-    if (a.outfit === 'pink_dress') {
-      sleeveHex = a.dressColor;
-      const dressMat = new T.MeshStandardMaterial({ color: a.dressColor, roughness: 0.34 });
-      const whiteMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-      const bowMat = new T.MeshStandardMaterial({ color: a.bowColor, roughness: 0.28 });
-
-      const bodice = new T.Mesh(new T.CylinderGeometry(0.22, 0.2, 0.38, 16), dressMat);
-      bodice.position.y = 0.12;
-      bodice.castShadow = true;
-
-      // White Peter Pan Collar
-      [-0.1, 0.1].forEach((cx) => {
-        const col = new T.Mesh(new T.SphereGeometry(0.105, 10, 8), whiteMat);
-        col.scale.set(1.25, 0.32, 0.9);
-        col.position.set(cx, 0.3, 0.14);
-        torso.add(col);
-      });
-
-      // Flared Pink Daisy Skirt!
-      const skirt = new T.Mesh(new T.CylinderGeometry(0.21, 0.48, 0.48, 22), dressMat);
-      skirt.position.y = -0.26;
-      skirt.castShadow = true;
-      const skirtStripe = new T.Mesh(new T.TorusGeometry(0.455, 0.024, 8, 24), whiteMat);
-      skirtStripe.rotation.x = Math.PI / 2;
-      skirtStripe.position.y = -0.45;
-      torso.add(bodice, skirt, skirtStripe);
-
-      // Cute 5-petal white daisy flowers on front skirt
-      [-0.2, 0.02, 0.22].forEach((fx, fi) => {
-        const daisy = buildYellowDaisyFlower3D(T, 0.48, 0xffffff, 0xfbbf24);
-        daisy.position.set(fx, -0.3 + (fi === 1 ? -0.04 : 0.02), 0.39);
-        daisy.rotation.x = -0.45;
-        torso.add(daisy);
-      });
-
-      // Satin Waist Belt + 3D Pink Satin Bow
-      const belt = new T.Mesh(new T.TorusGeometry(0.21, 0.038, 8, 18), bowMat);
-      belt.rotation.x = Math.PI / 2;
-      belt.position.y = -0.03;
-      const bLeft = new T.Mesh(new T.ConeGeometry(0.08, 0.13, 8), bowMat);
-      bLeft.rotation.z = -Math.PI / 2;
-      bLeft.position.set(-0.08, -0.03, 0.23);
-      const bRight = new T.Mesh(new T.ConeGeometry(0.08, 0.13, 8), bowMat);
-      bRight.rotation.z = Math.PI / 2;
-      bRight.position.set(0.08, -0.03, 0.23);
-      const bKnot = new T.Mesh(new T.SphereGeometry(0.045, 10, 8), bowMat);
-      bKnot.position.set(0, -0.03, 0.25);
-      torso.add(belt, bLeft, bRight, bKnot);
-    } else if (a.outfit === 'beige_jacket') {
-      sleeveHex = a.jacket;
-      const teeMat = new T.MeshStandardMaterial({ color: a.shirt, roughness: 0.4 });
-      const jackMat = new T.MeshStandardMaterial({ color: a.jacket, roughness: 0.45 });
-      const pocketMat = new T.MeshStandardMaterial({ color: 0xcab08c, roughness: 0.45 });
-
-      const innerTee = new T.Mesh(new T.CylinderGeometry(0.235, 0.26, 0.58, 16), teeMat);
-      innerTee.castShadow = true;
-      // Open beige jacket panels leaving yellow t-shirt center visible!
-      const backShell = new T.Mesh(new T.CylinderGeometry(0.25, 0.275, 0.58, 16, 1, false, Math.PI * 0.18, Math.PI * 1.64), jackMat);
-      backShell.rotation.y = Math.PI * 0.5;
-      backShell.castShadow = true;
-      [-0.145, 0.145].forEach((jx) => {
-        const panel = new T.Mesh(new T.BoxGeometry(0.14, 0.56, 0.18), jackMat);
-        panel.position.set(jx, 0, 0.17);
-        const pocket = new T.Mesh(new T.BoxGeometry(0.1, 0.11, 0.04), pocketMat);
-        pocket.position.set(jx, 0.1, 0.265);
-        torso.add(panel, pocket);
-      });
-      const collar = new T.Mesh(new T.TorusGeometry(0.17, 0.048, 10, 18), jackMat);
-      collar.rotation.x = Math.PI / 2;
-      collar.position.y = 0.27;
-      torso.add(innerTee, backShell, collar);
-    } else {
-      // Blue Pullover Hoodie Boy!
-      sleeveHex = a.shirt;
-      const hoodMat = new T.MeshStandardMaterial({ color: a.shirt, roughness: 0.4 });
-      const darkBlue = new T.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42 });
-      const stringMat = new T.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.4 });
-
-      const chest = new T.Mesh(new T.CylinderGeometry(0.25, 0.275, 0.58, 16), hoodMat);
-      chest.castShadow = true;
-      const hoodCollar = new T.Mesh(new T.TorusGeometry(0.2, 0.065, 10, 20), hoodMat);
-      hoodCollar.rotation.x = Math.PI / 2.2;
-      hoodCollar.position.set(0, 0.27, -0.02);
-      const kangaroo = new T.Mesh(new T.BoxGeometry(0.32, 0.18, 0.09), darkBlue);
-      kangaroo.position.set(0, -0.14, 0.24);
-      [-0.055, 0.055].forEach((dx) => {
-        const ds = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.2, 8), stringMat);
-        ds.position.set(dx, 0.14, 0.255);
-        torso.add(ds);
-      });
-      torso.add(chest, hoodCollar, kangaroo);
-    }
-
-    // Articulated Arms & Cute Hands
-    const sleeveMat = new T.MeshStandardMaterial({ color: sleeveHex, roughness: 0.42 });
-    function buildArm(side) {
-      const arm = new T.Group();
-      arm.position.set(side * 0.3, 1.02, 0);
-      if (a.outfit === 'pink_dress') {
-        const puff = new T.Mesh(new T.SphereGeometry(0.115, 12, 10), sleeveMat);
-        puff.position.set(side * 0.02, -0.04, 0);
-        const forearm = new T.Mesh(new T.CylinderGeometry(0.065, 0.058, 0.28, 10), skinMat);
-        forearm.position.set(side * 0.04, -0.22, 0);
-        forearm.rotation.z = side * -0.16;
-        const hand = new T.Mesh(new T.SphereGeometry(0.082, 12, 10), skinMat);
-        hand.position.set(side * 0.06, -0.37, 0.02);
-        arm.add(puff, forearm, hand);
-      } else {
-        const sleeve = new T.Mesh(new T.CylinderGeometry(0.085, 0.072, 0.42, 12), sleeveMat);
-        sleeve.position.y = -0.2;
-        sleeve.rotation.z = side * -0.16;
-        sleeve.castShadow = true;
-        const hand = new T.Mesh(new T.SphereGeometry(0.085, 12, 10), skinMat);
-        hand.position.set(side * 0.04, -0.43, 0.02);
-        arm.add(sleeve, hand);
-      }
-      return arm;
-    }
-    const armL = buildArm(-1);
-    const armR = buildArm(1);
-
-    // Big Expressive Pixar Head + Eyes + Smile
-    const headGroup = new T.Group();
-    headGroup.position.set(0, 1.4, 0.02);
-    const skull = new T.Mesh(new T.SphereGeometry(0.325, 22, 18), skinMat);
-    skull.castShadow = true;
-    headGroup.add(skull);
-
-    const whiteMat = new T.MeshBasicMaterial({ color: 0xffffff });
-    const pupilMat = new T.MeshBasicMaterial({ color: 0x1e293b });
-    const irisMat = new T.MeshBasicMaterial({ color: 0x451a03 });
-    [-0.115, 0.115].forEach((ex) => {
-      const sclera = new T.Mesh(new T.SphereGeometry(0.072, 12, 12), whiteMat);
-      sclera.scale.set(0.95, 1.16, 0.55);
-      sclera.position.set(ex, 0.03, 0.275);
-      const iris = new T.Mesh(new T.SphereGeometry(0.048, 10, 10), irisMat);
-      iris.scale.set(1, 1.12, 0.6);
-      iris.position.set(ex, 0.03, 0.298);
-      const pupil = new T.Mesh(new T.SphereGeometry(0.027, 8, 8), pupilMat);
-      pupil.position.set(ex, 0.03, 0.318);
-      const glint = new T.Mesh(new T.SphereGeometry(0.015, 8, 8), whiteMat);
-      glint.position.set(ex + 0.016, 0.054, 0.326);
-      const brow = new T.Mesh(new T.BoxGeometry(0.092, 0.022, 0.02), hairMat);
-      brow.position.set(ex, 0.13, 0.29);
-      headGroup.add(sclera, iris, pupil, glint, brow);
-    });
-
-    const nose = new T.Mesh(new T.SphereGeometry(0.035, 10, 8), skinMat);
-    nose.position.set(0, -0.022, 0.322);
-    const cheekMat = new T.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.42 });
-    [-0.17, 0.17].forEach((cx) => {
-      const ch = new T.Mesh(new T.CircleGeometry(0.048, 12), cheekMat);
-      ch.position.set(cx, -0.045, 0.29);
-      ch.rotation.y = cx > 0 ? 0.35 : -0.35;
-      headGroup.add(ch);
-    });
-    const smile = new T.Mesh(
-      new T.TorusGeometry(0.082, 0.02, 8, 16, Math.PI),
-      new T.MeshBasicMaterial({ color: 0xbe123c })
-    );
-    smile.rotation.z = Math.PI;
-    smile.position.set(0, -0.095, 0.292);
-    headGroup.add(nose, smile);
-
-    // Girl: Long Wavy Chestnut Hair + Pink Headband & BIG Top Right Puffy Bow!
-    // Boys: Volumetric Spiky/Tousled Chestnut Hair Tufts!
-    if (a.isGirl) {
-      const bowMat = new T.MeshStandardMaterial({ color: a.bowColor || 0xff4fa3, roughness: 0.28 });
-      const hairCrown = new T.Mesh(new T.SphereGeometry(0.34, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat);
-      hairCrown.rotation.x = -0.25;
-      hairCrown.position.set(0, 0.03, -0.03);
-      const backCurtain = new T.Mesh(new T.CylinderGeometry(0.32, 0.38, 0.66, 16, 1, false, Math.PI * 0.4, Math.PI * 1.2), hairMat);
-      backCurtain.position.set(0, -0.28, -0.1);
-      [-0.24, 0.24].forEach((hx) => {
-        const curl = new T.Mesh(new T.SphereGeometry(0.14, 12, 10), hairMat);
-        curl.scale.set(0.85, 1.5, 0.85);
-        curl.position.set(hx, -0.24, 0.04);
-        headGroup.add(curl);
-      });
-      const headband = new T.Mesh(new T.TorusGeometry(0.348, 0.035, 10, 22, Math.PI * 1.1), bowMat);
-      headband.rotation.z = -0.12;
-      headband.position.set(0, 0.06, 0.02);
-
-      const bigBow = new T.Group();
-      bigBow.position.set(-0.18, 0.36, 0.08);
-      bigBow.rotation.z = 0.34;
-      const bwL = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), bowMat);
-      bwL.scale.set(1.25, 0.85, 0.65);
-      bwL.position.x = -0.11;
-      const bwR = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), bowMat);
-      bwR.scale.set(1.25, 0.85, 0.65);
-      bwR.position.x = 0.11;
-      const bwCenter = new T.Mesh(new T.SphereGeometry(0.065, 10, 8), bowMat);
-      bigBow.add(bwL, bwR, bwCenter);
-      headGroup.add(hairCrown, backCurtain, headband, bigBow);
-    } else {
-      const hairBase = new T.Mesh(new T.SphereGeometry(0.342, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
-      hairBase.rotation.x = -0.28;
-      hairBase.position.set(0, 0.03, -0.02);
-      headGroup.add(hairBase);
-      // Fluffy layered hair tufts
-      [
-        [0, 0.33, 0.12, 1.4, 0.9, 1.1],
-        [-0.14, 0.29, 0.16, 1.1, 0.85, 1.0],
-        [0.14, 0.29, 0.16, 1.1, 0.85, 1.0],
-        [0.04, 0.36, -0.02, 1.3, 0.9, 1.1]
-      ].forEach(([tx, ty, tz, sx, sy, sz]) => {
-        const tuft = new T.Mesh(new T.SphereGeometry(0.125, 10, 10), hairMat);
-        tuft.scale.set(sx, sy, sz);
-        tuft.position.set(tx, ty, tz);
-        headGroup.add(tuft);
-      });
-    }
-
-    rig.add(legL, legR, torso, armL, armR, headGroup);
-    return { rig, parts: { legL, legR, armL, armR, headGroup, torso } };
-  }
-
-  /* =========================================================
-     3D Train Station Environment (Sunny & Crisp Colors)
-  ========================================================= */
   function buildStationEnvironment(T, scene) {
+    // Rich green grassy field & soft rolling hills
     const ground = new T.Mesh(
       new T.PlaneGeometry(240, 140),
       new T.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
@@ -1221,93 +625,84 @@
     scene.add(ground);
 
     const hillMat = new T.MeshLambertMaterial({ color: 0x22c55e });
-    [[-24, -22, 14], [0, -26, 18], [24, -21, 15]].forEach(([hx, hz, hr]) => {
+    [[-24, -22, 14], [0, -26, 18], [24, -21, 15], [46, -24, 16]].forEach(([hx, hz, hr]) => {
       const hill = new T.Mesh(new T.SphereGeometry(hr, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hillMat);
-      hill.scale.set(1.3, 0.42, 0.85);
+      hill.scale.set(1.3, 0.4, 0.85);
       hill.position.set(hx, 0, hz);
       scene.add(hill);
     });
 
-    // Gravel Ballast + Wooden Sleepers + Steel Rails at Z = -1.2
+    // Gravel Ballast + Wooden Sleepers + Steel Rails extending far RIGHT (+X) for departure!
     const ballast = new T.Mesh(
-      new T.BoxGeometry(200, 0.12, 3.05),
+      new T.BoxGeometry(240, 0.12, 2.8),
       new T.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.95 })
     );
-    ballast.position.set(0, 0.04, -1.2);
+    ballast.position.set(20, 0.04, -0.75);
     scene.add(ballast);
 
     const sleeperMat = new T.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
     const railMat = new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
-    for (let sx = -76; sx <= 76; sx += 1.05) {
-      const tie = new T.Mesh(new T.BoxGeometry(0.32, 0.09, 2.35), sleeperMat);
-      tie.position.set(sx, 0.08, -1.2);
+    for (let sx = -84; sx <= 116; sx += 1.05) {
+      const tie = new T.Mesh(new T.BoxGeometry(0.32, 0.09, 2.15), sleeperMat);
+      tie.position.set(sx, 0.08, -0.75);
       scene.add(tie);
     }
-    [-1.92, -0.48].forEach((rz) => {
-      const rail = new T.Mesh(new T.BoxGeometry(200, 0.11, 0.11), railMat);
-      rail.position.set(0, 0.13, rz);
+    [-1.4, -0.1].forEach((rz) => {
+      const rail = new T.Mesh(new T.BoxGeometry(240, 0.1, 0.1), railMat);
+      rail.position.set(20, 0.13, rz);
       scene.add(rail);
     });
 
-    // Station Boarding Platform with warm contrast & soft rose edge stripe
+    // Station Waiting Platform in foreground (children stand here facing the train!)
     const platform = new T.Mesh(
-      new T.BoxGeometry(23.5, 0.44, 4.15),
+      new T.BoxGeometry(22.0, 0.42, 4.1),
       new T.MeshStandardMaterial({ color: 0xf4d598, roughness: 0.88 })
     );
-    platform.position.set(0, 0.21, 3.22);
+    platform.position.set(0, 0.21, 3.05);
     platform.receiveShadow = true;
     scene.add(platform);
 
     const safetyStripe = new T.Mesh(
-      new T.BoxGeometry(23.5, 0.455, 0.24),
+      new T.BoxGeometry(22.0, 0.435, 0.22),
       new T.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.55 })
     );
-    safetyStripe.position.set(0, 0.215, 1.24);
+    safetyStripe.position.set(0, 0.215, 1.12);
     scene.add(safetyStripe);
 
-    // Station Signboard Canopy Behind Track
-    const pillarMat = new T.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.36 });
-    const canopyMat = new T.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.32 });
+    // Compact Academy Signboard cleanly on Left-Back side (never colliding with right-facing locomotive smoke!)
     const goldMat = new T.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.3 });
-
-    [-6.2, 6.2].forEach((px) => {
-      const post = new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 4.5, 14), pillarMat);
-      post.position.set(px, 2.25, -4.3);
-      const cap = new T.Mesh(new T.CylinderGeometry(0.32, 0.28, 0.32, 14), goldMat);
-      cap.position.set(px, 4.48, -4.3);
-      scene.add(post, cap);
+    const postMat = new T.MeshStandardMaterial({ color: 0xec4899, roughness: 0.35 });
+    [-6.6, -2.0].forEach((px) => {
+      const post = new T.Mesh(new T.CylinderGeometry(0.14, 0.17, 5.2, 12), postMat);
+      post.position.set(px, 2.6, -4.6);
+      scene.add(post);
     });
-
-    const canopyBeam = new T.Mesh(new T.BoxGeometry(14.4, 0.38, 2.2), canopyMat);
-    canopyBeam.position.set(0, 4.58, -4.3);
-    scene.add(canopyBeam);
-
     const signTex = createSignboardTexture(T, 'قطار الآيات — أكاديمية آيات');
-    const signFrame = new T.Mesh(new T.BoxGeometry(8.6, 1.84, 0.24), goldMat);
-    signFrame.position.set(0, 5.46, -4.18);
-    const signFace = new T.Mesh(new T.PlaneGeometry(8.2, 1.6), new T.MeshBasicMaterial({ map: signTex }));
-    signFace.position.set(0, 5.46, -4.04);
+    const signFrame = new T.Mesh(new T.BoxGeometry(6.8, 1.48, 0.2), goldMat);
+    signFrame.position.set(-4.3, 5.75, -4.5);
+    const signFace = new T.Mesh(new T.PlaneGeometry(6.48, 1.24), new T.MeshBasicMaterial({ map: signTex }));
+    signFace.position.set(-4.3, 5.75, -4.38);
     scene.add(signFrame, signFace);
 
-    // Ticking Station Clock
+    // Station Clock cleanly on far left edge
     const clockGroup = new T.Group();
-    clockGroup.position.set(-8.1, 3.85, -3.5);
-    const clockPost = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 3.85, 12), new T.MeshStandardMaterial({ color: 0x334155 }));
-    clockPost.position.y = -1.92;
-    const clockBody = new T.Mesh(new T.CylinderGeometry(0.76, 0.76, 0.34, 24), goldMat);
+    clockGroup.position.set(-8.6, 3.75, -3.6);
+    const clockPost = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 3.75, 12), new T.MeshStandardMaterial({ color: 0x334155 }));
+    clockPost.position.y = -1.87;
+    const clockBody = new T.Mesh(new T.CylinderGeometry(0.74, 0.74, 0.32, 24), goldMat);
     clockBody.rotation.x = Math.PI / 2;
-    const clockFace = new T.Mesh(new T.CircleGeometry(0.68, 24), new T.MeshBasicMaterial({ map: createClockFaceTexture(T) }));
-    clockFace.position.z = 0.18;
-    const hourHand = new T.Mesh(new T.BoxGeometry(0.06, 0.34, 0.04), new T.MeshBasicMaterial({ color: 0x1e293b }));
-    hourHand.geometry.translate(0, 0.14, 0);
-    hourHand.position.z = 0.21;
-    const secHand = new T.Mesh(new T.BoxGeometry(0.035, 0.52, 0.04), new T.MeshBasicMaterial({ color: 0xef4444 }));
-    secHand.geometry.translate(0, 0.22, 0);
-    secHand.position.z = 0.22;
+    const clockFace = new T.Mesh(new T.CircleGeometry(0.66, 24), new T.MeshBasicMaterial({ map: createClockFaceTexture(T) }));
+    clockFace.position.z = 0.17;
+    const hourHand = new T.Mesh(new T.BoxGeometry(0.06, 0.32, 0.04), new T.MeshBasicMaterial({ color: 0x1e293b }));
+    hourHand.geometry.translate(0, 0.13, 0);
+    hourHand.position.z = 0.2;
+    const secHand = new T.Mesh(new T.BoxGeometry(0.035, 0.5, 0.04), new T.MeshBasicMaterial({ color: 0xef4444 }));
+    secHand.geometry.translate(0, 0.2, 0);
+    secHand.position.z = 0.21;
     clockGroup.add(clockPost, clockBody, clockFace, hourHand, secHand);
     scene.add(clockGroup);
 
-    // Cartoon Trees
+    // Cartoon Trees symmetrically framing track horizon
     let treeMat = null;
     try {
       const tTex = new T.TextureLoader().load('assets/images/tree-cartoon.png?v=20261231t');
@@ -1315,10 +710,10 @@
       treeMat = new T.MeshBasicMaterial({ map: tTex, transparent: true, alphaTest: 0.14, side: T.DoubleSide });
     } catch (_e) {}
 
-    [-11.8, -8.8, 8.8, 11.8].forEach((tx, idx) => {
+    [-11.8, -9.2, 8.6, 11.4].forEach((tx, idx) => {
       if (treeMat) {
-        const sp = new T.Mesh(new T.PlaneGeometry(3.5, 4.4), treeMat);
-        sp.position.set(tx, 2.1, -6.4 - (idx % 2) * 1.4);
+        const sp = new T.Mesh(new T.PlaneGeometry(3.4, 4.3), treeMat);
+        sp.position.set(tx, 2.05, -6.2 - (idx % 2) * 1.4);
         scene.add(sp);
       }
     });
@@ -1342,7 +737,7 @@
   }
 
   /* =========================================================
-     3D Scene Assembly & Animation Loop
+     3D Scene Assembly: Exact Train (Facing RIGHT) + Exact Kids (Facing Train!)
   ========================================================= */
   function dispose3DScene() {
     if (_rafId) {
@@ -1363,12 +758,9 @@
       _scene3d = null;
     }
     _trainRoot = null;
-    _locoObj = null;
-    _carriages = [];
-    _wheelGroups = [];
-    _sideRods = [];
-    _headlightSpot = null;
-    _headlightLensMat = null;
+    _trainBaseLoaded = false;
+    _wheelSpinOverlay = [];
+    _seatOverlays = [];
     _smokePuffs = [];
     _stationEnv = null;
     _passengerModels = [];
@@ -1379,87 +771,172 @@
   function buildTrainAndPassengers3D(T, scene) {
     if (_trainRoot) scene.remove(_trainRoot);
     _passengerModels.forEach((pm) => {
-      if (pm.rig && pm.rig.parent) pm.rig.parent.remove(pm.rig);
+      if (pm.group && pm.group.parent) pm.group.parent.remove(pm.group);
     });
     _passengerModels = [];
-    _carriages = [];
-    _wheelGroups = [];
-    _sideRods = [];
+    _seatOverlays = [];
+    _wheelSpinOverlay = [];
+
+    const TRAIN_H = 5.4;
+    const TRAIN_W = TRAIN_H * (1234 / 739); // ~9.02
+    const TRAIN_Y = 0.06 + TRAIN_H / 2;   // Bottom touches rails cleanly
+    const TRAIN_Z = -0.68;
 
     const count = Math.max(1, _passengers.length);
-    // Give each passenger up to 3 their own spacious flower carriage window (matches reference image cleanly!)
-    const numCars = count <= 3 ? Math.max(2, count) : Math.min(4, Math.ceil(count / 2));
+    const extraCarsCount = Math.max(0, count - 3);
+    // Keep train horizontally centered cleanly on screen
+    const centerShiftX = extraCarsCount > 0 ? extraCarsCount * 1.05 : 0;
 
     _trainRoot = new T.Group();
-    const locoHalf = 2.25;
-    const carStep = 3.06;
-    const totalLen = 4.5 + numCars * carStep;
-    const locoX = -totalLen * 0.5 + locoHalf + 0.35;
+    _trainBaseLoaded = false;
 
-    _locoObj = buildLocomotive(T);
-    _locoObj.root.scale.setScalar(1.12);
-    _locoObj.root.position.set(locoX - 0.18, 0, -1.2);
-    _trainRoot.add(_locoObj.root);
-    _wheelGroups.push(..._locoObj.wheels);
-    _sideRods.push(..._locoObj.crankRods);
-    _smokeEmitterWorldX = (locoX - 0.18) + _locoObj.chimneyLocalX * 1.12;
+    const baseTex = loadSpriteTexture(T, TRAIN_ASSETS.emptyRight, () => {
+      _trainBaseLoaded = true;
+    });
+    const trainPlane = new T.Mesh(
+      new T.PlaneGeometry(TRAIN_W, TRAIN_H),
+      new T.MeshBasicMaterial({ map: baseTex, transparent: true, alphaTest: 0.08, side: T.DoubleSide })
+    );
+    trainPlane.position.set(centerShiftX, TRAIN_Y, TRAIN_Z);
+    _trainRoot.add(trainPlane);
 
-    for (let c = 0; c < numCars; c++) {
-      const carBuilt = buildCarriage(T, c);
-      const carX = locoX + 2.38 + 1.54 + c * carStep;
-      carBuilt.group.position.set(carX, 0, -1.2);
-      _trainRoot.add(carBuilt.group);
-      _wheelGroups.push(...carBuilt.wheels);
-      _carriages.push({ ...carBuilt, localX: carX });
+    // Subtle orange/gold spoke-spin star overlays centered over wheel hubs (spinning clockwise when train rolls RIGHT!)
+    TRAIN_WHEEL_HUBS.forEach((wh) => {
+      const wx = centerShiftX + (wh.nx - 0.5) * TRAIN_W;
+      const wy = TRAIN_Y + (0.5 - wh.ny) * TRAIN_H;
+      const spinGrp = new T.Group();
+      spinGrp.position.set(wx, wy, TRAIN_Z + 0.02);
+      const spokeMat = new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.0 });
+      for (let k = 0; k < 2; k++) {
+        const bar = new T.Mesh(new T.BoxGeometry(wh.r * 1.45, wh.r * 0.16, 0.01), spokeMat);
+        bar.rotation.z = (k * Math.PI) / 2;
+        spinGrp.add(bar);
+      }
+      _trainRoot.add(spinGrp);
+      _wheelSpinOverlay.push({ group: spinGrp, mat: spokeMat, r: wh.r });
+    });
+
+    // Core 3 exact seated child window patches aligned strictly to train-empty-right.png
+    const seatCoords = [];
+    CORE_SEATS.forEach((cs) => {
+      const sx = centerShiftX + (cs.cx - 0.5) * TRAIN_W;
+      const sy = TRAIN_Y + (0.5 - cs.cy) * TRAIN_H;
+      seatCoords.push({
+        wx: sx,
+        wy: sy,
+        pw: cs.nw * TRAIN_W,
+        ph: cs.nh * TRAIN_H,
+        seatImg: cs.seatImg
+      });
+    });
+
+    // Extra modular Pink & Purple Flower Carriages to the LEFT if teacher picked > 3 passengers
+    const modH = TRAIN_H * (532 / 739); // ~3.888
+    const modW = modH * (278 / 532);    // ~2.031
+    const modY = 0.06 + modH / 2 + 0.14;
+    for (let e = 0; e < extraCarsCount; e++) {
+      const isPink = e % 2 === 0;
+      const modX = centerShiftX - TRAIN_W / 2 - modW / 2 + 0.12 - e * (modW - 0.14);
+      const modTex = loadSpriteTexture(T, isPink ? TRAIN_ASSETS.modPink : TRAIN_ASSETS.modPurple);
+      const modMesh = new T.Mesh(
+        new T.PlaneGeometry(modW, modH),
+        new T.MeshBasicMaterial({ map: modTex, transparent: true, alphaTest: 0.08, side: T.DoubleSide })
+      );
+      modMesh.position.set(modX, modY, TRAIN_Z - 0.02 - e * 0.004);
+      _trainRoot.add(modMesh);
+
+      seatCoords.push({
+        wx: modX,
+        wy: modY + modH * 0.1,
+        pw: modW * 0.88,
+        ph: modH * 0.48,
+        seatImg: CORE_SEATS[1 + (e % 2)].seatImg
+      });
     }
+
+    // Create all seated window overlays inside _trainRoot (hidden until student recites & boards!)
+    _passengers.forEach((p, idx) => {
+      const sc = seatCoords[idx % seatCoords.length];
+      p.targetSeatX = sc.wx;
+      p.targetSeatY = sc.wy;
+      const seatObj = { passengerIdx: idx, loaded: false, popT: 0, mesh: null };
+      const stTex = loadSpriteTexture(T, p.seatImg || sc.seatImg, () => {
+        seatObj.loaded = true;
+      });
+      const sm = new T.Mesh(
+        new T.PlaneGeometry(sc.pw, sc.ph),
+        new T.MeshBasicMaterial({ map: stTex, transparent: true, alphaTest: 0.05, side: T.DoubleSide })
+      );
+      sm.position.set(sc.wx, sc.wy, TRAIN_Z + 0.03 + (idx * 0.002));
+      sm.visible = Boolean(p.boarded);
+      _trainRoot.add(sm);
+      seatObj.mesh = sm;
+      _seatOverlays.push(seatObj);
+    });
 
     _trainX = 0;
     _trainVel = 0;
     _trainRoot.position.x = _trainX;
     scene.add(_trainRoot);
 
-    const span = Math.min(12.8, Math.max(5.2, (count - 1) * 2.75));
+    // Waiting Children on the Foreground Platform — strictly Back-View / Facing TOWARD the Train!
     const ringMatBase = new T.MeshBasicMaterial({ color: 0xff3d94, side: T.DoubleSide, transparent: true, opacity: 0.72 });
+    const totalPlatSpan = Math.min(11.4, Math.max(4.8, (count - 1) * 2.9));
 
     _passengers.forEach((p, idx) => {
-      const carIdx = Math.min(numCars - 1, Math.floor((idx * numCars) / count));
-      p.carriageIdx = carIdx;
-      p.seatSlot = _carriages[carIdx].seatedChildren.length % 2;
-      _carriages[carIdx].seatedChildren.push(idx);
-
-      const frac = count === 1 ? 0.5 : idx / (count - 1);
-      const px = span * 0.5 - frac * span;
-      const pz = 3.12 + (idx % 2) * 0.34;
-      const py = 0.44;
+      // Align neatly directly in front of each kid's assigned carriage (or spaced cleanly across platform)
+      const px = count <= 3
+        ? (p.targetSeatX * 0.96)
+        : (totalPlatSpan * 0.5 - (idx / Math.max(1, count - 1)) * totalPlatSpan);
+      const pz = 2.85 + (idx % 2) * 0.25;
+      const py = 0.42;
       p.platformX = px;
       p.platformZ = pz;
 
-      const chBuilt = buildCartoonChild(T, p.appearance);
-      chBuilt.rig.scale.setScalar(1.06);
-      chBuilt.rig.position.set(px, py, pz);
-      chBuilt.rig.traverse((node) => { node.userData.passengerIdx = idx; });
-      chBuilt.rig.userData.passengerIdx = idx;
+      const kidH = p.role === 'girl_pink_bow' ? 2.55 : 2.62;
+      const kidW = kidH * (p.aspectRatio || 0.4);
+      const grp = new T.Group();
+      grp.position.set(px, py, pz);
+      grp.userData.passengerIdx = idx;
 
-      const ringMat = ringMatBase.clone();
-      const ring = new T.Mesh(new T.RingGeometry(0.42, 0.56, 24), ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(0, 0.02, 0);
-      ring.userData.passengerIdx = idx;
-      chBuilt.rig.add(ring);
-
-      scene.add(chBuilt.rig);
-      _passengerModels.push({
+      const pmObj = {
         idx,
-        rig: chBuilt.rig,
-        parts: chBuilt.parts,
-        ringMat,
-        ring,
+        group: grp,
+        spriteMesh: null,
+        ringMat: null,
+        ring: null,
         baseX: px,
         baseY: py,
         baseZ: pz,
         shakeT: 0,
-        phaseOffset: idx * 1.4
+        phaseOffset: idx * 1.35,
+        loaded: false
+      };
+
+      const kTex = loadSpriteTexture(T, p.backImg, () => {
+        pmObj.loaded = true;
       });
+      const kPlane = new T.Mesh(
+        new T.PlaneGeometry(kidW, kidH),
+        new T.MeshBasicMaterial({ map: kTex, transparent: true, alphaTest: 0.08, side: T.DoubleSide })
+      );
+      kPlane.position.y = kidH / 2;
+      kPlane.userData.passengerIdx = idx;
+      grp.add(kPlane);
+      pmObj.spriteMesh = kPlane;
+
+      const ringMat = ringMatBase.clone();
+      const ring = new T.Mesh(new T.RingGeometry(0.46, 0.62, 24), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.02, 0);
+      ring.userData.passengerIdx = idx;
+      grp.add(ring);
+      pmObj.ringMat = ringMat;
+      pmObj.ring = ring;
+
+      grp.visible = !p.boarded;
+      scene.add(grp);
+      _passengerModels.push(pmObj);
     });
   }
 
@@ -1472,7 +949,7 @@
         new T.OctahedronGeometry(0.18, 0),
         new T.MeshBasicMaterial({ color: cols[i % cols.length] })
       );
-      mesh.position.set(x, y + 1.6, z);
+      mesh.position.set(x, y + 1.4, z);
       scene.add(mesh);
       const ang = (Math.PI * 2 * i) / 12;
       _starsFx.push({
@@ -1499,41 +976,25 @@
     const maxDpr = global.innerWidth <= 768 ? 1.5 : 2;
     renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, maxDpr));
     renderer.setSize(w, h, false);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputEncoding = T.sRGBEncoding || 3001;
 
     const scene = new T.Scene();
-    scene.background = new T.Color(0xbce8ff);
-    scene.fog = new T.Fog(0xdbeafe, 26, 92);
+    scene.background = new T.Color(0xc2ecff);
+    scene.fog = new T.Fog(0xdbeafe, 28, 95);
 
     const aspect = w / h;
-    const camZ = aspect < 1.35 ? 17.6 : 13.8;
+    const camZ = aspect < 1.35 ? 18.2 : 14.2;
     const camera = new T.PerspectiveCamera(42, aspect, 0.1, 160);
-    _camPosCurrent = { x: 0, y: 5.8, z: camZ + 1.8 };
-    _camLookCurrent = { x: 0, y: 1.75, z: 0.15 };
+    _camPosCurrent = { x: 0, y: 5.0, z: camZ };
+    _camLookCurrent = { x: 0, y: 2.1, z: 0.15 };
     camera.position.set(_camPosCurrent.x, _camPosCurrent.y, _camPosCurrent.z);
     camera.lookAt(_camLookCurrent.x, _camLookCurrent.y, _camLookCurrent.z);
 
-    // Rich balanced lighting so toy colors pop vividly without glare washout
-    const hemi = new T.HemisphereLight(0xf8fafc, 0x22c55e, 0.65);
+    const hemi = new T.HemisphereLight(0xf8fafc, 0x22c55e, 0.75);
     scene.add(hemi);
-
-    const sunLight = new T.DirectionalLight(0xfffbeb, 0.66);
+    const sunLight = new T.DirectionalLight(0xfffbeb, 0.55);
     sunLight.position.set(10, 16, 14);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
-    sunLight.shadow.camera.near = 2;
-    sunLight.shadow.camera.far = 48;
-    sunLight.shadow.camera.left = -16;
-    sunLight.shadow.camera.right = 16;
-    sunLight.shadow.camera.top = 12;
-    sunLight.shadow.camera.bottom = -12;
     scene.add(sunLight);
-
-    const fillLight = new T.DirectionalLight(0xfce7f3, 0.28);
-    fillLight.position.set(-10, 6, 8);
-    scene.add(fillLight);
 
     _stationEnv = buildStationEnvironment(T, scene);
     buildTrainAndPassengers3D(T, scene);
@@ -1541,7 +1002,7 @@
     _scene3d = { T, renderer, scene, camera, canvas };
     _camTargetMode = isPreviewMode ? 'preview' : 'overview';
 
-    // Direct 3D clicking on any waiting child boards them when clicked!
+    // Direct raycaster click on any waiting back-facing child on the platform!
     if (!isPreviewMode) {
       const raycaster = new T.Raycaster();
       const pointer = new T.Vector2();
@@ -1551,7 +1012,7 @@
         pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
-        const activeRigs = _passengerModels.filter((pm) => !_passengers[pm.idx]?.boarded).map((pm) => pm.rig);
+        const activeRigs = _passengerModels.filter((pm) => !_passengers[pm.idx]?.boarded).map((pm) => pm.group);
         const hits = raycaster.intersectObjects(activeRigs, true);
         if (hits.length) {
           let obj = hits[0].object;
@@ -1598,62 +1059,67 @@
         if (_stationEnv.hourHand) _stationEnv.hourHand.rotation.z = -sec * 0.05;
       }
 
-      const targetGlow = _phase === 'departing' || _phase === 'departed' ? 2.2 : 0.6;
-      _headlightPower += (targetGlow - _headlightPower) * Math.min(1, dt * 4);
-      if (_headlightSpot) _headlightSpot.intensity = _headlightPower;
-      if (_headlightLensMat) _headlightLensMat.emissiveIntensity = _headlightPower * 0.7;
-
+      // Depart strictly RIGHTWARD (+X) matching locomotive pointing RIGHT!
       if (_phase === 'departing') {
         const targetVel = _departTimer ? 8.8 : 0;
-        _trainVel += (targetVel - _trainVel) * Math.min(1, dt * 1.25);
-        _trainX -= _trainVel * dt;
-        if (_trainRoot) _trainRoot.position.x = _trainX;
+        _trainVel += (targetVel - _trainVel) * Math.min(1, dt * 1.3);
+        _trainX += _trainVel * dt;
+        if (_trainRoot) {
+          _trainRoot.position.x = _trainX;
+          _trainRoot.position.y = Math.abs(Math.sin(sec * 16)) * 0.03 * Math.min(1, _trainVel / 5);
+        }
         if (_trainVel > 0.35) {
           chugAcc += _trainVel * dt;
-          if (chugAcc > 1.85) {
+          if (chugAcc > 1.8) {
             chugAcc = 0;
             TrainSfx.chug();
           }
         }
       } else if (_trainRoot) {
-        _trainRoot.position.y = Math.sin(sec * 18) * 0.008;
+        _trainRoot.position.y = Math.sin(sec * 12) * 0.008;
       }
 
-      const spinVel = _trainVel;
-      _wheelAngle += spinVel * dt * 2.1;
-      for (const w of _wheelGroups) {
-        w.mesh.rotation.z += (spinVel * dt) / Math.max(0.2, w.r);
-      }
-      for (const cr of _sideRods) {
-        cr.mesh.position.x = cr.baseX + Math.cos(_wheelAngle) * 0.18;
-        cr.mesh.position.y = cr.baseY + Math.sin(_wheelAngle) * 0.14;
-      }
-
-      if (_locoObj && _locoObj.driver) {
-        _locoObj.driver.parts.armL.rotation.z = -2.25 + Math.sin(sec * 5.2) * 0.32;
-        _locoObj.driver.parts.headGroup.rotation.z = Math.sin(sec * 2.4) * 0.07;
+      // Spin wheel overlays clockwise when rolling right!
+      for (const wo of _wheelSpinOverlay) {
+        if (_trainVel > 0.1) {
+          wo.mat.opacity = 0.65;
+          wo.group.rotation.z -= (_trainVel * dt) / Math.max(0.2, wo.r);
+        } else {
+          wo.mat.opacity = 0;
+        }
       }
 
-      // Billowing White Steam Puffs from Smokestack
-      const smokeRate = _trainVel > 0.5 ? 0.11 : 0.28;
+      // Pop scale animation when passenger window fills!
+      for (const so of _seatOverlays) {
+        if (so.mesh && so.mesh.visible && so.popT > 0) {
+          so.popT = Math.max(0, so.popT - dt * 2.4);
+          const s = 1 + Math.sin(so.popT * Math.PI) * 0.12;
+          so.mesh.scale.set(s, s, 1);
+        } else if (so.mesh) {
+          so.mesh.scale.set(1, 1, 1);
+        }
+      }
+
+      // Billowing 3D White Smoke Puffs above the right-facing red chimney (drifting gently trailing left!)
+      const smokeRate = _trainVel > 0.5 ? 0.14 : 0.38;
       _smokeSpawnAcc += dt;
-      if (_smokeSpawnAcc >= smokeRate && _trainRoot && _locoObj) {
+      if (_smokeSpawnAcc >= smokeRate && _trainRoot) {
         _smokeSpawnAcc = 0;
         const puff = new T.Mesh(
-          new T.SphereGeometry(0.32, 12, 10),
-          new T.MeshLambertMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.9 })
+          new T.SphereGeometry(0.26, 12, 10),
+          new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
         );
         puff.position.set(
-          _trainX + _smokeEmitterWorldX,
-          _locoObj.chimneyLocalY * 1.12 + 0.08,
-          -1.2 + (Math.random() - 0.5) * 0.12
+          _trainX + 3.22,
+          4.18,
+          -0.64 + (Math.random() - 0.5) * 0.08
         );
         scene.add(puff);
         _smokePuffs.push({
           mesh: puff,
-          vy: _trainVel > 0.5 ? 1.7 : 1.15,
-          vx: _trainVel > 0.5 ? 1.4 : 0.42,
-          life: 1.55
+          vy: _trainVel > 0.5 ? 1.55 : 0.95,
+          vx: _trainVel > 0.5 ? -1.4 : -0.45,
+          life: 1.4
         });
       }
       for (let i = _smokePuffs.length - 1; i >= 0; i--) {
@@ -1667,69 +1133,55 @@
         } else {
           sp.mesh.position.y += sp.vy * dt;
           sp.mesh.position.x += sp.vx * dt;
-          const growth = 1 + (1.55 - sp.life) * 1.45;
+          const growth = 1 + (1.4 - sp.life) * 1.1;
           sp.mesh.scale.setScalar(growth);
-          sp.mesh.material.opacity = Math.max(0, (sp.life / 1.55) * 0.78);
+          sp.mesh.material.opacity = Math.max(0, (sp.life / 1.4) * 0.65);
         }
       }
 
-      // Animate Standing, Walking-To-Train & Seated Waving Children!
+      // Animate Waiting & Walking Children (facing toward train!)
       for (const pm of _passengerModels) {
         const pass = _passengers[pm.idx];
-        const parts = pm.parts;
         if (!pass) continue;
 
         if (_boardingAnim && _boardingAnim.idx === pm.idx) {
           const b = _boardingAnim;
-          b.t = Math.min(1, b.t + dt * 0.85);
-          const t = b.t;
-          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-          const cx = b.startX + (b.doorX - b.startX) * ease;
-          const cz = b.startZ + (b.doorZ - b.startZ) * ease;
-          const cy = b.startY + (b.doorY - b.startY) * ease + Math.abs(Math.sin(t * Math.PI * 6)) * 0.08;
-          pm.rig.position.set(cx, cy, cz);
-          pm.rig.rotation.y = Math.atan2(b.doorX - b.startX, b.doorZ - b.startZ);
-          const stride = Math.sin(t * Math.PI * 10);
-          parts.legL.rotation.x = stride * 0.55;
-          parts.legR.rotation.x = -stride * 0.55;
-          parts.armL.rotation.x = -stride * 0.45;
-          parts.armR.rotation.x = stride * 0.45;
+          b.t = Math.min(1, b.t + dt * 0.95);
+          const ease = b.t < 0.5 ? 2 * b.t * b.t : 1 - Math.pow(-2 * b.t + 2, 2) / 2;
+          const cx = b.startX + (b.targetX - b.startX) * ease;
+          const cz = b.startZ + (b.targetZ - b.startZ) * ease;
+          const hop = Math.abs(Math.sin(b.t * Math.PI * 8)) * 0.14;
+          const sc = 1 - ease * 0.25;
+          pm.group.visible = true;
+          pm.group.position.set(cx, b.startY + hop, cz);
+          pm.group.scale.setScalar(sc);
+          pm.group.rotation.z = Math.sin(b.t * Math.PI * 8) * 0.06;
           pm.ring.visible = false;
+
           if (b.t >= 1) {
-            const car = _carriages[pass.carriageIdx];
-            if (car) {
-              scene.remove(pm.rig);
-              car.group.add(pm.rig);
-              const singleOccupant = car.seatedChildren.length === 1;
-              const sx = singleOccupant ? 0 : (car.seatSlots[pass.seatSlot % car.seatSlots.length] || 0);
-              pm.rig.position.set(sx, 0.78, 0.42);
-              pm.rig.scale.setScalar(0.8);
-              pm.rig.rotation.y = 0; // Center-framed facing out the big golden carriage window!
-            }
+            pm.group.visible = false;
             pass.boarded = true;
+            const seatOv = _seatOverlays.find((s) => s.passengerIdx === pm.idx);
+            if (seatOv && seatOv.mesh) {
+              seatOv.mesh.visible = true;
+              seatOv.popT = 1.0;
+            }
             _boardingAnim = null;
           }
         } else if (pass.boarded) {
-          parts.legL.rotation.x = -1.1;
-          parts.legR.rotation.x = -1.1;
-          parts.armL.rotation.x = 0;
-          parts.armR.rotation.z = 2.15 + Math.sin(sec * 6.2 + pm.phaseOffset) * 0.34;
-          parts.headGroup.rotation.y = Math.sin(sec * 2 + pm.phaseOffset) * 0.14;
+          pm.group.visible = false;
           pm.ring.visible = false;
         } else {
+          pm.group.visible = true;
+          pm.group.scale.setScalar(1);
           const ph = sec * 2.1 + pm.phaseOffset;
-          pm.rig.position.set(pm.baseX, pm.baseY + Math.sin(ph) * 0.025, pm.baseZ);
-          parts.legL.rotation.x = 0;
-          parts.legR.rotation.x = 0;
-          parts.armL.rotation.x = 0;
-          parts.armR.rotation.z = 2.0 + Math.sin(ph * 1.4) * 0.28; // Cheerful greeting wave!
-
+          pm.group.position.set(pm.baseX, pm.baseY + Math.sin(ph) * 0.03, pm.baseZ);
           if (pm.shakeT > 0) {
             pm.shakeT = Math.max(0, pm.shakeT - dt);
-            parts.headGroup.rotation.y = Math.sin(pm.shakeT * 36) * 0.45;
+            pm.group.rotation.z = Math.sin(pm.shakeT * 38) * 0.1;
             pm.ringMat.color.setHex(0xef4444);
           } else {
-            parts.headGroup.rotation.y = Math.sin(sec * 0.85 + pm.phaseOffset) * 0.2;
+            pm.group.rotation.z = Math.sin(ph * 0.65) * 0.025;
             pm.ringMat.color.setHex(0xff3d94);
             pm.ring.scale.setScalar(1 + Math.sin(ph) * 0.05);
           }
@@ -1755,18 +1207,18 @@
       }
 
       const aspectNow = Math.max(0.6, curW / curH);
-      const baseZ = aspectNow < 1.35 ? 18.8 : 14.8;
-      let goalCam = { x: 0, y: 5.35, z: baseZ };
-      let goalLook = { x: 0, y: 2.0, z: 0.15 };
+      const baseZ = aspectNow < 1.35 ? 18.4 : 14.2;
+      let goalCam = { x: 0, y: 4.95, z: baseZ };
+      let goalLook = { x: 0, y: 2.1, z: 0.15 };
 
       if (_camTargetMode === 'preview') {
-        goalCam = { x: Math.sin(sec * 0.45) * 3.8, y: 5.1, z: baseZ - 0.5 };
+        goalCam = { x: Math.sin(sec * 0.45) * 3.0, y: 4.8, z: baseZ - 0.6 };
       } else if (_camTargetMode === 'boarding') {
-        goalCam = { x: _camFocusPos.x * 0.65, y: 4.45, z: baseZ * 0.78 };
-        goalLook = { x: _camFocusPos.x * 0.75, y: 1.7, z: 0.4 };
+        goalCam = { x: _camFocusPos.x * 0.45, y: 4.35, z: baseZ * 0.85 };
+        goalLook = { x: _camFocusPos.x * 0.6, y: 2.0, z: 0.1 };
       } else if (_camTargetMode === 'depart') {
-        goalCam = { x: -3.2, y: 5.8, z: baseZ + 1.2 };
-        goalLook = { x: Math.max(-28, _trainX - 2.0), y: 1.75, z: -1.2 };
+        goalCam = { x: 3.5, y: 5.3, z: baseZ + 0.8 };
+        goalLook = { x: Math.min(28, _trainX + 2.0), y: 2.1, z: -0.68 };
       }
 
       _camPosCurrent.x += (goalCam.x - _camPosCurrent.x) * Math.min(1, dt * 3.0);
@@ -1818,19 +1270,25 @@
       ? shuffle(poolAyahs).slice(0, targetCount)
       : poolAyahs.slice(0, targetCount);
 
-    _passengers = chosenAyahs.map((ay, idx) => ({
-      idx,
-      ayahNumber: Number(ay.n),
-      ayahText: String(ay.t || ''),
-      surahNumber: sNum,
-      surahName: sMeta.name,
-      platformX: 0,
-      platformZ: 3.12,
-      carriageIdx: 0,
-      seatSlot: 0,
-      boarded: false,
-      appearance: CHILD_APPEARANCES[idx % CHILD_APPEARANCES.length]
-    }));
+    _passengers = chosenAyahs.map((ay, idx) => {
+      const seatSpec = CORE_SEATS[idx % CORE_SEATS.length];
+      return {
+        idx,
+        ayahNumber: Number(ay.n),
+        ayahText: String(ay.t || ''),
+        surahNumber: sNum,
+        surahName: sMeta.name,
+        platformX: 0,
+        platformZ: 2.85,
+        targetSeatX: 0,
+        targetSeatY: 3.0,
+        boarded: false,
+        role: seatSpec.role,
+        backImg: seatSpec.backImg,
+        seatImg: seatSpec.seatImg,
+        aspectRatio: seatSpec.aspectRatio
+      };
+    });
 
     _targetQueue = chosenAyahs.map((ay) => Number(ay.n));
   }
@@ -1856,7 +1314,7 @@
     const tot = Math.max(1, _passengers.length);
     const boardedCount = _passengers.filter((p) => p.boarded).length;
     if (stepEl) stepEl.textContent = `الآية ${Math.min(boardedCount + 1, tot)} من ${tot}`;
-    if (ptsEl) ptsEl.textContent = `🏆 النقاط: ${_points}`;
+    if (ptsEl) ptsEl.textContent = `🏆 ${_points}`;
     if (okEl) okEl.textContent = `🚂 ركب القطار: ${boardedCount} / ${tot}`;
     if (fillEl) fillEl.style.width = `${Math.round((boardedCount / tot) * 100)}%`;
   }
@@ -1911,20 +1369,18 @@
     _correctCount += 1;
     _points += 10;
     const pm = _passengerModels[idx];
-    const car = _carriages[p.carriageIdx];
-    const doorWorldX = car ? car.localX : 0;
-    _camFocusPos = { x: (p.platformX + doorWorldX) * 0.5, z: 0.4 };
+    const tgtX = p.targetSeatX || 0;
+    _camFocusPos = { x: ((pm ? pm.baseX : p.platformX) + tgtX) * 0.5, z: 0.4 };
     _camTargetMode = 'boarding';
 
     _boardingAnim = {
       idx,
       t: 0,
       startX: pm ? pm.baseX : p.platformX,
-      startY: pm ? pm.baseY : 0.44,
-      startZ: pm ? pm.baseZ : p.platformZ,
-      doorX: doorWorldX,
-      doorY: 0.54,
-      doorZ: 0.36
+      startY: pm ? pm.baseY : 0.42,
+      startZ: pm ? pm.baseZ : 2.85,
+      targetX: tgtX,
+      targetZ: -0.2
     };
 
     spawnCelebrationStars(pm ? pm.baseX : p.platformX, 0.8, p.platformZ);
@@ -1948,7 +1404,7 @@
         refreshPassengerCardsUi();
         pushRemoteSnapshot('train-next');
       }
-    }, 1450);
+    }, 1250);
   }
 
   function startFinaleDeparture() {
@@ -1962,9 +1418,9 @@
       if (_screenMode !== 'play') return;
       TrainSfx.whistle();
       _departTimer = 1;
-      spawnCelebrationStars(-4, 2.2, -1.2);
-      spawnCelebrationStars(2, 2.2, -1.2);
-    }, 520);
+      spawnCelebrationStars(2, 2.2, -0.68);
+      spawnCelebrationStars(-1, 2.2, -0.68);
+    }, 450);
 
     scheduleTimer(() => {
       if (_screenMode !== 'play') return;
@@ -1973,7 +1429,7 @@
       _screenMode = 'win';
       render();
       pushRemoteSnapshot('train-win');
-    }, 3600);
+    }, 3400);
   }
 
   async function startNewRound() {
@@ -2008,7 +1464,7 @@
   }
 
   /* =========================================================
-     Clean Minimal RTL UI (Zero Implementation/Marketing Prose)
+     Clean Minimal RTL UI
   ========================================================= */
   function renderSetupView(mount) {
     dispose3DScene();
@@ -2113,7 +1569,7 @@
       _cfg.surahNum = Number(e.target.value) || 1;
       const mx = getSurahAyahMax(_cfg.surahNum);
       _cfg.fromAyah = 1;
-      _cfg.toAyah = Math.min(mx, 4);
+      _cfg.toAyah = Math.min(mx, 3);
       commitCfg(true);
     };
     document.getElementById('qt-from-ayah').onchange = (e) => { _cfg.fromAyah = Number(e.target.value) || 1; commitCfg(true); };
@@ -2235,7 +1691,7 @@
         <div class="lcl-win-card qt-win-card">
           <div class="lcl-win-car-stage">
             <span>🌟</span>
-            <img src="assets/images/train-toy-ref.jpg?v=20270101h" alt="قطار الآيات" style="height:96px;width:96px;object-fit:cover;border-radius:20px;border:3px solid #fbbf24;box-shadow:0 10px 22px rgba(219,29,116,0.22);" />
+            <img src="${TRAIN_ASSETS.fullRight}" alt="قطار الآيات" style="height:112px;width:auto;filter:drop-shadow(0 10px 18px rgba(219,29,116,0.22));" />
             <span>🚂</span>
           </div>
           <h2 style="margin:0;color:#831843;font-size:1.85rem;font-weight:900;">أحسنت يا بطل!</h2>
@@ -2421,8 +1877,13 @@
         gameName: 'quran-train-3d',
         mode: _screenMode,
         phase: _phase,
+        facingDirection: 'right',
+        kidsFacingTrain: true,
         recitationSource: 'student-self',
         screenAudioPlaysAyah: false,
+        trainBaseLoaded: _trainBaseLoaded,
+        kidsSpritesLoaded: _passengerModels.filter((pm) => pm.loaded).length,
+        seatsLoaded: _seatOverlays.filter((s) => s.loaded).length,
         cfg: { ..._cfg },
         stepIdx: _stepIdx,
         totalSteps: _passengers.length,
@@ -2434,12 +1895,9 @@
           idx: p.idx,
           ayahNumber: p.ayahNumber,
           boarded: p.boarded,
-          carriageIdx: p.carriageIdx,
-          role: p.appearance && p.appearance.role
+          role: p.role
         })),
-        carriageCount: _carriages.length,
-        hasLocomotive: Boolean(_locoObj),
-        wheelCount: _wheelGroups.length,
+        carriageCount: 2 + Math.max(0, _passengers.length - 3),
         trainX: _trainX,
         trainVel: _trainVel,
         sfxPlayCount: _sfxPlayCount,
