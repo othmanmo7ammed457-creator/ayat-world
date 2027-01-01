@@ -19,6 +19,7 @@
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== targetView);
     });
+    document.body.classList.toggle('ayat-hide-wa-float', targetView !== 'start');
     if (targetView !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
       global.AyatGamesScreen.disposeGamesSection();
     }

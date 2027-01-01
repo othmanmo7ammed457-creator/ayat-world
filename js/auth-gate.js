@@ -1848,6 +1848,9 @@
         #ayat-wa-float-link:active {
           transform: translateY(2px);
         }
+        body.ayat-hide-wa-float #ayat-wa-float-link {
+          display: none !important;
+        }
         .ayat-wa-3d-badge {
           width: 56px;
           height: 56px;
@@ -1906,6 +1909,10 @@
       document.body.appendChild(btn);
     }
     btn.href = href;
+    const startScr = document.getElementById('screen-start');
+    if (startScr && startScr.classList.contains('hidden')) {
+      document.body.classList.add('ayat-hide-wa-float');
+    }
   }
 
   /** Publish platform update announcement locally & to Firestore (+ optional webhook dispatch). */
