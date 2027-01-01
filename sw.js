@@ -4,7 +4,7 @@
    page views avoid hammering origin servers while keeping HTML fresh.
    ========================================================================== */
 const CACHE_PREFIX = 'ayat-world-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v20270101k';
+const CACHE_NAME = CACHE_PREFIX + 'v20270101m';
 
 const CORE_PRECACHE = [
   'vendor/three/three.min.js',
@@ -22,15 +22,16 @@ const CORE_PRECACHE = [
   'css/ceremony.css?v=20261231d',
   'css/games-hub.css?v=20270101f',
   'js/auth-gate.js?v=20270101e',
-  'js/main.js?v=20270101k',
+  'js/main.js?v=20270101m',
   'js/core/quran-library.js?v=20270101d',
   'js/core/reciters-library.js?v=20261230z',
   'js/core/pdf-hd-viewer.js?v=20261231d',
   'js/core/digital-library.js?v=20270101d',
   'js/ui/library-screen.js?v=20270101d',
   'js/ui/games-screen.js?v=20270101e',
+  'js/games/games-remote.js?v=20270101m',
   'js/games/listen-choose-letter-3d.js?v=20270101c',
-  'js/games/quran-train-3d.js?v=20270101k',
+  'js/games/quran-train-3d.js?v=20270101m',
   'assets/images/brand-ayat-academy.jpg?v=20261230d',
   'assets/images/car-yellow-rear.png?v=20261230w',
   'assets/images/train-full-right.png?v=20270101k',
@@ -38,9 +39,9 @@ const CORE_PRECACHE = [
   'assets/images/train-seat-cab.png?v=20270101k',
   'assets/images/train-seat-pink.png?v=20270101k',
   'assets/images/train-seat-purple.png?v=20270101k',
-  'assets/images/train-kid-back-1.png?v=20270101k',
-  'assets/images/train-kid-back-2.png?v=20270101k',
-  'assets/images/train-kid-back-3.png?v=20270101k',
+  'assets/images/train-kid-front-1.png?v=20270101m',
+  'assets/images/train-kid-front-2.png?v=20270101m',
+  'assets/images/train-kid-front-3.png?v=20270101m',
   'assets/images/tree-cartoon.png?v=20261231t'
 ];
 

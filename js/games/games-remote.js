@@ -199,6 +199,8 @@
   let _activeSlug = '';
   let _enabled = false;
   let _hasRemoteState = false;
+  let _lastStateUpdatedAt = 0;
+  let _lastSentAt = 0;
   let _studentOnline = false;
   let _studentLastSeenAt = 0;
   let _studentDeviceLabel = '';
@@ -260,6 +262,9 @@
   function handleIncomingStateMsg(msg) {
     if (!msg || typeof msg !== 'object') return;
     if (!isStudentMode()) return; // Teacher is authoritative for state!
+    const ts = Number(msg.updatedAt) || 0;
+    if (ts && ts < _lastStateUpdatedAt) return;
+    if (ts > _lastStateUpdatedAt) _lastStateUpdatedAt = ts;
     _hasRemoteState = true;
     const prevEnabled = _enabled;
     _enabled = Boolean(msg.enabled);
@@ -302,12 +307,14 @@
   function broadcastStateEnvelope() {
     if (isStudentMode()) return;
     const slug = _activeSlug || getRoomSlug();
+    const nowTs = Math.max(Date.now(), _lastSentAt + 1);
+    _lastSentAt = nowTs;
     const env = {
       v: 1,
       slug,
       enabled: Boolean(_enabled),
       hostOnline: true,
-      updatedAt: Date.now(),
+      updatedAt: nowTs,
       snapshot: _lastSnapshot
     };
     writeLsJson(lsStateKey(slug), env);
@@ -451,6 +458,7 @@
       if (existing && typeof existing.enabled === 'boolean') {
         _hasRemoteState = true;
         _enabled = Boolean(existing.enabled);
+        _lastStateUpdatedAt = Number(existing.updatedAt) || 0;
         if (existing.snapshot) _lastSnapshot = existing.snapshot;
       } else {
         _enabled = false;

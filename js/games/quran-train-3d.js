@@ -8,7 +8,7 @@
 
   const LS_CFG_KEY = 'ayat_quran_train_3d_cfg_v3';
 
-  const ASSET_VER = '20270101k';
+  const ASSET_VER = '20270101m';
   const TRAIN_ASSETS = {
     emptyRight: `assets/images/train-empty-right.png?v=${ASSET_VER}`,
     fullRight: `assets/images/train-full-right.png?v=${ASSET_VER}`,
@@ -20,33 +20,33 @@
   const CORE_SEATS = [
     {
       role: 'boy_beige_jacket',
-      backImg: `assets/images/train-kid-back-1.png?v=${ASSET_VER}`,
+      backImg: `assets/images/train-kid-front-1.png?v=${ASSET_VER}`,
       seatImg: `assets/images/train-seat-cab.png?v=${ASSET_VER}`,
       cx: 0.5818,
       cy: 0.3992,
       nw: 0.2917,
       nh: 0.3978,
-      aspectRatio: 243 / 688
+      aspectRatio: 271 / 716
     },
     {
       role: 'girl_pink_bow',
-      backImg: `assets/images/train-kid-back-2.png?v=${ASSET_VER}`,
+      backImg: `assets/images/train-kid-front-2.png?v=${ASSET_VER}`,
       seatImg: `assets/images/train-seat-pink.png?v=${ASSET_VER}`,
       cx: 0.3290,
       cy: 0.4553,
       nw: 0.2139,
       nh: 0.3559,
-      aspectRatio: 314 / 675
+      aspectRatio: 309 / 684
     },
     {
       role: 'boy_blue_hoodie',
-      backImg: `assets/images/train-kid-back-3.png?v=${ASSET_VER}`,
+      backImg: `assets/images/train-kid-front-3.png?v=${ASSET_VER}`,
       seatImg: `assets/images/train-seat-purple.png?v=${ASSET_VER}`,
       cx: 0.1151,
       cy: 0.4553,
       nw: 0.2204,
       nh: 0.3559,
-      aspectRatio: 243 / 678
+      aspectRatio: 241 / 704
     }
   ];
 
@@ -1878,7 +1878,8 @@
         mode: _screenMode,
         phase: _phase,
         facingDirection: 'right',
-        kidsFacingTrain: true,
+        kidsFacingTrain: false,
+        kidsFacingUser: true,
         recitationSource: 'student-self',
         screenAudioPlaysAyah: false,
         trainBaseLoaded: _trainBaseLoaded,
