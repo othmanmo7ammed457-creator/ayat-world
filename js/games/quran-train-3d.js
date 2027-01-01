@@ -1717,7 +1717,8 @@
 
       const curW = Math.max(300, canvas.clientWidth);
       const curH = Math.max(240, canvas.clientHeight);
-      if (canvas.width !== Math.round(curW * renderer.getPixelRatio())) {
+      const curDpr = renderer.getPixelRatio();
+      if (canvas.width !== Math.round(curW * curDpr) || canvas.height !== Math.round(curH * curDpr)) {
         renderer.setSize(curW, curH, false);
         camera.aspect = curW / curH;
         camera.updateProjectionMatrix();

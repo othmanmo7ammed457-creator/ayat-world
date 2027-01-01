@@ -1169,7 +1169,8 @@
 
       const curW = Math.max(300, canvas.clientWidth);
       const curH = Math.max(240, canvas.clientHeight);
-      if (canvas.width !== Math.round(curW * renderer.getPixelRatio())) {
+      const curDpr = renderer.getPixelRatio();
+      if (canvas.width !== Math.round(curW * curDpr) || canvas.height !== Math.round(curH * curDpr)) {
         renderer.setSize(curW, curH, false);
         camera.aspect = curW / curH;
         camera.updateProjectionMatrix();
@@ -1705,6 +1706,11 @@
     const s = msg && msg.snapshot;
     if (!s || !isRemoteStudent()) return;
     if (s.activeGame === 'quran-train') return;
+    if (global.AyatGamesScreen && typeof global.AyatGamesScreen.getActiveGameKey === 'function'
+      && global.AyatGamesScreen.getActiveGameKey() !== 'car-letters'
+      && typeof global.AyatGamesScreen.selectGame === 'function') {
+      global.AyatGamesScreen.selectGame('car-letters', { fromRemote: true });
+    }
     if (s.roundId === _lastAppliedRoundId && Number(s.seq) <= _lastAppliedSeq) return;
     _lastAppliedRoundId = String(s.roundId || '');
     _lastAppliedSeq = Number(s.seq) || 0;

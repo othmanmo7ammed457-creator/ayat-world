@@ -1,7 +1,7 @@
 /**
  * Games Section Controller (قسم الألعاب 🎮)
- * Standalone modular Games Hub hosting interactive 3D games including
- * «مغامرة سيارة الحروف 3D 🚗🌳» without altering or depending on any removed Child Hub views.
+ * Displays the Games Hub as interactive 3D circular medallions on entry
+ * (no game pre-opened), and opens the selected game edge-to-edge fullscreen.
  */
 (function (global) {
   'use strict';
@@ -10,9 +10,50 @@
   let _statusBound = false;
   let _remotePanelOpen = false;
   let _outsideBound = false;
-  let _activeGameKey = 'car-letters'; // 'car-letters' | 'quran-train'
+  let _activeGameKey = null; // null = hub (3D circles) | 'car-letters' | 'quran-train'
 
-  function updateCatalogPillsUi() {
+  const GAME_META = {
+    'car-letters': {
+      title: '🚗 مغامرة سيارة الحروف 3D'
+    },
+    'quran-train': {
+      title: '🚂 قطار الآيات 3D — رحلة الاستماع'
+    }
+  };
+
+  function isRemoteStudentMode() {
+    return Boolean(global.AyatGamesRemote && global.AyatGamesRemote.isStudentMode());
+  }
+
+  function placeRemoteOrb(slotId) {
+    const orbWrap = document.getElementById('games-remote-orb-wrap');
+    const slot = document.getElementById(slotId);
+    if (orbWrap && slot && orbWrap.parentElement !== slot) {
+      slot.appendChild(orbWrap);
+    }
+  }
+
+  function updateFullscreenUi() {
+    const sec = document.getElementById('screen-games');
+    const hub = document.getElementById('games-hub-view');
+    const fsStage = document.getElementById('games-stage-fullscreen');
+    const fsTitle = document.getElementById('games-fs-active-title');
+    const isOpen = Boolean(_activeGameKey);
+
+    if (sec) sec.classList.toggle('is-game-open', isOpen);
+    document.body.classList.toggle('ayat-game-fullscreen', isOpen);
+    if (hub) hub.classList.toggle('hidden', isOpen);
+    if (fsStage) fsStage.classList.toggle('hidden', !isOpen);
+
+    if (isOpen) {
+      placeRemoteOrb('games-fs-orb-slot');
+      if (fsTitle && GAME_META[_activeGameKey]) {
+        fsTitle.textContent = GAME_META[_activeGameKey].title;
+      }
+    } else {
+      placeRemoteOrb('games-hub-orb-slot');
+    }
+
     const carBtn = document.getElementById('games-pick-car-letters');
     const trainBtn = document.getElementById('games-pick-quran-train');
     if (carBtn) carBtn.classList.toggle('is-active', _activeGameKey === 'car-letters');
@@ -29,33 +70,45 @@
     }
   }
 
+  function closeGameToHub() {
+    _activeGameKey = null;
+    if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
+      global.AyatListenLetterGame.dispose();
+    }
+    if (global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.dispose === 'function') {
+      global.AyatQuranTrainGame.dispose();
+    }
+    const host = document.getElementById('lcl-game-host');
+    if (host) host.innerHTML = '';
+    setRemotePanelOpen(false);
+    updateFullscreenUi();
+    global.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
   function selectGame(nextKey, opts) {
     const key = nextKey === 'quran-train' ? 'quran-train' : 'car-letters';
     const options = opts || {};
     const changed = key !== _activeGameKey;
     _activeGameKey = key;
     mountShell();
-    updateCatalogPillsUi();
+    updateFullscreenUi();
 
     if (key === 'quran-train') {
       if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
         global.AyatListenLetterGame.dispose();
       }
-      if (!options.fromRemote && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.mountInGamesSection === 'function') {
-        global.AyatQuranTrainGame.mountInGamesSection('lcl-game-host');
-      } else if (options.fromRemote && changed && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.mountInGamesSection === 'function') {
+      if ((!options.fromRemote || changed) && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.mountInGamesSection === 'function') {
         global.AyatQuranTrainGame.mountInGamesSection('lcl-game-host');
       }
     } else {
       if (global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.dispose === 'function') {
         global.AyatQuranTrainGame.dispose();
       }
-      if (!options.fromRemote && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
-        global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
-      } else if (options.fromRemote && changed && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
+      if ((!options.fromRemote || changed) && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
         global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
       }
     }
+    global.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function setRemotePanelOpen(nextOpen) {
@@ -131,7 +184,7 @@
       }
       if (stuTxt) {
         stuTxt.textContent = status.enabled
-          ? 'يمكنكِ الآن اللعب والتحكم في مغامرة سيارة الحروف من جهازك (الموبايل أو اللابتوب) كأنها مفتوحة عندك مباشرة.'
+          ? 'يمكنكِ الآن اللعب والتحكم في اللعبة من جهازك (الموبايل أو اللابتوب) كأنها مفتوحة عندك مباشرة.'
           : status.hasRemoteState
             ? 'أوقفت المعلمة الريموت مؤقتاً — يمكنكِ البقاء على نفس الرابط وسيُفتح التحكم تلقائياً فور سماح المعلمة.'
             : 'انتظري حتى تضغط المعلمة على «السماح وتفعيل الريموت» على جهازها لتبدأي التحكم مباشرة من نفس الرابط الثابت.';
@@ -142,7 +195,7 @@
   function mountShell() {
     const sec = document.getElementById('screen-games');
     if (!sec) return null;
-    if (_mounted && sec.querySelector('#lcl-game-host')) return sec;
+    if (_mounted && sec.querySelector('#games-hub-view') && sec.querySelector('#lcl-game-host')) return sec;
     _mounted = true;
 
     const remote = global.AyatGamesRemote;
@@ -152,64 +205,96 @@
 
     sec.innerHTML = `
       <div class="games-sec-container">
-        <div class="games-sec-hero">
-          <div>
-            <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية 3D</h1>
-            <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد لتعليم القرآن الكريم وأصوات الحروف العربية بأسلوب ممتع وتفاعلي</p>
-          </div>
-          <div class="games-selector-strip">
-            <button type="button" id="games-pick-car-letters" class="games-catalog-pill ${_activeGameKey === 'car-letters' ? 'is-active' : ''}" style="display:inline-flex;align-items:center;gap:8px;">
-              <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="سيارة الحروف" style="height:24px;width:auto;" />
-              <span>مغامرة سيارة الحروف 3D</span>
-            </button>
-            <button type="button" id="games-pick-quran-train" class="games-catalog-pill ${_activeGameKey === 'quran-train' ? 'is-active' : ''}" style="display:inline-flex;align-items:center;gap:8px;">
-              <img src="assets/images/train-toy-ref.jpg?v=20270101b" alt="قطار الآيات" style="height:26px;width:26px;object-fit:cover;border-radius:8px;border:1.5px solid #fff;" />
-              <span>🚂 قطار الآيات 3D</span>
-            </button>
-            <div id="games-remote-orb-wrap" class="games-remote-orb-wrap ${isStu ? 'hidden' : ''}" dir="rtl">
-              <button type="button" id="games-remote-fab-btn" class="games-remote-orb-btn" aria-expanded="false" aria-controls="games-remote-bar" title="التحكم عن بُعد للطالب">
-                <span class="games-remote-orb-shine" aria-hidden="true"></span>
-                <span class="games-remote-orb-ico" aria-hidden="true">📡</span>
-                <span class="games-remote-orb-dot" aria-hidden="true"></span>
-              </button>
+        <!-- واجهة اختيار الألعاب عبر الدوائر ثلاثية الأبعاد -->
+        <div id="games-hub-view" class="games-hub-view">
+          <div class="games-sec-hero">
+            <div>
+              <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية 3D</h1>
+              <p class="games-sec-sub">اختاري أي لعبة من الدوائر ثلاثية الأبعاد لتُفتح لكِ بملء الشاشة الكاملة</p>
+            </div>
+            <div id="games-hub-orb-slot" class="games-selector-strip">
+              <div id="games-remote-orb-wrap" class="games-remote-orb-wrap ${isStu ? 'hidden' : ''}" dir="rtl">
+                <button type="button" id="games-remote-fab-btn" class="games-remote-orb-btn" aria-expanded="false" aria-controls="games-remote-bar" title="التحكم عن بُعد للطالب">
+                  <span class="games-remote-orb-shine" aria-hidden="true"></span>
+                  <span class="games-remote-orb-ico" aria-hidden="true">📡</span>
+                  <span class="games-remote-orb-dot" aria-hidden="true"></span>
+                </button>
 
-              <!-- لوحة تحكم المعلمة المنبثقة من الدائرة ثلاثية الأبعاد -->
-              <div id="games-remote-bar" class="games-remote-card games-remote-popover hidden" dir="rtl">
-                <div class="games-remote-top">
-                  <div class="games-remote-head">
-                    <strong>📡 رابط التحكم عن بُعد للطالب</strong>
-                    <span>رابط ثابت واحد يعمل على الموبايل واللابتوب.</span>
+                <!-- لوحة تحكم المعلمة المنبثقة من الدائرة ثلاثية الأبعاد -->
+                <div id="games-remote-bar" class="games-remote-card games-remote-popover hidden" dir="rtl">
+                  <div class="games-remote-top">
+                    <div class="games-remote-head">
+                      <strong>📡 رابط التحكم عن بُعد للطالب</strong>
+                      <span>رابط ثابت واحد يعمل على الموبايل واللابتوب.</span>
+                    </div>
+                    <div class="games-remote-badges">
+                      <span id="games-remote-status-badge" class="games-remote-badge is-off">⛔ الريموت متوقف حالياً</span>
+                      <span id="games-remote-student-badge" class="games-remote-badge is-wait">⚪ في انتظار دخول الطالب</span>
+                      <button type="button" id="games-remote-close-btn" class="games-remote-close-x" aria-label="إغلاق">✕</button>
+                    </div>
                   </div>
-                  <div class="games-remote-badges">
-                    <span id="games-remote-status-badge" class="games-remote-badge is-off">⛔ الريموت متوقف حالياً</span>
-                    <span id="games-remote-student-badge" class="games-remote-badge is-wait">⚪ في انتظار دخول الطالب</span>
-                    <button type="button" id="games-remote-close-btn" class="games-remote-close-x" aria-label="إغلاق">✕</button>
-                  </div>
-                </div>
 
-                <div class="games-remote-actions">
-                  <div class="games-remote-link-wrap">
-                    <input id="games-remote-url" type="text" readonly dir="ltr" class="games-remote-url-inp" value="${fixedUrl.replace(/"/g, '&quot;')}" aria-label="رابط الريموت الثابت للطالب" />
-                    <button type="button" id="games-remote-copy-btn" class="lcl-small-btn games-remote-btn-copy">📋 نسخ الرابط الثابت</button>
-                    <button type="button" id="games-remote-wa-btn" class="lcl-small-btn games-remote-btn-wa">💬 إرسال واتساب</button>
-                  </div>
-                  <div class="games-remote-switch-wrap">
-                    <button type="button" id="games-remote-allow-btn" class="games-remote-toggle-btn is-allow">✅ السماح وتفعيل الريموت</button>
-                    <button type="button" id="games-remote-stop-btn" class="games-remote-toggle-btn is-stop">⛔ إيقاف الريموت فوراً</button>
+                  <div class="games-remote-actions">
+                    <div class="games-remote-link-wrap">
+                      <input id="games-remote-url" type="text" readonly dir="ltr" class="games-remote-url-inp" value="${fixedUrl.replace(/"/g, '&quot;')}" aria-label="رابط الريموت الثابت للطالب" />
+                      <button type="button" id="games-remote-copy-btn" class="lcl-small-btn games-remote-btn-copy">📋 نسخ الرابط الثابت</button>
+                      <button type="button" id="games-remote-wa-btn" class="lcl-small-btn games-remote-btn-wa">💬 إرسال واتساب</button>
+                    </div>
+                    <div class="games-remote-switch-wrap">
+                      <button type="button" id="games-remote-allow-btn" class="games-remote-toggle-btn is-allow">✅ السماح وتفعيل الريموت</button>
+                      <button type="button" id="games-remote-stop-btn" class="games-remote-toggle-btn is-stop">⛔ إيقاف الريموت فوراً</button>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <div class="games-circles-grid" role="list" aria-label="الألعاب التعليمية 3D">
+            <button type="button" id="games-pick-car-letters" class="game-circle-3d game-circle-3d--pink" role="listitem">
+              <span class="game-circle-3d-shine" aria-hidden="true"></span>
+              <span class="game-circle-3d-ring" aria-hidden="true"></span>
+              <span class="game-circle-3d-badge">أ ب ت</span>
+              <span class="game-circle-3d-media game-circle-3d-media--contain">
+                <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="مغامرة سيارة الحروف 3D" />
+              </span>
+              <span class="game-circle-3d-title">🚗 سيارة الحروف 3D</span>
+              <span class="game-circle-3d-tag">اضغطي للفتح بملء الشاشة</span>
+            </button>
+
+            <button type="button" id="games-pick-quran-train" class="game-circle-3d game-circle-3d--sky" role="listitem">
+              <span class="game-circle-3d-shine" aria-hidden="true"></span>
+              <span class="game-circle-3d-ring" aria-hidden="true"></span>
+              <span class="game-circle-3d-badge">٣D 🚂</span>
+              <span class="game-circle-3d-media">
+                <img src="assets/images/train-toy-ref.jpg?v=20270101b" alt="قطار الآيات 3D" />
+              </span>
+              <span class="game-circle-3d-title">🚂 قطار الآيات 3D</span>
+              <span class="game-circle-3d-tag">اضغطي للفتح بملء الشاشة</span>
+            </button>
+          </div>
         </div>
 
-        <!-- شريط وضع الطالب عن بُعد -->
-        <div id="games-student-remote-bar" class="games-student-remote-card ${isStu ? '' : 'hidden'}" dir="rtl">
-          <span id="games-student-remote-pill" class="games-remote-badge is-off">⏳ جاري الاتصال...</span>
-          <span id="games-student-remote-text" class="games-student-remote-desc">انتظري تفعيل المعلمة للريموت على نفس الرابط الثابت.</span>
-        </div>
+        <!-- مسرح اللعبة بملء الشاشة الكاملة من أولها لآخرها -->
+        <div id="games-stage-fullscreen" class="games-stage-fullscreen hidden">
+          <div id="games-fs-topbar" class="games-fs-topbar" dir="rtl">
+            <div class="games-fs-topbar-right">
+              <button type="button" id="games-back-to-hub-btn" class="games-fs-back-btn">
+                ⬅️ العودة إلى الألعاب
+              </button>
+              <strong id="games-fs-active-title" class="games-fs-active-title"></strong>
+            </div>
+            <div id="games-fs-orb-slot" class="games-selector-strip"></div>
+          </div>
 
-        <div id="lcl-game-host"></div>
+          <!-- شريط وضع الطالب عن بُعد -->
+          <div id="games-student-remote-bar" class="games-student-remote-card ${isStu ? '' : 'hidden'}" dir="rtl">
+            <span id="games-student-remote-pill" class="games-remote-badge is-off">⏳ جاري الاتصال...</span>
+            <span id="games-student-remote-text" class="games-student-remote-desc">انتظري تفعيل المعلمة للريموت على نفس الرابط الثابت.</span>
+          </div>
+
+          <div id="lcl-game-host"></div>
+        </div>
       </div>
     `;
 
@@ -219,6 +304,10 @@
 
     document.getElementById('games-pick-quran-train')?.addEventListener('click', () => {
       selectGame('quran-train');
+    });
+
+    document.getElementById('games-back-to-hub-btn')?.addEventListener('click', () => {
+      closeGameToHub();
     });
 
     document.getElementById('games-remote-fab-btn')?.addEventListener('click', (ev) => {
@@ -296,24 +385,26 @@
 
   function refreshGamesSection() {
     mountShell();
-    updateCatalogPillsUi();
     renderRemoteStatusUi();
-    selectGame(_activeGameKey);
+    if (isRemoteStudentMode()) {
+      const snap = global.AyatGamesRemote && global.AyatGamesRemote.getStatus().lastSnapshot;
+      const targetKey = (snap && snap.activeGame === 'quran-train') ? 'quran-train' : 'car-letters';
+      selectGame(targetKey, { fromRemote: _activeGameKey === targetKey });
+      return;
+    }
+    closeGameToHub();
   }
 
   function disposeGamesSection() {
-    if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
-      global.AyatListenLetterGame.dispose();
-    }
-    if (global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.dispose === 'function') {
-      global.AyatQuranTrainGame.dispose();
-    }
+    closeGameToHub();
   }
 
   global.AyatGamesScreen = {
     refreshGamesSection,
     disposeGamesSection,
+    closeGameToHub,
     selectGame,
-    getActiveGameKey: () => _activeGameKey
+    getActiveGameKey: () => _activeGameKey,
+    isFullscreenOpen: () => Boolean(_activeGameKey)
   };
 })(window);

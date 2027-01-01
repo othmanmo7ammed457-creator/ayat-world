@@ -862,6 +862,427 @@ body.is-student-remote-mode .games-sec-container {
 body.is-student-remote-mode .games-student-remote-card {
   padding: 8px 12px;
   border-radius: 14px;
+  margin: 6px 12px 0;
+}
+
+/* =========================================================
+   واجهة دوائر الألعاب ثلاثية الأبعاد (3D Circular Games Hub)
+========================================================= */
+
+.games-hub-view {
+  display: grid;
+  gap: 24px;
+  padding: 16px 14px 36px;
+}
+
+.games-circles-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+  padding: 20px 10px 36px;
+  perspective: 1100px;
+}
+
+@keyframes gameCircleFloat3d {
+  0%, 100% {
+    transform: translateY(0px) rotateX(2deg);
+  }
+  50% {
+    transform: translateY(-9px) rotateX(-2deg);
+  }
+}
+
+.game-circle-3d {
+  position: relative;
+  width: clamp(238px, 28vw, 296px);
+  height: clamp(238px, 28vw, 296px);
+  border-radius: 50%;
+  border: 5px solid #ffffff;
+  padding: 18px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: center;
+  overflow: visible;
+  transform-style: preserve-3d;
+  animation: gameCircleFloat3d 4.2s ease-in-out infinite;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.game-circle-3d:nth-child(2) {
+  animation-delay: -1.8s;
+}
+
+.game-circle-3d--pink {
+  background: radial-gradient(circle at 30% 22%, #ffe4f3 0%, #ff7ec2 46%, #ec4899 78%, #db1d74 100%);
+  box-shadow:
+    inset 0 10px 22px rgba(255, 255, 255, 0.85),
+    inset 0 -16px 28px rgba(131, 24, 67, 0.38),
+    0 15px 0 #9d174d,
+    0 28px 50px rgba(219, 29, 116, 0.34);
+}
+
+.game-circle-3d--sky {
+  background: radial-gradient(circle at 30% 22%, #e0f7ff 0%, #7dd3fc 46%, #0ea5e9 78%, #0284c7 100%);
+  box-shadow:
+    inset 0 10px 22px rgba(255, 255, 255, 0.88),
+    inset 0 -16px 28px rgba(12, 74, 110, 0.38),
+    0 15px 0 #075985,
+    0 28px 50px rgba(2, 132, 199, 0.34);
+}
+
+.game-circle-3d:hover {
+  animation-play-state: paused;
+  transform: translateY(-11px) scale(1.06) rotateX(6deg);
+  filter: brightness(1.04);
+}
+
+.game-circle-3d:active {
+  animation-play-state: paused;
+  transform: translateY(7px) scale(0.98);
+}
+
+.game-circle-3d--pink:active {
+  box-shadow:
+    inset 0 8px 18px rgba(255, 255, 255, 0.8),
+    inset 0 -10px 20px rgba(131, 24, 67, 0.35),
+    0 5px 0 #9d174d,
+    0 14px 26px rgba(219, 29, 116, 0.28);
+}
+
+.game-circle-3d--sky:active {
+  box-shadow:
+    inset 0 8px 18px rgba(255, 255, 255, 0.82),
+    inset 0 -10px 20px rgba(12, 74, 110, 0.35),
+    0 5px 0 #075985,
+    0 14px 26px rgba(2, 132, 199, 0.28);
+}
+
+.game-circle-3d-shine {
+  position: absolute;
+  top: 12px;
+  left: 22%;
+  width: 56%;
+  height: 28%;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.game-circle-3d-ring {
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}
+
+.game-circle-3d-badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 100%);
+  border: 2.5px solid #ffffff;
+  color: #78350f;
+  font-size: 0.82rem;
+  font-weight: 900;
+  box-shadow: 0 5px 0 #b45309, 0 8px 16px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+
+.game-circle-3d-media {
+  width: clamp(92px, 11vw, 114px);
+  height: clamp(92px, 11vw, 114px);
+  border-radius: 50%;
+  border: 3.5px solid #ffffff;
+  background: rgba(255, 255, 255, 0.94);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.08),
+    0 8px 18px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.game-circle-3d-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.game-circle-3d-media--contain {
+  padding: 8px;
+}
+
+.game-circle-3d-media--contain img {
+  object-fit: contain;
+}
+
+.game-circle-3d-title {
+  color: #ffffff;
+  font-size: clamp(1rem, 1.55vw, 1.18rem);
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  line-height: 1.25;
+}
+
+.game-circle-3d-tag {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #831843;
+  font-size: 0.75rem;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+}
+
+.game-circle-3d--sky .game-circle-3d-tag {
+  color: #075985;
+}
+
+/* =========================================================
+   وضع فتح اللعبة بملء الشاشة الكاملة (Edge-to-Edge Fullscreen)
+========================================================= */
+
+body.ayat-game-fullscreen .top-nav {
+  display: none !important;
+}
+
+#screen-games.is-game-open {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 95;
+  margin: 0;
+  padding: 0 !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: linear-gradient(180deg, #ffe4f3 0%, #fff4fa 45%, #e0f2fe 100%);
+}
+
+#screen-games.is-game-open .games-sec-container {
+  max-width: none;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.games-stage-fullscreen {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.games-fs-topbar {
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 38;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 2.5px solid #f9a8d4;
+  box-shadow: 0 4px 16px rgba(219, 29, 116, 0.12);
+}
+
+.games-fs-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.games-fs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 2px solid #f9a8d4;
+  background: linear-gradient(180deg, #ffffff 0%, #fdf2f8 100%);
+  color: #831843;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #f472b6;
+  transition: transform 0.14s ease;
+}
+
+.games-fs-back-btn:hover {
+  transform: translateY(-1px);
+}
+
+.games-fs-back-btn:active {
+  transform: translateY(2px);
+}
+
+.games-fs-active-title {
+  color: #831843;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+body.is-student-remote-mode .games-fs-back-btn {
+  display: none !important;
+}
+
+#screen-games.is-game-open #lcl-game-host {
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#screen-games.is-game-open .lcl-root {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  padding: 8px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#screen-games.is-game-open .lcl-root:has(.lcl-play-wrap) .lcl-header .lcl-title {
+  display: none;
+}
+
+#screen-games.is-game-open .lcl-header {
+  padding-bottom: 6px;
+}
+
+#screen-games.is-game-open .lcl-play-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#screen-games.is-game-open .lcl-scene-box {
+  flex: 1 1 0;
+  min-height: 230px;
+  border-radius: 18px;
+}
+
+#screen-games.is-game-open #lcl-3d-canvas {
+  width: 100%;
+  height: 100% !important;
+  min-height: 230px;
+}
+
+#screen-games.is-game-open .lcl-choice-btn {
+  min-height: 76px;
+  padding: 8px 10px;
+  font-size: 2.45rem;
+}
+
+#screen-games.is-game-open .lcl-teacher-bar {
+  padding: 7px 12px;
+}
+
+#screen-games.is-game-open .qt-scene-box {
+  flex: 1 1 0;
+  min-height: 230px;
+  border-radius: 18px;
+}
+
+#screen-games.is-game-open #qt-3d-canvas {
+  width: 100%;
+  height: 100% !important;
+  min-height: 230px;
+}
+
+#screen-games.is-game-open .qt-pass-card {
+  padding: 7px 9px;
+  gap: 6px;
+}
+
+#screen-games.is-game-open .qt-audio-status-bar {
+  padding: 5px 12px;
+}
+
+@media (min-width: 768px) and (min-height: 680px) {
+  #screen-games.is-game-open:has(.lcl-play-wrap),
+  #screen-games.is-game-open:has(.qt-scene-box) {
+    overflow: hidden;
+  }
+  #screen-games.is-game-open .games-stage-fullscreen:has(.lcl-play-wrap),
+  #screen-games.is-game-open .games-stage-fullscreen:has(.qt-scene-box) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  #screen-games.is-game-open .lcl-root:has(.lcl-play-wrap),
+  #screen-games.is-game-open .lcl-root.qt-root:has(.qt-scene-box) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+#screen-games.is-game-open .lcl-win-card {
+  flex: 1 1 auto;
+  align-content: center;
+}
+
+@media (max-width: 640px) {
+  .games-circles-grid {
+    gap: 22px;
+    padding: 12px 6px 26px;
+  }
+  .game-circle-3d {
+    width: clamp(206px, 66vw, 246px);
+    height: clamp(206px, 66vw, 246px);
+    padding: 14px 12px 16px;
+    gap: 5px;
+  }
+  .game-circle-3d-media {
+    width: 84px;
+    height: 84px;
+  }
+  .games-fs-topbar {
+    padding: 6px 10px;
+  }
+  #screen-games.is-game-open .lcl-root {
+    padding: 8px 10px 12px;
+  }
+  #screen-games.is-game-open .lcl-scene-box,
+  #screen-games.is-game-open #lcl-3d-canvas {
+    min-height: clamp(250px, 46dvh, 420px);
+  }
+  #screen-games.is-game-open .qt-scene-box,
+  #screen-games.is-game-open #qt-3d-canvas {
+    min-height: clamp(250px, 44dvh, 400px);
+  }
 }
 
 @media (max-width: 768px) {

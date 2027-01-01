@@ -20,8 +20,11 @@
       if (el) el.classList.toggle('hidden', name !== targetView);
     });
     document.body.classList.toggle('ayat-hide-wa-float', targetView !== 'start');
-    if (targetView !== 'games' && global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
-      global.AyatGamesScreen.disposeGamesSection();
+    if (targetView !== 'games') {
+      document.body.classList.remove('ayat-game-fullscreen');
+      if (global.AyatGamesScreen && typeof global.AyatGamesScreen.disposeGamesSection === 'function') {
+        global.AyatGamesScreen.disposeGamesSection();
+      }
     }
     if (targetView !== 'start' && global.RNStartScreen && typeof global.RNStartScreen.disposeStartScene === 'function') {
       global.RNStartScreen.disposeStartScene();
@@ -213,7 +216,7 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20270101d').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20270101g').catch(() => {});
     }
     await global.RNStorage.initStorage();
     // Kick off Quran JSON & PDF engine pre-warming asynchronously without blocking initial navigation!
