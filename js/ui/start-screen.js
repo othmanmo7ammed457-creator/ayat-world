@@ -116,8 +116,6 @@
     const canvas = document.getElementById('start-3d-canvas');
     if (!canvas || !global.THREE) return;
 
-    const child = global.RNProfiles.getActiveChild();
-
     _startHost = global.RNScene3D.createSceneHost(canvas, {
       transparentBg: true,
       noClouds: true,
@@ -130,10 +128,10 @@
     warmLight.position.set(0, 3.2, 4.5);
     _startHost.scene.add(warmLight);
 
-    // عناصر ثلاثية الأبعاد وردية ومضيئة (قلوب + نجوم + سحب + جزيئات متلألئة) تتكامل مع الخلفية البمبي دون حجب المصحف أو القمر
+    // عناصر ثلاثية الأبعاد وردية ومضيئة (قلوب + سحب) تتكامل مع الخلفية البمبي دون مثلثات أو أشكال مزدحمة
     const sceneGroup = new T.Group();
 
-    // قلوب وردية ثلاثية الأبعاد لامعة ونجوم ذهبية متلألئة على الجانبين
+    // قلوب وردية ثلاثية الأبعاد لامعة على الجانبين
     const floaters = [];
     const heartCoords = [
       [-6.35, 1.45, 0.3, 0.62, 0xFF5EA8],
@@ -147,26 +145,6 @@
       sceneGroup.add(h);
       floaters.push({ mesh: h, baseX: hx, baseY: hy, phase: idx * 1.3, spin: 0.9, amp: 0.22 });
     });
-
-    const starCount = Math.min(12, Math.max(8, Math.floor((child.stars || 3) / 3) + 8));
-    const starGeo = new T.OctahedronGeometry(0.18, 0);
-    const starMat = new T.MeshStandardMaterial({
-      color: 0xFBBF24,
-      emissive: 0xF59E0B,
-      emissiveIntensity: 0.72,
-      metalness: 0.45,
-      roughness: 0.2
-    });
-    for (let i = 0; i < starCount; i++) {
-      const s = new T.Mesh(starGeo, starMat);
-      const side = i % 2 === 0 ? -1 : 1;
-      const sx = side * (3.6 + (i % 4) * 1.05);
-      const sy = 0.5 + (i % 3) * 1.25;
-      const sz = -0.8 + (i % 2) * 1.1;
-      s.position.set(sx, sy, sz);
-      sceneGroup.add(s);
-      floaters.push({ mesh: s, baseX: sx, baseY: sy, phase: i * 0.9, spin: 1.8, amp: 0.26 });
-    }
 
     // سحب وردية ناعمة ثلاثية الأبعاد على الحواف الجانبية
     const cLeft = buildPinkCloud3D(T, 0.88);
@@ -223,6 +201,16 @@
       return (_startHost && _startHost.scene && _startHost.scene.children)
         ? _startHost.scene.children.length
         : 0;
+    },
+    getOctahedronCount() {
+      if (!_startHost || !_startHost.scene) return 0;
+      let n = 0;
+      _startHost.scene.traverse((obj) => {
+        if (obj && obj.isMesh && obj.geometry && obj.geometry.type === 'OctahedronGeometry') {
+          n += 1;
+        }
+      });
+      return n;
     }
   };
 })(window);
