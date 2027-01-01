@@ -918,3 +918,377 @@ body.is-student-remote-mode .games-student-remote-card {
     gap: 6px;
   }
 }
+
+
+/* =========================================================
+   لعبة 3D: قطار الآيات — رحلة الاستماع للقرآن الكريم 🚂
+========================================================= */
+
+.games-catalog-pill {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.games-catalog-pill:not(.is-active) {
+  background: #ffffff;
+  color: #831843;
+  border-color: #f9a8d4;
+  box-shadow: 0 4px 10px rgba(219, 29, 116, 0.1);
+}
+
+.games-catalog-pill:hover {
+  transform: translateY(-2px);
+}
+
+.qt-root {
+  border-color: #0ea5e9;
+  box-shadow: 0 16px 38px rgba(14, 165, 233, 0.14);
+}
+
+.qt-preview-box {
+  position: relative;
+  border-radius: 22px;
+  border: 3px solid #38bdf8;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(2, 132, 199, 0.16);
+}
+
+.qt-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 2px solid #bae6fd;
+  font-size: 0.86rem;
+  color: #0c4a6e;
+}
+
+.qt-preview-head span {
+  font-weight: 700;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+#qt-preview-canvas {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.qt-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 10px;
+}
+
+.qt-mode-card {
+  border: 2.5px solid #bae6fd;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 12px 15px;
+  text-align: right;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.qt-mode-card:hover {
+  border-color: #38bdf8;
+  transform: translateY(-2px);
+}
+
+.qt-mode-card.is-active {
+  background: linear-gradient(145deg, #f0f9ff, #fdf2f8);
+  border-color: #ff3d94;
+  box-shadow: 0 6px 18px rgba(219, 29, 116, 0.2);
+}
+
+.qt-mode-card strong {
+  color: #831843;
+  font-size: 0.98rem;
+}
+
+.qt-mode-card span {
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.qt-info-strip {
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: #f0f9ff;
+  border: 1.8px solid #7dd3fc;
+  color: #0c4a6e;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.qt-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.qt-design-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 2.5px solid #fbcfe8;
+  background: #ffffff;
+  text-align: right;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.16s ease;
+}
+
+.qt-design-card:hover {
+  border-color: #f472b6;
+  transform: translateY(-2px);
+}
+
+.qt-design-card.is-active {
+  background: linear-gradient(145deg, #fff1f2, #f0f9ff);
+  border-color: #db1d74;
+  box-shadow: 0 6px 16px rgba(219, 29, 116, 0.2);
+}
+
+.qt-design-card strong {
+  display: block;
+  color: #831843;
+  font-size: 0.9rem;
+}
+
+.qt-design-card span {
+  display: block;
+  color: #64748b;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.qt-design-thumb {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qt-swatch-dots {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 12px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+}
+
+.qt-swatch-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: block;
+}
+
+.qt-scene-box {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid #38bdf8;
+  background: linear-gradient(180deg, #bae6fd 0%, #4ade80 100%);
+  min-height: 410px;
+  box-shadow: 0 14px 36px rgba(14, 116, 144, 0.22);
+}
+
+#qt-3d-canvas {
+  width: 100%;
+  height: 410px;
+  display: block;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.qt-3d-bubbles-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.qt-3d-bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+  transition: transform 0.14s ease, background 0.14s ease;
+  white-space: nowrap;
+}
+
+.qt-3d-bubble:hover {
+  transform: translate(-50%, -106%) scale(1.08);
+}
+
+.qt-3d-bubble.is-speaking {
+  background: linear-gradient(180deg, #ff3d94, #db1d74);
+  outline: 3px solid #fde047;
+  animation: lclPopOk 0.65s ease infinite;
+}
+
+.qt-feedback-banner {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 9px 22px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 1rem;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  max-width: 92%;
+  text-align: center;
+}
+
+.qt-feedback-banner.is-ok {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+  color: #ffffff;
+}
+
+.qt-feedback-banner.is-try {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+}
+
+.qt-audio-status-bar {
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: #fdf2f8;
+  border: 2px solid #f9a8d4;
+  color: #831843;
+  font-weight: 900;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.qt-audio-status-bar[data-tone="playing"] {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
+.qt-audio-status-bar[data-tone="warn"] {
+  background: #fef3c7;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+
+.qt-passengers-tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.qt-pass-card {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-top-width: 6px;
+  border-radius: 18px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.qt-pass-card.is-speaking {
+  border-color: #38bdf8;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.22);
+}
+
+.qt-pass-card.is-boarded {
+  background: #f0fdf4;
+  border-color: #86efac;
+  opacity: 0.82;
+}
+
+.qt-pass-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.qt-pass-num {
+  font-weight: 900;
+  color: #334155;
+  font-size: 0.86rem;
+}
+
+.qt-pass-listen-btn {
+  border: 1.8px solid #38bdf8;
+  background: #e0f2fe;
+  color: #0369a1;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.qt-pass-listen-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.qt-pass-pick-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #ff3d94, #db1d74);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #9d174d;
+}
+
+.qt-pass-pick-btn:disabled {
+  background: #86efac;
+  color: #14532d;
+  box-shadow: none;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  #qt-3d-canvas,
+  .qt-scene-box {
+    height: 315px;
+    min-height: 315px;
+  }
+  #qt-preview-canvas {
+    height: 240px;
+  }
+  .qt-passengers-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

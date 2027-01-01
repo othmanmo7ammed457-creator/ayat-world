@@ -10,6 +10,53 @@
   let _statusBound = false;
   let _remotePanelOpen = false;
   let _outsideBound = false;
+  let _activeGameKey = 'car-letters'; // 'car-letters' | 'quran-train'
+
+  function updateCatalogPillsUi() {
+    const carBtn = document.getElementById('games-pick-car-letters');
+    const trainBtn = document.getElementById('games-pick-quran-train');
+    if (carBtn) carBtn.classList.toggle('is-active', _activeGameKey === 'car-letters');
+    if (trainBtn) trainBtn.classList.toggle('is-active', _activeGameKey === 'quran-train');
+  }
+
+  function pushActiveGameSnapshot(tag) {
+    if (_activeGameKey === 'quran-train' && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.pushRemoteSnapshot === 'function') {
+      global.AyatQuranTrainGame.pushRemoteSnapshot(tag);
+      return;
+    }
+    if (_activeGameKey === 'car-letters' && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.pushRemoteSnapshot === 'function') {
+      global.AyatListenLetterGame.pushRemoteSnapshot(tag);
+    }
+  }
+
+  function selectGame(nextKey, opts) {
+    const key = nextKey === 'quran-train' ? 'quran-train' : 'car-letters';
+    const options = opts || {};
+    const changed = key !== _activeGameKey;
+    _activeGameKey = key;
+    mountShell();
+    updateCatalogPillsUi();
+
+    if (key === 'quran-train') {
+      if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
+        global.AyatListenLetterGame.dispose();
+      }
+      if (!options.fromRemote && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.mountInGamesSection === 'function') {
+        global.AyatQuranTrainGame.mountInGamesSection('lcl-game-host');
+      } else if (options.fromRemote && changed && global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.mountInGamesSection === 'function') {
+        global.AyatQuranTrainGame.mountInGamesSection('lcl-game-host');
+      }
+    } else {
+      if (global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.dispose === 'function') {
+        global.AyatQuranTrainGame.dispose();
+      }
+      if (!options.fromRemote && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
+        global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
+      } else if (options.fromRemote && changed && global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
+        global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
+      }
+    }
+  }
 
   function setRemotePanelOpen(nextOpen) {
     _remotePanelOpen = Boolean(nextOpen);
@@ -108,12 +155,16 @@
         <div class="games-sec-hero">
           <div>
             <h1 class="games-sec-title">🎮 قسم الألعاب التعليمية 3D</h1>
-            <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد مبهجة لتعليم أصوات الحروف العربية بالحركات والسكون والتنوين بأسلوب اللعب والقيادة</p>
+            <p class="games-sec-sub">ألعاب تفاعلية ثلاثية الأبعاد لتعليم القرآن الكريم وأصوات الحروف العربية بأسلوب ممتع وتفاعلي</p>
           </div>
           <div class="games-selector-strip">
-            <button type="button" id="games-pick-car-letters" class="games-catalog-pill" style="display:inline-flex;align-items:center;gap:8px;">
+            <button type="button" id="games-pick-car-letters" class="games-catalog-pill ${_activeGameKey === 'car-letters' ? 'is-active' : ''}" style="display:inline-flex;align-items:center;gap:8px;">
               <img src="assets/images/car-yellow-rear.png?v=20261230w" alt="سيارة الحروف" style="height:24px;width:auto;" />
               <span>مغامرة سيارة الحروف 3D</span>
+            </button>
+            <button type="button" id="games-pick-quran-train" class="games-catalog-pill ${_activeGameKey === 'quran-train' ? 'is-active' : ''}" style="display:inline-flex;align-items:center;gap:8px;">
+              <img src="assets/images/train-toy-ref.jpg?v=20270101b" alt="قطار الآيات" style="height:26px;width:26px;object-fit:cover;border-radius:8px;border:1.5px solid #fff;" />
+              <span>🚂 قطار الآيات 3D</span>
             </button>
             <div id="games-remote-orb-wrap" class="games-remote-orb-wrap ${isStu ? 'hidden' : ''}" dir="rtl">
               <button type="button" id="games-remote-fab-btn" class="games-remote-orb-btn" aria-expanded="false" aria-controls="games-remote-bar" title="التحكم عن بُعد للطالب">
@@ -163,9 +214,11 @@
     `;
 
     document.getElementById('games-pick-car-letters')?.addEventListener('click', () => {
-      if (global.AyatListenLetterGame) {
-        global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
-      }
+      selectGame('car-letters');
+    });
+
+    document.getElementById('games-pick-quran-train')?.addEventListener('click', () => {
+      selectGame('quran-train');
     });
 
     document.getElementById('games-remote-fab-btn')?.addEventListener('click', (ev) => {
@@ -214,9 +267,7 @@
     document.getElementById('games-remote-allow-btn')?.addEventListener('click', () => {
       if (!remote) return;
       remote.setEnabled(true);
-      if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.pushRemoteSnapshot === 'function') {
-        global.AyatListenLetterGame.pushRemoteSnapshot('remote-enabled');
-      }
+      pushActiveGameSnapshot('remote-enabled');
       renderRemoteStatusUi();
       if (global.RNApp && typeof global.RNApp.showToast === 'function') {
         global.RNApp.showToast('✅ تم السماح وتفعيل الريموت — يمكن للطالب التحكم الآن!', 'success');
@@ -226,9 +277,7 @@
     document.getElementById('games-remote-stop-btn')?.addEventListener('click', () => {
       if (!remote) return;
       remote.setEnabled(false);
-      if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.pushRemoteSnapshot === 'function') {
-        global.AyatListenLetterGame.pushRemoteSnapshot('remote-stopped');
-      }
+      pushActiveGameSnapshot('remote-stopped');
       renderRemoteStatusUi();
       if (global.RNApp && typeof global.RNApp.showToast === 'function') {
         global.RNApp.showToast('⛔ تم إيقاف الريموت فوراً — توقف تحكم الطالب.', 'warn');
@@ -247,20 +296,24 @@
 
   function refreshGamesSection() {
     mountShell();
+    updateCatalogPillsUi();
     renderRemoteStatusUi();
-    if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.mountInGamesSection === 'function') {
-      global.AyatListenLetterGame.mountInGamesSection('lcl-game-host');
-    }
+    selectGame(_activeGameKey);
   }
 
   function disposeGamesSection() {
     if (global.AyatListenLetterGame && typeof global.AyatListenLetterGame.dispose === 'function') {
       global.AyatListenLetterGame.dispose();
     }
+    if (global.AyatQuranTrainGame && typeof global.AyatQuranTrainGame.dispose === 'function') {
+      global.AyatQuranTrainGame.dispose();
+    }
   }
 
   global.AyatGamesScreen = {
     refreshGamesSection,
-    disposeGamesSection
+    disposeGamesSection,
+    selectGame,
+    getActiveGameKey: () => _activeGameKey
   };
 })(window);

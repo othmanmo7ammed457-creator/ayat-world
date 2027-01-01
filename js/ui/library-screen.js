@@ -1008,9 +1008,13 @@
     return rows;
   }
 
+  let _hlDrawSeq = 0;
+
   async function drawBabyBluePdfHighlight() {
     if (!_pdfDoc) return;
+    const drawSeq = ++_hlDrawSeq;
     const expectedPage = _qState.studioOpen ? await locateUploadedPdfPageForAyah(_qState.surahNum, _qState.currentAyah) : _currentPage;
+    if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
     const targetSlot = document.querySelector(`.lib-page-slot[data-page="${expectedPage}"]`)
       || document.querySelector(`.lib-page-slot[data-page="${_currentPage}"]`);
     const slotCanvas = targetSlot ? targetSlot.querySelector('.lib-slot-canvas') : document.getElementById('lib-pdf-canvas');
@@ -1030,16 +1034,23 @@
     const cssH = parseInt(slotCanvas.style.height, 10) || slotCanvas.clientHeight || 0;
     if (!cssW || !cssH) return;
 
-    hlCanvas.width = cssW;
-    hlCanvas.height = cssH;
-    hlCanvas.style.width = `${cssW}px`;
-    hlCanvas.style.height = `${cssH}px`;
-    const ctx = hlCanvas.getContext('2d');
-    ctx.clearRect(0, 0, cssW, cssH);
-
-    if (!_qState.studioOpen || !_pdfDoc) return;
+    if (!_qState.studioOpen || !_pdfDoc) {
+      hlCanvas.width = cssW;
+      hlCanvas.height = cssH;
+      hlCanvas.style.width = `${cssW}px`;
+      hlCanvas.style.height = `${cssH}px`;
+      hlCanvas.getContext('2d').clearRect(0, 0, cssW, cssH);
+      return;
+    }
     const activePageNum = Number(targetSlot?.getAttribute('data-page') || _currentPage);
-    if (expectedPage !== activePageNum && !_qState.forcePageBand) return;
+    if (expectedPage !== activePageNum && !_qState.forcePageBand) {
+      hlCanvas.width = cssW;
+      hlCanvas.height = cssH;
+      hlCanvas.style.width = `${cssW}px`;
+      hlCanvas.style.height = `${cssH}px`;
+      hlCanvas.getContext('2d').clearRect(0, 0, cssW, cssH);
+      return;
+    }
 
     const sObj = global.RNQuran && global.RNQuran.getSurah ? global.RNQuran.getSurah(_qState.surahNum) : null;
     const ayahObj = sObj && sObj.ayahs ? sObj.ayahs[_qState.currentAyah - 1] : null;
@@ -1048,27 +1059,45 @@
     // 1. Exact Unicode/NFKC text-layer highlight directly on the uploaded Mushaf PDF page
     try {
       const pt = await getNormalizedPageText(activePageNum);
+      if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
       if (pt && Array.isArray(pt.items) && pt.items.length > 5) {
         const page = await _pdfDoc.getPage(activePageNum);
+        if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
         const vp = page.getViewport({ scale: cssW / Math.max(1, page.getViewport({ scale: 1 }).width) });
         const fromA = Math.max(1, Number(_qState.fromAyah) || 1);
         const toA = Math.max(fromA, Number(_qState.toAyah) || fromA);
+        const rangeRowList = [];
         if (toA > fromA && (toA - fromA) <= 25) {
           for (let aNum = fromA; aNum <= toA; aNum++) {
             if (aNum === _qState.currentAyah) continue;
             const rAyah = sObj.ayahs[aNum - 1];
             if (!rAyah) continue;
             const rangeRows = findAyahRowsInTextItems(pt.items, vp, rAyah.t);
-            if (rangeRows && rangeRows.length) paintTranslucentAyahRows(ctx, rangeRows, false);
+            if (rangeRows && rangeRows.length) rangeRowList.push(rangeRows);
           }
         }
         const activeRows = findAyahRowsInTextItems(pt.items, vp, ayahObj.t);
         if (activeRows && activeRows.length) {
+          hlCanvas.width = cssW;
+          hlCanvas.height = cssH;
+          hlCanvas.style.width = `${cssW}px`;
+          hlCanvas.style.height = `${cssH}px`;
+          const ctx = hlCanvas.getContext('2d');
+          ctx.clearRect(0, 0, cssW, cssH);
+          for (const rr of rangeRowList) paintTranslucentAyahRows(ctx, rr, false);
           paintTranslucentAyahRows(ctx, activeRows, true);
           return;
         }
       }
     } catch (_e) {}
+
+    if (drawSeq !== _hlDrawSeq || !_pdfDoc) return;
+    hlCanvas.width = cssW;
+    hlCanvas.height = cssH;
+    hlCanvas.style.width = `${cssW}px`;
+    hlCanvas.style.height = `${cssH}px`;
+    const ctx = hlCanvas.getContext('2d');
+    ctx.clearRect(0, 0, cssW, cssH);
 
     // 2. Ultra-transparent soft Baby Blue fallback band for scanned-image Mushaf PDFs (zero text label overlaid)
     let totalOnStdPage = 15;

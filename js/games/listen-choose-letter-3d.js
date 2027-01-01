@@ -1704,6 +1704,7 @@
     updateStudentLockOverlay();
     const s = msg && msg.snapshot;
     if (!s || !isRemoteStudent()) return;
+    if (s.activeGame === 'quran-train') return;
     if (s.roundId === _lastAppliedRoundId && Number(s.seq) <= _lastAppliedSeq) return;
     _lastAppliedRoundId = String(s.roundId || '');
     _lastAppliedSeq = Number(s.seq) || 0;
