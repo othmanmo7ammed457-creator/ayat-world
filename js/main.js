@@ -15,7 +15,7 @@
 
   function showView(viewName) {
     const targetView = isRemoteStudentMode() ? 'games' : viewName;
-    ['start', 'game', 'games', 'teacher', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
+    ['start', 'game', 'games', 'whiteboard', 'library', 'ceremony'].forEach((name) => {
       const el = document.getElementById(`screen-${name}`);
       if (el) el.classList.toggle('hidden', name !== targetView);
     });
@@ -68,7 +68,6 @@
       global.RNStartScreen.render();
     });
 
-    document.getElementById('nav-teacher-btn')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
     document.getElementById('nav-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
     document.getElementById('nav-games-btn')?.addEventListener('click', () => {
       global.RNGameShell.destroyActiveGame();
@@ -91,9 +90,6 @@
         global.AyatCeremonyScreen.refreshCeremony();
       }
     });
-    document.getElementById('tp-open-whiteboard-btn')?.addEventListener('click', () => global.RNWhiteboard.openWhiteboard());
-    document.getElementById('btn-open-teacher')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
-    document.getElementById('btn-view-progress')?.addEventListener('click', () => global.RNTeacherPanel.openTeacherPanel());
 
     document.getElementById('nav-sound-toggle')?.addEventListener('click', () => {
       const st = global.RNStorage.getState();
@@ -216,7 +212,7 @@
 
   async function boot() {
     if ('serviceWorker' in navigator && window.location && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js?v=20270101p').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=20270101r').catch(() => {});
     }
     await global.RNStorage.initStorage();
     // Kick off Quran JSON & PDF engine pre-warming asynchronously without blocking initial navigation!
@@ -237,7 +233,6 @@
         global.location.reload();
       }
     });
-    global.RNTeacherPanel.bindEvents();
     global.RNGameShell.bindShellControls();
     refreshTopBar();
     if (isRemoteStudentMode()) {

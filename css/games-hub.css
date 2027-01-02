@@ -839,7 +839,6 @@
 
 /* وضع الطالب عن بُعد: إخفاء أدوات المنصة الإدارية وإبقاء اللعبة متمركزة وسريعة على الهاتف واللابتوب */
 body.is-student-remote-mode #nav-home-btn,
-body.is-student-remote-mode #nav-teacher-btn,
 body.is-student-remote-mode #nav-whiteboard-btn,
 body.is-student-remote-mode #nav-games-btn,
 body.is-student-remote-mode #nav-library-btn,

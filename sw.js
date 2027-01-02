@@ -4,7 +4,7 @@
    page views avoid hammering origin servers while keeping HTML fresh.
    ========================================================================== */
 const CACHE_PREFIX = 'ayat-world-static-';
-const CACHE_NAME = CACHE_PREFIX + 'v20270101p';
+const CACHE_NAME = CACHE_PREFIX + 'v20270101r';
 
 const CORE_PRECACHE = [
   'vendor/three/three.min.js',
@@ -15,24 +15,25 @@ const CORE_PRECACHE = [
   'data/surahs-meta.json',
   'css/main.css?v=20261231d',
   'css/animations.css?v=20261230e',
-  'css/teacher.css?v=20261230e',
   'css/whiteboard.css?v=20261231f',
   'css/math-master.css?v=20261231g',
   'css/library.css?v=20261231d',
   'css/ceremony.css?v=20261231d',
-  'css/games-hub.css?v=20270101o',
-  'js/auth-gate.js?v=20270101e',
-  'js/main.js?v=20270101p',
+  'css/games-hub.css?v=20270101q',
+  'js/auth-gate.js?v=20270101q',
+  'js/main.js?v=20270101r',
   'js/core/quran-library.js?v=20270101d',
   'js/core/reciters-library.js?v=20261230z',
   'js/core/pdf-hd-viewer.js?v=20261231d',
   'js/core/digital-library.js?v=20270101d',
   'js/ui/library-screen.js?v=20270101d',
+  'js/ui/ceremony-screen.js?v=20270101q',
   'js/ui/games-screen.js?v=20270101e',
   'js/games/games-remote.js?v=20270101m',
   'js/games/listen-choose-letter-3d.js?v=20270101n',
-  'js/games/quran-train-3d.js?v=20270101p',
+  'js/games/quran-train-3d.js?v=20270101r',
   'assets/images/brand-ayat-academy.jpg?v=20261230d',
+  'assets/images/whatsapp-plush-3d.png?v=20270101q',
   'assets/images/car-yellow-rear.png?v=20261230w',
   'assets/images/train-1car-right.png?v=20270101p',
   'assets/images/train-2car-right.png?v=20270101p',

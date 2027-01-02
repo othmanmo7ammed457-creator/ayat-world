@@ -470,10 +470,6 @@
     sec.innerHTML = `
       <div class="cer-container">
         <div class="cer-hero">
-          <div>
-            <h1 class="cer-hero-title">🏆 <span id="cer-hero-banner-title">${esc(cfg.stageBannerTitle)}</span> — ختام العام الدراسي</h1>
-            <p class="cer-hero-sub">حفل تفاعلي مستقل للقرآن الكريم ولأي مادة دراسية أخرى، بشخصية الطالب وصورته وإنجازه مع شهادة A4 فورية وإرسال واتساب</p>
-          </div>
           <div class="cer-subnav">
             <button type="button" class="cer-subtab is-active" data-cer-tab="stage">🎭 المسرح والحفل</button>
             <button type="button" class="cer-subtab" data-cer-tab="certs">📜 الشهادات وسجل الإرسال</button>

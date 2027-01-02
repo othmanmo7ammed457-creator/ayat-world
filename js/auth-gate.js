@@ -1346,8 +1346,6 @@
       body.ayat-visitor-locked { user-select: none; -webkit-user-select: none; }
       body.ayat-visitor-locked input, body.ayat-visitor-locked textarea, body.ayat-visitor-locked select,
       input, textarea, select { user-select: text !important; -webkit-user-select: text !important; }
-      body.ayat-visitor-locked #nav-teacher-btn,
-      body.ayat-visitor-locked #btn-open-teacher,
       body.ayat-visitor-locked #wb-new-page-btn,
       body.ayat-visitor-locked #wb-del-page-btn,
       body.ayat-visitor-locked #wb-pop-save-now,
@@ -1822,7 +1820,7 @@
     });
   }
 
-  /** Build vivid glossy 3D floating WhatsApp button linked to Owner WhatsApp (+201041447832). */
+  /** Build vivid 3D plush pink floating WhatsApp button linked to Owner WhatsApp (+201041447832). */
   function ensureFloatingWhatsAppWidget() {
     if (typeof document === 'undefined' || !document.body) return;
     if (!document.getElementById('ayat-wa-float-style')) {
@@ -1836,13 +1834,13 @@
           z-index: 10060;
           display: inline-flex;
           align-items: center;
-          gap: 9px;
+          gap: 8px;
           text-decoration: none;
           direction: rtl;
           transition: transform 0.16s ease, filter 0.16s ease;
         }
         #ayat-wa-float-link:hover {
-          transform: translateY(-4px) scale(1.04);
+          transform: translateY(-4px) scale(1.05);
           filter: brightness(1.04);
         }
         #ayat-wa-float-link:active {
@@ -1852,33 +1850,35 @@
           display: none !important;
         }
         .ayat-wa-3d-badge {
-          width: 56px;
-          height: 56px;
-          border-radius: 18px;
-          background: linear-gradient(155deg, #00FF75 0%, #25D366 48%, #0CA64E 100%);
-          border: 2.5px solid #00E676;
-          box-shadow:
-            inset 0 3px 4px rgba(255, 255, 255, 0.72),
-            0 7px 0 #077D3B,
-            0 16px 32px rgba(0, 215, 92, 0.48);
-          display: flex;
+          width: 72px;
+          height: 72px;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
           position: relative;
+          flex-shrink: 0;
+        }
+        .ayat-wa-3d-img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+          filter: drop-shadow(0 8px 16px rgba(219, 29, 116, 0.42)) saturate(1.18) contrast(1.06);
         }
         .ayat-wa-3d-pill {
-          background: linear-gradient(180deg, #059669 0%, #047857 100%);
+          background: linear-gradient(180deg, #ff3d94 0%, #e11d74 100%);
           color: #FFFFFF;
-          border: 2px solid #34D399;
-          padding: 8px 14px;
+          border: 2px solid #FBCFE8;
+          padding: 8px 15px;
           border-radius: 999px;
           font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
           font-weight: 900;
           font-size: 13px;
-          box-shadow: 0 5px 0 #065F46, 0 12px 24px rgba(4, 120, 87, 0.35);
+          box-shadow: 0 5px 0 #9D174D, 0 12px 24px rgba(219, 29, 116, 0.42);
           white-space: nowrap;
         }
         @media (max-width: 560px) {
+          .ayat-wa-3d-badge { width: 64px; height: 64px; }
           .ayat-wa-3d-pill { display: none; }
         }
       `;
@@ -1900,9 +1900,7 @@
       btn.title = 'تواصل مباشرة عبر واتساب على الرقم 01041447832';
       btn.innerHTML = `
         <span class="ayat-wa-3d-badge" aria-hidden="true">
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-            <path fill="#FFFFFF" d="M16 3C8.82 3 3 8.82 3 16c0 2.66.8 5.14 2.18 7.21L3.6 28.4l5.36-1.53A12.92 12.92 0 0 0 16 29c7.18 0 13-5.82 13-13S23.18 3 16 3Zm7.56 18.23c-.32.9-1.85 1.72-2.55 1.82-.66.09-1.48.13-2.39-.15-.55-.18-1.26-.41-2.16-.8-3.8-1.64-6.28-5.48-6.47-5.73-.19-.25-1.55-2.06-1.55-3.93s.98-2.79 1.33-3.17c.35-.38.76-.48 1.02-.48.25 0 .5 0 .72.01.23.01.54-.09.85.64.32.76 1.08 2.64 1.18 2.83.09.19.16.41.03.66-.13.25-.19.41-.38.63-.19.22-.4.5-.57.67-.19.19-.39.4-.17.78.22.38.98 1.62 2.1 2.62 1.44 1.29 2.66 1.69 3.04 1.88.38.19.6.16.82-.09.22-.25.95-1.11 1.2-1.49.25-.38.5-.32.85-.19.35.13 2.21 1.04 2.59 1.23.38.19.63.29.72.45.1.16.1.94-.22 1.84Z"/>
-          </svg>
+          <img class="ayat-wa-3d-img" src="assets/images/whatsapp-plush-3d.png?v=20270101q" alt="" />
         </span>
         <span class="ayat-wa-3d-pill">تواصل واتساب</span>
       `;

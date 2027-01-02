@@ -573,12 +573,14 @@
     g.fill();
     g.stroke();
 
-    g.direction = 'rtl';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#831843';
-    g.font = '900 70px "Cairo", "Amiri", "Tahoma", sans-serif';
-    g.fillText(titleText, 480, 96);
+    if (titleText) {
+      g.direction = 'rtl';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#831843';
+      g.font = '900 70px "Cairo", "Amiri", "Tahoma", sans-serif';
+      g.fillText(titleText, 480, 96);
+    }
 
     const tex = new T.CanvasTexture(cv);
     tex.encoding = T.sRGBEncoding || 3001;
@@ -703,7 +705,7 @@
       post.position.set(px, 2.6, -4.6);
       scene.add(post);
     });
-    const signTex = createSignboardTexture(T, 'قطار الآيات — أكاديمية آيات');
+    const signTex = createSignboardTexture(T, '');
     const signFrame = new T.Mesh(new T.BoxGeometry(6.8, 1.48, 0.2), goldMat);
     signFrame.position.set(-4.3, 5.75, -4.5);
     const signFace = new T.Mesh(new T.PlaneGeometry(6.48, 1.24), new T.MeshBasicMaterial({ map: signTex }));
@@ -1729,8 +1731,21 @@
         commitCfg(false);
       }
     };
-    fromEl.onchange = (e) => { _cfg.fromAyah = Number(e.target.value) || 1; commitCfg(true); };
-    toEl.onchange = (e) => { _cfg.toAyah = Number(e.target.value) || _cfg.fromAyah; commitCfg(true); };
+    const refreshInputsAndPreview = () => {
+      commitCfg(false);
+      const mxNow = getSurahAyahMax(_cfg.surahNum);
+      fromEl.max = String(mxNow);
+      fromEl.value = String(_cfg.fromAyah);
+      toEl.min = String(_cfg.fromAyah);
+      toEl.max = String(mxNow);
+      toEl.value = String(_cfg.toAyah);
+      if (_previewOpen) {
+        buildRoundFromCfg();
+        global.requestAnimationFrame(() => init3DScene('qt-preview-canvas', true));
+      }
+    };
+    fromEl.onchange = (e) => { _cfg.fromAyah = Number(e.target.value) || 1; refreshInputsAndPreview(); };
+    toEl.onchange = (e) => { _cfg.toAyah = Number(e.target.value) || _cfg.fromAyah; refreshInputsAndPreview(); };
     document.getElementById('qt-start-btn').onclick = startNewRound;
 
     if (_previewOpen) {

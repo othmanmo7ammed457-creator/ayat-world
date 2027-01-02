@@ -17,12 +17,11 @@
   <link rel="icon" type="image/jpeg" href="assets/images/brand-ayat-academy.jpg?v=20261230d" />
   <link rel="stylesheet" href="css/main.css?v=20261231d" />
   <link rel="stylesheet" href="css/animations.css?v=20261230e" />
-  <link rel="stylesheet" href="css/teacher.css?v=20261230e" />
   <link rel="stylesheet" href="css/whiteboard.css?v=20261231f" />
   <link rel="stylesheet" href="css/math-master.css?v=20261231g" />
   <link rel="stylesheet" href="css/library.css?v=20261231d" />
   <link rel="stylesheet" href="css/ceremony.css?v=20261231d" />
-  <link rel="stylesheet" href="css/games-hub.css?v=20270101o" />
+  <link rel="stylesheet" href="css/games-hub.css?v=20270101q" />
 </head>
 <body>
 
@@ -45,7 +44,6 @@
         <span class="star-counter">⭐ <span id="nav-active-stars">0</span></span>
       </div>
       <button type="button" id="nav-home-btn" class="btn-3d btn-sm btn-3d--soft">🏠 البداية</button>
-      <button type="button" id="nav-teacher-btn" class="btn-3d btn-sm btn-3d--gold">👩‍🏫 لوحة المعلم</button>
       <button type="button" id="nav-whiteboard-btn" class="btn-3d btn-sm" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 السبورة الذكية</button>
       <button type="button" id="nav-games-btn" class="btn-3d btn-sm btn-3d--pink">🎮 الألعاب</button>
       <button type="button" id="nav-library-btn" class="btn-3d btn-sm btn-3d--sky">📚 المكتبة الإلكترونية</button>
@@ -130,195 +128,6 @@
           <button type="button" id="verdict-review-btn" class="btn-3d btn-sm btn-3d--gold" style="flex:1;">
             🔁 نحتاج إلى مراجعة هذا المقطع.
           </button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- الشاشة 4: لوحة تحكم المعلم وولي الأمر المنفصلة بصرياً -->
-  <section id="screen-teacher" class="screen teacher-shell hidden">
-    <div class="teacher-header-bar">
-      <div>
-        <h2>👩‍🏫 لوحة تحكم المعلم وولي الأمر</h2>
-        <p>إدارة جلسات الحفظ والمراجعة، تقييم التسميع اليدوي الموثوق، ومراقبة التطور الشهري لكل طفل</p>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" id="tp-open-whiteboard-btn" class="btn-3d" style="background:linear-gradient(180deg,#FF3D94,#DB1D74);box-shadow:0 6px 0 #9D174D;color:#fff;">🎀 فتح السبورة الذكية 3D</button>
-        <button type="button" id="tp-start-session-btn" class="btn-3d btn-3d--green">🚀 بدء جلسة التسميع والمغامرة</button>
-      </div>
-    </div>
-
-    <div class="teacher-notice">
-      <strong>تنبيه الأمان والخصوصية:</strong> هذه المنصة تحفظ بيانات الأطفال محلياً فقط بدون جمع أسماء كاملة أو هواتف أو إرسال بيانات للخارج. قد يؤدي مسح بيانات المتصفح لفقدان السجلات ما لم تحتفظ بنسخة احتياطية JSON. كما أن المعلم وحده يقيّم صحة التلاوة ومخارج الحروف والتجويد.
-    </div>
-
-    <div class="teacher-grid">
-      <!-- بطاقة 1: إدارة ملفات الأطفال -->
-      <div class="teacher-card">
-        <div class="teacher-card-title">
-          <h3>👧👦 ملفات الأطفال (رحلة مستقلة لكل طفل)</h3>
-        </div>
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="tp-child-select">اختيار الطفل النشط للجلسة:</label>
-            <select id="tp-child-select"></select>
-          </div>
-          <div class="form-field">
-            <label for="tp-edit-nickname">تعديل اللقب المستعار:</label>
-            <input type="text" id="tp-edit-nickname" maxlength="40" />
-          </div>
-          <div class="form-field">
-            <label for="tp-edit-hero">الشخصية والمرافق:</label>
-            <select id="tp-edit-hero">
-              <option value="noor">نور (والسلحفاة الذكية)</option>
-              <option value="kareem">كريم (والأرنب المغامر)</option>
-              <option value="salem">سالم (والنحلة النشيطة)</option>
-              <option value="layan">ليان (والضفدع القافز)</option>
-            </select>
-          </div>
-          <div class="form-field" style="justify-content:flex-end;display:flex;flex-direction:row;gap:8px;align-items:flex-end;">
-            <button type="button" id="tp-save-child-btn" class="btn-3d btn-sm btn-3d--sky">💾 حفظ التعديل</button>
-            <button type="button" id="tp-delete-child-btn" class="btn-3d btn-sm btn-3d--coral">🗑️ حذف</button>
-          </div>
-        </div>
-
-        <hr style="border:none;border-top:1px dashed #CBDDF0;margin:14px 0;" />
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="tp-new-nickname">إضافة طفل جديد (الاسم المستعار):</label>
-            <input type="text" id="tp-new-nickname" placeholder="مثال: بطل التلاوة" maxlength="40" />
-          </div>
-          <div class="form-field">
-            <label for="tp-new-hero">اختيار الشخصية:</label>
-            <select id="tp-new-hero">
-              <option value="kareem">كريم + الأرنب</option>
-              <option value="noor">نور + السلحفاة</option>
-              <option value="salem">سالم + النحلة</option>
-              <option value="layan">ليان + الضفدع</option>
-            </select>
-          </div>
-        </div>
-        <button type="button" id="tp-add-child-btn" class="btn-3d btn-sm btn-3d--green" style="margin-top:10px;">➕ إضافة الطفل للمنصة</button>
-      </div>
-
-      <!-- بطاقة 2: إعداد المقطع القرآني واللعبة والتلاوة -->
-      <div class="teacher-card">
-        <div class="teacher-card-title">
-          <h3>📖 إعداد السورة والآيات واللعبة</h3>
-        </div>
-        <div class="form-grid-2">
-          <div class="form-field" style="grid-column:span 2;">
-            <label for="tp-surah-select">اختيار السورة (من 114 سورة):</label>
-            <select id="tp-surah-select"></select>
-          </div>
-          <div class="form-field">
-            <label for="tp-ayah-from">من الآية رقم:</label>
-            <input type="number" id="tp-ayah-from" min="1" value="1" />
-          </div>
-          <div class="form-field">
-            <label for="tp-ayah-to">إلى الآية رقم:</label>
-            <input type="number" id="tp-ayah-to" min="1" value="7" />
-          </div>
-          <div class="form-field">
-            <label for="tp-review-mode">نمط الجلسة:</label>
-            <select id="tp-review-mode">
-              <option value="range">مقطع آيات محدد</option>
-              <option value="full">مراجعة سورة كاملة</option>
-              <option value="random">مراجعة عشوائية من السور</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="tp-diff-select">مستوى الصعوبة:</label>
-            <select id="tp-diff-select">
-              <option value="easy">سهل</option>
-              <option value="medium">متوسط</option>
-              <option value="hard">متقدم</option>
-            </select>
-          </div>
-          <div class="form-field" style="grid-column:span 2;">
-            <label for="tp-game-select">اللعبة المختارة للجلسة:</label>
-            <select id="tp-game-select"></select>
-          </div>
-        </div>
-
-        <div id="tp-quran-source-lbl" style="font-size:0.8rem;color:#0B7C7B;font-weight:800;margin-top:8px;"></div>
-        <div id="tp-verse-preview" class="quran-verse-card quran-text" style="margin-top:8px;max-height:110px;overflow-y:auto;font-size:1.1rem;padding:10px;"></div>
-      </div>
-
-      <!-- بطاقة 3: التلاوة المعتمدة وتقييم المعلم اليدوي -->
-      <div class="teacher-card">
-        <div class="teacher-card-title">
-          <h3>🎧 التلاوة المعتمدة (247+ قارئاً • كل القراءات) وتقييم التسميع</h3>
-        </div>
-        <div id="tp-reciter-widget" style="margin-bottom:10px;"></div>
-        <div class="form-field" style="margin-bottom:10px;">
-          <label for="tp-reciter-url">رابط تلاوة معتمد (اختياري) أو استخدام ملف صوتي محلي:</label>
-          <input type="url" id="tp-reciter-url" placeholder="اختياري: اتركه فارغاً للتشغيل من المصدر الموثق أو اختر ملفاً محلياً" />
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-          <button type="button" id="tp-recite-play" class="btn-3d btn-sm btn-3d--green">▶️ تشغيل التلاوة</button>
-          <button type="button" id="tp-recite-pause" class="btn-3d btn-sm btn-3d--soft">⏸️ إيقاف مؤقت</button>
-          <label class="btn-3d btn-sm btn-3d--sky" style="cursor:pointer;">
-            📁 ملف صوتي من جهازك
-            <input type="file" id="tp-recite-local" accept="audio/*" class="hidden" />
-          </label>
-          <span id="tp-recite-status" style="font-size:0.82rem;color:#47637D;">جاهز</span>
-        </div>
-
-        <div class="form-field" style="margin-bottom:10px;">
-          <label for="tp-eval-note">ملاحظة المعلم على التسميع (اختياري):</label>
-          <input type="text" id="tp-eval-note" placeholder="مثال: قراءة متقنة أو الانتباه للمد عند الآية 4" />
-        </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button type="button" id="tp-eval-correct-btn" class="btn-3d btn-3d--green" style="flex:1;">✅ أحسنت، التسميع صحيح.</button>
-          <button type="button" id="tp-eval-review-btn" class="btn-3d btn-3d--gold" style="flex:1;">🔁 نحتاج إلى مراجعة هذا المقطع.</button>
-        </div>
-      </div>
-
-      <!-- بطاقة 4: التتبع الشهري والمستوى الكلي والتقارير -->
-      <div class="teacher-card">
-        <div class="teacher-card-title">
-          <h3>📈 التتبع الشهري والمقارنة والتقارير</h3>
-        </div>
-        <div id="tp-child-kpis"></div>
-        <div id="tp-monthly-bars" class="monthly-bars-wrap"></div>
-        <div id="tp-surahs-progress" style="margin-top:12px;font-size:0.88rem;"></div>
-      </div>
-
-      <!-- بطاقة 5: سجل الأنشطة وإعادة الجلسات + النسخ الاحتياطي والاستيراد -->
-      <div class="teacher-card teacher-card--wide">
-        <div class="teacher-card-title">
-          <h3>🗂️ سجل الجلسات وإعادة الأنشطة والنسخ الاحتياطي</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="tp-export-report-btn" class="btn-3d btn-sm btn-3d--sky">📄 استخراج تقرير مبسط</button>
-            <button type="button" id="tp-backup-export-btn" class="btn-3d btn-sm btn-3d--green">💾 تصدير نسخة احتياطية JSON</button>
-            <label class="btn-3d btn-sm btn-3d--soft" style="cursor:pointer;">
-              📂 استيراد نسخة احتياطية
-              <input type="file" id="tp-backup-import-file" accept=".json,application/json" class="hidden" />
-            </label>
-            <label class="btn-3d btn-sm btn-3d--soft" style="cursor:pointer;">
-              📖 استيراد نص قرآني مراجع (JSON)
-              <input type="file" id="tp-quran-import-file" accept=".json,application/json" class="hidden" />
-            </label>
-          </div>
-        </div>
-
-        <textarea id="tp-report-output" class="hidden" rows="7" readonly style="width:100%;padding:12px;border-radius:14px;border:1.5px solid #CBDDF0;margin-bottom:12px;font-size:0.9rem;"></textarea>
-
-        <div style="overflow-x:auto;">
-          <table class="session-log-table">
-            <thead>
-              <tr>
-                <th>التاريخ</th>
-                <th>المغامرة</th>
-                <th>السورة والآيات</th>
-                <th>النتيجة والنجوم</th>
-                <th>التقييم</th>
-                <th>إعادة النشاط</th>
-              </tr>
-            </thead>
-            <tbody id="tp-sessions-tbody"></tbody>
-          </table>
         </div>
       </div>
     </div>
@@ -518,7 +327,7 @@
   <script src="data/surahs-meta.js"></script>
   <script src="data/game-catalog.js"></script>
   <script src="data/reciters-catalog.js"></script>
-  <script src="js/auth-gate.js?v=20270101e"></script>
+  <script src="js/auth-gate.js?v=20270101q"></script>
   <script src="js/ui/pink-butterflies-bg.js?v=20261231d"></script>
 
   <!-- النواة -->
@@ -536,16 +345,15 @@
 
   <!-- الواجهات -->
   <script src="js/ui/start-screen.js?v=20270101a"></script>
-  <script src="js/ui/teacher-panel.js?v=20270101d"></script>
   <script src="js/ui/library-screen.js?v=20270101d"></script>
-  <script src="js/ui/ceremony-screen.js?v=20261230x"></script>
+  <script src="js/ui/ceremony-screen.js?v=20270101q"></script>
   <script src="js/ui/games-screen.js?v=20270101e"></script>
 
   <!-- أدوات التحديات والألعاب 3D -->
   <script src="js/games/challenge-utils.js"></script>
   <script src="js/games/games-remote.js?v=20270101m"></script>
   <script src="js/games/listen-choose-letter-3d.js?v=20270101n"></script>
-  <script src="js/games/quran-train-3d.js?v=20270101p"></script>
+  <script src="js/games/quran-train-3d.js?v=20270101r"></script>
 
   <!-- السبورة الذكية القطيفة ثلاثية الأبعاد -->
   <script src="js/whiteboard/wb-i18n.js?v=20261231b"></script>
@@ -562,6 +370,6 @@
   <script src="js/whiteboard/wb-canvas.js?v=20261231d"></script>
   <script src="js/whiteboard/wb-app.js?v=20261231b"></script>
 
-  <script src="js/main.js?v=20270101p"></script>
+  <script src="js/main.js?v=20270101r"></script>
 </body>
 </html>
